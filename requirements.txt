@@ -1,0 +1,14 @@
+# Wersje sprawdzone na Macu z Apple Silicon (Python 3.12).
+audio-separator[cpu]==0.49.1
+torch==2.15.0
+librosa==1.0.1
+audioread==3.1.0
+soundfile==0.14.0
+numpy==2.5.5
+scipy==1.18.1
+fastapi==0.168.1
+uvicorn[standard]==0.57.0
+python-multipart==0.0.34
+pytest==9.2.0
+# YouTube często się zmienia, więc yt-dlp zawsze najnowszy (aktualizuj.sh go odświeża).
+yt-dlp[default]>=2026.12.12

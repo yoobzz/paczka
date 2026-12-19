@@ -1,0 +1,220 @@
+"""PACZKA: link albo plik -> gotowy sample pack. Serwer na http://127.0.0.1:8960"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import threading
+import time
+import traceback
+import uuid
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from queue import Queue
+
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from pydantic import BaseModel
+
+from paczka import cechy, potok
+
+ROOT = Path(__file__).resolve().parent
+UPLOADS = potok.WORK / "wgrane"
+PORT = int(os.environ.get("PACZKA_PORT", "8960"))
+AUDIO_EXT = {".wav", ".mp3", ".m4a", ".aac", ".flac", ".ogg", ".opus", ".aif", ".aiff",
+             ".mp4", ".mov", ".webm", ".mkv", ".qta", ".wma"}
+
+
+@dataclass
+class Job:
+    id: str
+    source: str
+    label: str
+    state: str = "w kolejce"     # w kolejce / pracuje / gotowe / błąd
+    message: str = "Czeka na swoją kolej"
+    fraction: float = 0.0
+    stage_eta: float = 0.0
+    span: float = 0.0
+    stage_started: float = field(default_factory=time.time)
+    created: float = field(default_factory=time.time)
+    result: dict | None = None
+    error: str = ""
+
+
+JOBS: dict[str, Job] = {}
+QUEUE: Queue[str] = Queue()
+app = FastAPI()
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
+OWN_ORIGINS = {f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}"}
+
+
+@app.middleware("http")
+async def only_own_page(request: Request, call_next):
+    """Inne strony otwarte w przeglądarce nie mogą zlecać pracy ani otwierać Findera."""
+    origin = request.headers.get("origin")
+    if request.method != "GET" and origin is not None and origin not in OWN_ORIGINS:
+        return JSONResponse({"detail": "Obca strona"}, status_code=403)
+    return await call_next(request)
+
+
+def worker() -> None:
+    while True:
+        jid = QUEUE.get()
+        job = JOBS.get(jid)
+        if job is None:
+            continue
+        job.state = "pracuje"
+
+        def report(ev: potok.Event, job: Job = job) -> None:
+            job.message, job.fraction, job.stage_eta, job.span = ev.message, ev.fraction, ev.stage_eta, ev.span
+            job.stage_started = time.time()
+            if ev.title:
+                job.label = ev.title
+
+        try:
+            job.result = potok.build(job.source, report, title_override=job.label if job.label != job.source else "")
+            job.state, job.message, job.fraction = "gotowe", "Gotowe", 1.0
+            job.label = job.result["title"]
+        except Exception as exc:  # błąd pokazujemy w oknie, szczegóły w terminalu
+            traceback.print_exc()
+            job.state, job.error = "błąd", str(exc) or exc.__class__.__name__
+            job.message = "Nie udało się"
+
+
+def _public(job: Job) -> dict:
+    d = asdict(job)
+    if job.result:
+        d["result"] = {k: v for k, v in job.result.items() if k != "source"}
+    d["now"] = time.time()
+    return d
+
+
+class LinkIn(BaseModel):
+    url: str
+
+
+@app.get("/", response_class=HTMLResponse)
+def index() -> str:
+    return (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+
+
+@app.post("/api/link")
+def add_link(body: LinkIn) -> dict:
+    url = body.url.strip()
+    if not url.lower().startswith(("http://", "https://")):
+        raise HTTPException(400, "To nie wygląda na link. Wklej adres zaczynający się od https://")
+    return _enqueue(url, url)
+
+
+@app.post("/api/plik")
+async def add_file(plik: UploadFile = File(...), nazwa: str = Form("")) -> dict:
+    name = Path(plik.filename or "nagranie").name
+    if Path(name).suffix.lower() not in AUDIO_EXT:
+        raise HTTPException(400, f"Nie znam formatu {Path(name).suffix or '(brak)'}. Wrzuć plik audio albo wideo.")
+    UPLOADS.mkdir(parents=True, exist_ok=True)
+    tmp = UPLOADS / f".{uuid.uuid4().hex}"
+    h = hashlib.sha1()
+    try:
+        with tmp.open("wb") as f:
+            while chunk := await plik.read(1 << 20):
+                h.update(chunk)
+                f.write(chunk)
+    except Exception:
+        tmp.unlink(missing_ok=True)
+        raise
+    dst = UPLOADS / f"{h.hexdigest()[:12]}{Path(name).suffix.lower()}"
+    shutil.move(str(tmp), dst)
+    return _enqueue(str(dst), nazwa.strip() or Path(name).stem)
+
+
+def _enqueue(source: str, label: str) -> dict:
+    job = Job(id=uuid.uuid4().hex[:8], source=source, label=label)
+    JOBS[job.id] = job
+    QUEUE.put(job.id)
+    return _public(job)
+
+
+@app.get("/api/zadania")
+def jobs() -> list[dict]:
+    return [_public(j) for j in sorted(JOBS.values(), key=lambda j: -j.created)]
+
+
+def _done(jid: str) -> Job:
+    job = JOBS.get(jid)
+    if not job or not job.result:
+        raise HTTPException(404, "Nie ma takiej paczki")
+    return job
+
+
+@app.get("/api/probka/{jid}/{rel:path}")
+def sample(jid: str, rel: str) -> FileResponse:
+    root = Path(_done(jid).result["folder"]).resolve()
+    path = (root / rel).resolve()
+    if root not in path.parents or not path.is_file():
+        raise HTTPException(404, "Nie ma takiej próbki")
+    return FileResponse(path, media_type="audio/wav")
+
+
+@app.get("/api/zip/{jid}")
+def zip_file(jid: str) -> FileResponse:
+    z = Path(_done(jid).result["zip"])
+    return FileResponse(z, filename=z.name, media_type="application/zip")
+
+
+@app.post("/api/finder/{jid}")
+def reveal(jid: str) -> dict:
+    subprocess.run(["open", _done(jid).result["folder"]], check=False)
+    return {"ok": True}
+
+
+WEB_JS = {"graj.js", "graj-logika.js", "graj-dzwiek.js", "graj-cechy.js", "graj-utwor.js", "graj-panel.js", "graj-samouczek.js", "graj-ciecie.js", "graj-czesci.js", "graj-tasma.js"}
+
+
+@app.get("/api/cechy/{jid}")
+def sound_features(jid: str) -> dict:
+    """Głośność, jasność, atak i kształt fali każdego dźwięku (do doboru i podpisów)."""
+    res = _done(jid).result
+    return cechy.pack_features(Path(res["folder"]), res.get("files", []), ROOT / "robocze" / "cechy")
+
+
+@app.get("/graj/{jid}", response_class=HTMLResponse)
+def play_page(jid: str) -> str:
+    _done(jid)
+    return (ROOT / "web" / "graj.html").read_text(encoding="utf-8")
+
+
+@app.get("/web/{name}")
+def web_js(name: str) -> FileResponse:
+    if name not in WEB_JS:
+        raise HTTPException(404, "Nie ma takiego pliku")
+    return FileResponse(ROOT / "web" / name, media_type="text/javascript",
+                        headers={"Cache-Control": "no-store"})
+
+
+def load_history() -> None:
+    """Paczki zrobione wcześniej (też przed restartem serwera) wracają na listę."""
+    if not potok.OUT_ROOT.exists():
+        return
+    for meta in potok.OUT_ROOT.glob("*/pack.json"):
+        try:
+            info = json.loads(meta.read_text())
+        except (OSError, ValueError):
+            continue
+        folder = meta.parent
+        info.update(folder=str(folder), zip=str(folder.with_name(folder.name + ".zip")))
+        info.setdefault("seconds", 0)
+        info.setdefault("duration", max((f["at"] + f["seconds"] for f in info["files"]), default=1))
+        jid = hashlib.sha1(str(folder).encode()).hexdigest()[:8]
+        JOBS[jid] = Job(id=jid, source=info.get("source", ""), label=info["title"], state="gotowe",
+                        message="Gotowe", fraction=1.0, created=meta.stat().st_mtime, result=info)
+
+
+load_history()
+threading.Thread(target=worker, daemon=True).start()
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="warning")

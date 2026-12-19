@@ -1,0 +1,8 @@
+.venv/
+modele/
+robocze/
+__pycache__/
+.pytest_cache/
+*.log
+models.json
+.DS_Store

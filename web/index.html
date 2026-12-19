@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>paczka</title>
+<style>
+  :root {
+    --bg: #0e0d12; --card: #17151e; --card2: #201d2a; --line: #2c2838;
+    --ink: #f3f1f8; --dim: #9b96aa; --lav: #b8a4ff; --lav2: #d9ceff;
+    --drums: #ff8a5c; --bass: #5ce1ff; --vocals: #b8a4ff; --guitar: #ffd25c;
+    --keys: #7dff9e; --other: #ff7ad9;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--ink); font: 500 15px/1.4 "Helvetica Neue", "Inter Tight", Helvetica, Arial, sans-serif; min-height: 100vh; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  svg.i { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 36px 28px 120px; }
+  header { display: flex; align-items: baseline; gap: 18px; margin-bottom: 26px; }
+  h1 { font-size: 64px; font-weight: 700; letter-spacing: -0.045em; line-height: .9; }
+  header p { color: var(--dim); font-size: 16px; }
+
+  /* wejście: jeden mocny element */
+  .drop { position: relative; display: flex; align-items: center; gap: 14px; background: var(--card); border: 2px dashed var(--line); border-radius: 28px; padding: 14px 14px 14px 26px; transition: border-color .15s, background .15s; }
+  .drop.over { border-color: var(--lav); background: #1d1930; }
+  .drop input[type=text] { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: var(--ink); font-family: inherit; font-size: 22px; font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; }
+  .drop input::placeholder { color: #6d6880; }
+  .pick { display: flex; align-items: center; gap: 8px; padding: 14px 18px; border-radius: 18px; background: var(--card2); color: var(--dim); font-weight: 600; }
+  .pick:hover { color: var(--ink); }
+  .go { display: flex; align-items: center; gap: 10px; padding: 18px 28px; border-radius: 20px; background: var(--lav); color: #120f1c; font-weight: 700; font-size: 18px; letter-spacing: -0.01em; }
+  .go:hover { background: var(--lav2); }
+  .go svg.i { width: 22px; height: 22px; stroke-width: 2.4; }
+  .err { color: #ff8a8a; margin: 12px 4px 0; min-height: 1.4em; font-weight: 600; }
+
+  /* zadania */
+  .jobs { display: grid; gap: 22px; margin-top: 18px; }
+  .job { background: var(--card); border-radius: 28px; padding: 26px; }
+  .jtop { display: flex; align-items: center; gap: 16px; }
+  .jicon { width: 52px; height: 52px; border-radius: 16px; background: var(--card2); display: grid; place-items: center; color: var(--lav); }
+  .jicon svg.i { width: 26px; height: 26px; }
+  .jtitle { font-size: 26px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .jsub { color: var(--dim); margin-top: 3px; }
+  .jgrow { flex: 1; min-width: 0; }
+  .act { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-radius: 16px; background: var(--card2); font-weight: 600; white-space: nowrap; }
+  .act:hover { background: var(--line); }
+  .act.main { background: var(--lav); color: #120f1c; }
+  .act.main:hover { background: var(--lav2); }
+
+  .bar { height: 14px; border-radius: 8px; background: var(--card2); overflow: hidden; margin-top: 20px; }
+  .bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--lav), var(--lav2)); border-radius: 8px; transition: width .9s linear; }
+  .stage { display: flex; justify-content: space-between; margin-top: 10px; color: var(--dim); font-weight: 600; }
+  .stage b { color: var(--ink); }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+  .chip { display: flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 999px; background: var(--card2); font-weight: 700; }
+  .chip.big { font-size: 20px; padding: 10px 18px; letter-spacing: -0.02em; }
+  .chip .dot { width: 10px; height: 10px; border-radius: 50%; }
+  .chip.off { color: #5d586e; text-decoration: line-through; font-weight: 600; }
+
+  /* mapa utworu: skąd wzięła się każda próbka */
+  .map { margin-top: 24px; background: #121018; border-radius: 22px; padding: 18px 18px 12px; }
+  .maph { display: flex; justify-content: space-between; color: var(--dim); font-weight: 600; margin-bottom: 12px; }
+  .lane { display: grid; grid-template-columns: 150px 1fr; align-items: center; gap: 14px; height: 38px; }
+  .lane .nm { display: flex; align-items: center; gap: 9px; font-weight: 700; }
+  .lane .nm svg.i { width: 18px; height: 18px; }
+  .track { position: relative; height: 26px; border-radius: 8px; background: #1a1723; }
+  .blk { position: absolute; top: 3px; height: 20px; min-width: 5px; border-radius: 5px; opacity: .55; transition: opacity .1s, transform .1s; }
+  .blk:hover { opacity: 1; transform: scaleY(1.25); z-index: 2; }
+  .blk.on { opacity: 1; outline: 2px solid #fff; z-index: 3; }
+  .ph { position: absolute; top: -4px; bottom: -4px; width: 2px; background: #fff; pointer-events: none; display: none; }
+
+  /* foldery */
+  .folders { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; margin-top: 18px; }
+  .fold { background: var(--card2); border-radius: 20px; padding: 14px; }
+  .fh { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; letter-spacing: -0.01em; padding: 2px 4px 10px; }
+  .fh .n { margin-left: auto; color: var(--dim); font-weight: 600; font-size: 14px; }
+  .rows { display: grid; gap: 4px; max-height: 330px; overflow: auto; }
+  .row { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 12px; }
+  .row:hover { background: #2a2636; }
+  .row.on { background: #332c4a; }
+  .row .pl { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: #2f2a3d; }
+  .row .pl svg.i { width: 16px; height: 16px; fill: currentColor; stroke-width: 0; }
+  .row .fn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; }
+  .row .ln { color: var(--dim); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .failed { color: #ff8a8a; margin-top: 14px; font-weight: 600; }
+  .empty { color: var(--dim); text-align: center; padding: 50px 0 0; font-size: 17px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1>paczka</h1><p>utwór wchodzi, sample pack wychodzi</p></header>
+
+  <form class="drop" id="drop">
+    <svg class="i" style="width:26px;height:26px;color:var(--dim)"><use href="#i-link"/></svg>
+    <input type="text" id="url" placeholder="wklej link z YouTube'a albo upuść tu plik" autocomplete="off">
+    <button type="button" class="pick" id="pick"><svg class="i"><use href="#i-up"/></svg>plik</button>
+    <button class="go" type="submit"><svg class="i"><use href="#i-box"/></svg>zrób paczkę</button>
+    <input type="file" id="file" accept="audio/*,video/*,.qta" hidden multiple>
+  </form>
+  <div class="err" id="err"></div>
+
+  <div class="jobs" id="jobs"></div>
+  <div class="empty" id="empty">Paczki lądują w Pobranych, w folderze „Sample packi”.</div>
+</div>
+
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 16V4M6 10l6-6 6 6"/><path d="M4 20h16"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v12M6 10l6 6 6-6"/><path d="M4 20h16"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
+  <symbol id="i-wait" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17.5v.5"/></symbol>
+  <symbol id="i-drums" viewBox="0 0 24 24"><ellipse cx="12" cy="9" rx="8" ry="3"/><path d="M4 9v7c0 1.7 3.6 3 8 3s8-1.3 8-3V9"/><path d="m15 3-3 5M9 3l3 5"/></symbol>
+  <symbol id="i-bass" viewBox="0 0 24 24"><path d="M3 12c2.5-6 4.5-6 7 0s4.5 6 7 0 3.5-3 4-3"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+  <symbol id="i-guitar" viewBox="0 0 24 24"><path d="m14 10 6-6M18 2l4 4"/><path d="M11.5 9.5c-2-1-4.5-.5-6 1.5-2.5 3.2-.8 6.7 1 8.5s5.3 3.5 8.5 1c2-1.5 2.5-4 1.5-6"/><circle cx="10" cy="14" r="1.5"/></symbol>
+  <symbol id="i-keys" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 5v8M12 5v8M16 5v8M8 13v6M12 13v6M16 13v6"/></symbol>
+  <symbol id="i-synth" viewBox="0 0 24 24"><path d="M3 12h3l2-6 3 12 3-9 2 3h5"/></symbol>
+</svg>
+
+<script>
+const PARTS = {
+  "Drums":          { c: "var(--drums)",  i: "i-drums",  pl: "bębny" },
+  "Bass":           { c: "var(--bass)",   i: "i-bass",   pl: "bas" },
+  "Vocals":         { c: "var(--vocals)", i: "i-mic",    pl: "wokal" },
+  "Guitar":         { c: "var(--guitar)", i: "i-guitar", pl: "gitara" },
+  "Keys":           { c: "var(--keys)",   i: "i-keys",   pl: "klawisze" },
+  "Synths & Other": { c: "var(--other)",  i: "i-synth",  pl: "syntezatory i reszta" },
+};
+const ORDER = Object.keys(PARTS);
+const $ = s => document.querySelector(s);
+const icon = (id, cls = "") => `<svg class="i ${cls}"><use href="#${id}"/></svg>`;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const topOf = f => f.split("/")[0];
+const num = v => esc(Number(v) || 0);
+const detail = async r => { try { const d = (await r.json()).detail; return typeof d === "string" ? d : "Coś poszło nie tak."; } catch { return "Coś poszło nie tak."; } };
+const mmss = s => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+
+/* ---------- wejście ---------- */
+const drop = $("#drop"), url = $("#url"), err = $("#err"), file = $("#file");
+const say = t => { err.textContent = t || ""; };
+
+drop.addEventListener("submit", async e => {
+  e.preventDefault();
+  const v = url.value.trim();
+  if (!v) { say("Wklej link albo wybierz plik."); return; }
+  say("");
+  const r = await fetch("/api/link", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: v }) });
+  if (!r.ok) { say(await detail(r)); return; }
+  url.value = ""; refresh();
+});
+$("#pick").onclick = () => file.click();
+file.onchange = () => { [...file.files].forEach(upload); file.value = ""; };
+["dragenter", "dragover"].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); if (ev === "drop" || e.target === document.documentElement) drop.classList.remove("over"); }));
+document.addEventListener("drop", e => {
+  const fs = [...(e.dataTransfer?.files || [])];
+  if (fs.length) fs.forEach(upload);
+  else { const t = e.dataTransfer?.getData("text/plain"); if (t) { url.value = t; drop.requestSubmit(); } }
+});
+
+async function upload(f) {
+  say(`Wgrywam ${f.name}…`);
+  const fd = new FormData(); fd.append("plik", f); fd.append("nazwa", f.name.replace(/\.[^.]+$/, ""));
+  const r = await fetch("/api/plik", { method: "POST", body: fd });
+  if (!r.ok) { say(await detail(r)); return; }
+  say(""); refresh();
+}
+
+/* ---------- odsłuch ---------- */
+const player = new Audio();
+let playing = null; // {job, path}
+function play(job, path) {
+  if (playing && playing.job === job && playing.path === path && !player.paused) { player.pause(); playing = null; mark(); return; }
+  player.src = `/api/probka/${job}/${path.split("/").map(encodeURIComponent).join("/")}`;
+  player.play(); playing = { job, path }; mark();
+}
+player.onended = () => { playing = null; mark(); };
+function mark() {
+  document.querySelectorAll("[data-p]").forEach(el => {
+    const on = playing && el.dataset.j === playing.job && el.dataset.p === playing.path;
+    el.classList.toggle("on", !!on);
+    const pl = el.querySelector(".pl"); if (pl) pl.innerHTML = icon(on ? "i-stop" : "i-play");
+  });
+}
+document.addEventListener("click", e => {
+  const el = e.target.closest("[data-p]"); if (el) play(el.dataset.j, el.dataset.p);
+});
+
+/* ---------- lista zadań ---------- */
+const rendered = {}; // id -> stan, żeby nie przerysowywać gotowych paczek
+let jobsCache = [];
+
+async function refresh() {
+  try { jobsCache = await (await fetch("/api/zadania")).json(); } catch { return; }
+  $("#empty").style.display = jobsCache.length ? "none" : "";
+  const box = $("#jobs");
+  [...jobsCache].reverse().forEach(j => {
+    let el = document.getElementById("j" + j.id);
+    if (!el) { el = document.createElement("div"); el.className = "job"; el.id = "j" + j.id; box.prepend(el); }
+    const key = j.state + (j.state === "gotowe" ? "" : j.message);
+    if (rendered[j.id] !== key) { el.innerHTML = j.state === "gotowe" ? done(j) : working(j); rendered[j.id] = key; mark(); }
+  });
+  tick();
+}
+
+function working(j) {
+  const ic = j.state === "błąd" ? "i-warn" : j.state === "w kolejce" ? "i-wait" : "i-box";
+  return `<div class="jtop"><div class="jicon">${icon(ic)}</div>
+    <div class="jgrow"><div class="jtitle">${esc(j.label)}</div><div class="jsub">${esc(j.state)}</div></div></div>
+    ${j.state === "błąd" ? `<div class="failed">${esc(j.error)}</div>` :
+      `<div class="bar"><i data-bar="${j.id}" style="width:${(j.fraction * 100).toFixed(1)}%"></i></div>
+       <div class="stage"><b>${esc(j.message)}</b><span data-eta="${j.id}"></span></div>`}`;
+}
+
+/* płynny pasek: postęp etapu wyliczany z przewidywanego czasu */
+function tick() {
+  jobsCache.filter(j => j.state === "pracuje").forEach(j => {
+    const el = document.querySelector(`[data-bar="${j.id}"]`), eta = document.querySelector(`[data-eta="${j.id}"]`);
+    if (!el) return;
+    const spent = Math.max(0, j.now - j.stage_started + (Date.now() / 1000 - fetchedAt));
+    const part = j.stage_eta > 0 ? Math.min(0.97, spent / j.stage_eta) : 0;
+    el.style.width = ((j.fraction + part * j.span) * 100).toFixed(1) + "%";
+    if (eta) eta.textContent = j.stage_eta > 0 ? (spent < j.stage_eta ? `jeszcze ok. ${mmss(j.stage_eta - spent)}` : "zaraz…") : "";
+  });
+}
+let fetchedAt = Date.now() / 1000;
+
+function done(j) {
+  const r = j.result, by = {};
+  r.files.forEach(f => (by[f.folder] ??= []).push(f));
+  const found = new Set(r.found);
+  const chips = ORDER.map(p => found.has(p)
+    ? `<span class="chip"><span class="dot" style="background:${PARTS[p].c}"></span>${PARTS[p].pl}</span>`
+    : `<span class="chip off">${PARTS[p].pl}</span>`).join("");
+  const lanes = ORDER.filter(p => found.has(p)).map(p => {
+    const blocks = r.files.filter(f => topOf(f.folder) === p).map(f =>
+      `<div class="blk" data-j="${j.id}" data-p="${esc(f.path)}" title="${esc(f.path.split("/").pop())}"
+        style="left:${(f.at / r.duration * 100).toFixed(2)}%;width:${(f.seconds / r.duration * 100).toFixed(2)}%;background:${PARTS[p].c}"></div>`).join("");
+    return `<div class="lane"><div class="nm" style="color:${PARTS[p].c}">${icon(PARTS[p].i)}${PARTS[p].pl}</div><div class="track">${blocks}</div></div>`;
+  }).join("");
+  const folders = Object.keys(by).sort((a, b) => ORDER.indexOf(topOf(a)) - ORDER.indexOf(topOf(b)) || a.localeCompare(b)).map(fd => {
+    const p = PARTS[topOf(fd)] || PARTS["Synths & Other"];
+    return `<div class="fold"><div class="fh" style="color:${p.c}">${icon(p.i)}<span style="color:var(--ink)">${esc(fd.replaceAll("/", " / "))}</span><span class="n">${by[fd].length}</span></div>
+      <div class="rows">${by[fd].map(f => `<div class="row" data-j="${j.id}" data-p="${esc(f.path)}"><div class="pl">${icon("i-play")}</div>
+        <div class="fn">${esc(f.path.split("/").pop().replace(/\.wav$/, ""))}</div><div class="ln">${num(Number(f.seconds).toFixed(1))} s</div></div>`).join("")}</div></div>`;
+  }).join("");
+  return `<div class="jtop"><div class="jicon">${icon("i-box")}</div>
+      <div class="jgrow"><div class="jtitle">${esc(r.title)}</div><div class="jsub">${num(r.samples)} próbek${r.seconds ? ` · gotowe w ${mmss(r.seconds)}` : ""}</div></div>
+      <button class="act" onclick="fetch('/api/finder/${j.id}',{method:'POST'})">${icon("i-folder")}pokaż w Finderze</button>
+      <a class="act" href="/api/zip/${j.id}" style="text-decoration:none">${icon("i-down")}zip</a>
+      <a class="act main" href="/graj/${j.id}" style="text-decoration:none">${icon("i-play")}graj</a></div>
+    <div class="chips"><span class="chip big">${num(r.bpm)} BPM</span><span class="chip big">${esc(r.key || "?")}</span>${r.steady === false ? '<span class="chip">tempo zmienne</span>' : ""}${chips}</div>
+    ${r.found.length ? `<div class="map"><div class="maph"><span>skąd jest każda próbka</span><span>${mmss(r.duration)}</span></div>${lanes}</div>` : ""}
+    <div class="folders">${folders}</div>`;
+}
+
+const loop = async () => { fetchedAt = Date.now() / 1000; await refresh(); };
+loop(); setInterval(loop, 2000); setInterval(tick, 500);
+</script>
+</body>
+</html>
