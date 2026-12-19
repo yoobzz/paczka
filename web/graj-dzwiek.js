@@ -132,6 +132,7 @@ export class Mixer {
     out.gain.value = 0.9;
     lim.connect(out).connect(ctx.destination);
     this.master = lim;
+    this.output = out;
     this.ir = null;
   }
 

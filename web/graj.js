@@ -2,6 +2,7 @@
 // w poziomie, instrumenty w pionie, kreska pokazuje, co gra. Klik w kafelek otwiera
 // panel instrumentu (graj-panel.js).
 
+import { connectTape } from './magnetofon.js';
 import { PARTS, partInfo, packKey, library, SYNTH_DRUMS, isPitched } from './graj-logika.js';
 import {
   SECTION, TYPES, newSong, emptySong, starts, locate, fixRiser, SWINGS, defaultPlan, planBars, togglePlanRow, stepPlanBars, addPlanRow,
@@ -34,6 +35,7 @@ const ui = {
 };
 let ctx = null;
 let player = null;
+let tape = null;
 
 // --- stan i zapis -----------------------------------------------------------
 
@@ -97,6 +99,7 @@ export function audio() {
   if (!ctx) {
     ctx = new AudioContext({ latencyHint: 'interactive' });
     player = new Player(ctx, () => ({ song, rt, range: playRange() }), onStep);
+    tape = connectTape(ctx, player.mixer.output);
   }
   if (ctx.state !== 'running') ctx.resume();
   return player;
@@ -253,6 +256,7 @@ function render() {
   if (!song) return renderStart();
   app.innerHTML = `<header>
       <a class="back" href="/">${icon('i-back')}paczki</a>
+      <a class="back skos" href="/skos/${encodeURIComponent(jid)}">Na skos</a>
       <h1>${esc(r.title)}</h1>
       <button class="ico" data-a="undo" title="cofnij (Cmd+Z)">${icon('i-undo')}</button>
       <div class="chip"><button data-a="slow" title="wolniej">−</button><input class="bpm" type="number" min="50" max="200" value="${song.bpm}" title="wpisz tempo i Enter" aria-label="tempo"> BPM<button data-a="fast" title="szybciej">+</button></div>
@@ -286,6 +290,7 @@ function renderStart() {
   const total = planBars(plan);
   app.innerHTML = `<header>
       <a class="back" href="/">${icon('i-back')}paczki</a>
+      <a class="back skos" href="/skos/${encodeURIComponent(jid)}">Na skos</a>
       <h1>${esc(r.title)}</h1>
       <div class="chip">${Math.round(env.bpm)} BPM</div><div class="chip">${esc(r.key || '?')}</div>
     </header>
@@ -359,6 +364,7 @@ function renderBar() {
     </div>
     <button class="act" data-a="tutorial" title="samouczek krok po kroku">?</button>
     <button class="act" data-a="again">${icon('i-dice')}zacznij od nowa</button>
+    <button class="act" data-a="live" title="Zapisz ostatnie 30 sekund gry do WAV">↶ Ostatnie 30 s</button>
     <button class="act" data-a="wav">${icon('i-down')}zapisz utwór (WAV)</button>`;
 }
 
@@ -442,7 +448,7 @@ export function closePopup() {
 
 // --- zdarzenia ------------------------------------------------------------
 
-app.addEventListener('click', (e) => {
+app.addEventListener('click', async (e) => {
   const t = e.target.closest('button');
   if (!t || t.closest('.panel')) return; // panel ma swoje
   const d = t.dataset;
@@ -481,6 +487,13 @@ app.addEventListener('click', (e) => {
     startOver();
   }
   if (a === 'wav') exportWav(t);
+  if (a === 'live') {
+    const recorder = await tape;
+    if (!recorder?.save(r.title)) {
+      t.textContent = tape && !recorder ? 'Brak obsługi nagrywania' : 'Najpierw zagraj';
+      setTimeout(() => { t.textContent = '↶ Ostatnie 30 s'; }, 1800);
+    }
+  }
   if (a === 'undo') undo();
   if (a === 'unhold') hold(ui.hold);
   if (a === 'slow' || a === 'fast') commit({ ...song, bpm: Math.max(50, Math.min(200, song.bpm + (a === 'fast' ? 1 : -1))) });

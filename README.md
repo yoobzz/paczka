@@ -5,7 +5,9 @@ Wklejasz link z YouTube'a albo wrzucasz własny plik audio. PACZKA sama rozkład
 pojedyncze uderzenia, pętle, nuty, wokalne frazy i chopy, z tempem i tonacją w nazwach plików.
 Folder dostaje tylko to, co w utworze naprawdę gra.
 
-Potem możesz od razu z tego grać: ekran **GRAJ** ma pady, sekwencer, gotowy utwór do przerobienia
+W bibliotece wyszukasz paczkę po tytule, instrumencie lub tempie.
+Kliknij **Na skos**, żeby wymieszać fragmenty jednej lub dwóch piosenek.
+Do układania całych utworów służy ekran **GRAJ**. Znajdziesz tam pady, sekwencer, gotowy utwór do przerobienia
 („zrób za mnie”), cięcie i obróbkę sampli oraz zapis do WAV.
 
 Wszystko działa na Twoim Macu. Nic nie jest wysyłane do żadnej chmury.
@@ -61,9 +63,19 @@ innymi programami: kliknij **OK / Zezwól**.
 2. Poczekaj. Pasek pokazuje etap i ile zostało. Utwór 3–4 minuty liczy się zwykle **6–15 minut**
    (najdłużej trwa oddzielanie wokalu). W tym czasie nie zamykaj okna przeglądarki ani Maca.
 3. Gotowa paczka jest w **Pobrane > Sample packi > (tytuł) - Sample Pack**, a obok leży ten sam folder jako zip.
-   Próbek posłuchasz od razu w oknie PACZKI.
-4. **Graj**: przy gotowej paczce kliknij **graj**.
-   - Na start kliknij duży przycisk **zrób utwór** albo przejdź **samouczek** (przycisk na górze),
+   Kliknij **Próbki** przy okładce, żeby odsłuchać dźwięki, otworzyć folder w Finderze lub pobrać ZIP.
+4. **Na skos**. Kliknij okładkę albo przycisk **Na skos**.
+   - Kliknij czas nad kolumną, żeby posłuchać dwóch taktów. Przeciągnij po padach, żeby każdy instrument grał z innego miejsca. Puste pole oznacza, że w tym fragmencie instrument jest za cichy albo go nie ma.
+   - Kliknij nazwę instrumentu, żeby go wyciszyć. Kłódka zachowuje wybór padu podczas mieszania. **Pomieszaj** zmienia pozostałe słyszalne ścieżki.
+   - Graj klawiszami widocznymi na padach. Pierwsze rzędy to `12345`, `QWERT`, `ASDFG` i `ZXCVB`. Żeby zmienić skrót, kliknij **Klawisze**, wybierz przycisk lub pad, wciśnij literę albo cyfrę i kliknij **Gotowe**. Zajęty klawisz przejdzie na nowy przycisk. Backspace usuwa przypisanie.
+   - Kliknij **Loop** przy wybranym instrumencie. Pierwsze uderzenie w pad w tym rzędzie rozpoczyna nagrywanie. Każde następne gra fragment od początku. Po dwóch taktach sekwencja pojawi się jako dodatkowy kafelek w tym samym rzędzie. **Zapisz** kończy nagrywanie wcześniej i pozwala ostatniemu padowi dograć do końca dwóch taktów. Esc anuluje nagranie.
+   - **Shift + klawisz** padu, pętli lub przycisku **Loop** wycisza cały rząd. Powtórz skrót, żeby włączyć go z tym samym wyborem. Tak samo działa **Shift + klik**.
+   - Możesz nagrać kilka pętli. Każda nowa pętla i każdy przycisk **Loop** dostają automatycznie wolny klawisz. Gdy zabraknie wolnych klawiszy, możesz przenieść wybrany skrót w trybie **Klawisze**. Pętle i skróty są wspólne dla A i B i zapisują się w tej przeglądarce dla wybranej paczki lub pary paczek. **×** usuwa nagranie z obu wersji.
+   - Suwak **DNA** przestawia, odwraca i powtarza kawałki całej pętli. **A** i **B** to dwa osobne miksy zapisywane lokalnie w przeglądarce.
+   - Wybierz **+ Druga paczka**, żeby dodać do dwóch ostatnich kolumn fragmenty z innego utworu. Paczka dopasowuje tempo oraz przesuwa partie melodyczne o najkrótszy odstęp między wykrytymi tonacjami, uwzględniając równoległe dur i moll. Dopasowanie jest przybliżone. Przy zmiennym tempie lub różnych akordach słuchaj, które miejsca do siebie pasują.
+   - **Zapisz WAV** pobiera pętlę w stereo. **Ostatnie 30 s** zapisuje fragment gry na żywo z bieżącego ekranu. Działa również w GRAJ. Bufor zostaje w pamięci do wyjścia z ekranu, odświeżenia strony lub zmiany paczki. Nagrywa tylko dźwięk aplikacji.
+5. Otwórz **Graj**, żeby ułożyć cały utwór.
+   - Na start kliknij duży przycisk **zrób za mnie** albo przejdź **samouczek** (przycisk na górze),
      który krok po kroku pokaże, jak zrobić bit.
    - Klik w kafelek włącza i wyłącza instrument w danej części utworu, ołówek na kafelku otwiera nuty.
    - **Zapisz WAV** zgrywa utwór do pliku.

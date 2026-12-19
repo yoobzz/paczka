@@ -16,10 +16,10 @@ from queue import Queue
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel
 
-from paczka import cechy, potok
+from paczka import cechy, potok, skos
 
 ROOT = Path(__file__).resolve().parent
 UPLOADS = potok.WORK / "wgrane"
@@ -170,7 +170,8 @@ def reveal(jid: str) -> dict:
     return {"ok": True}
 
 
-WEB_JS = {"graj.js", "graj-logika.js", "graj-dzwiek.js", "graj-cechy.js", "graj-utwor.js", "graj-panel.js", "graj-samouczek.js", "graj-ciecie.js", "graj-czesci.js", "graj-tasma.js"}
+WEB_JS = {"okladka.js", "skos.js", "skos-logika.js", "magnetofon.js", "nagrywaj.js",
+          "graj.js", "graj-logika.js", "graj-dzwiek.js", "graj-cechy.js", "graj-utwor.js", "graj-panel.js", "graj-samouczek.js", "graj-ciecie.js", "graj-czesci.js", "graj-tasma.js"}
 
 
 @app.get("/api/cechy/{jid}")
@@ -184,6 +185,26 @@ def sound_features(jid: str) -> dict:
 def play_page(jid: str) -> str:
     _done(jid)
     return (ROOT / "web" / "graj.html").read_text(encoding="utf-8")
+
+
+@app.get("/skos/{jid}", response_class=HTMLResponse)
+def skos_page(jid: str) -> str:
+    _done(jid)
+    return (ROOT / "web" / "skos.html").read_text(encoding="utf-8")
+
+
+@app.get("/api/skos/{jid}")
+def skos_audio(jid: str, other: str | None = None) -> Response:
+    first = _done(jid).result
+    second = _done(other).result if other and other != jid else None
+    try:
+        info, audio = skos.build(first, second)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
+        raise HTTPException(422, "Nie udało się odczytać ścieżek. Sprawdź folder Stems i FFmpeg.") from exc
+    return Response(audio, media_type="application/octet-stream",
+                    headers={"X-Skos": json.dumps(info), "Cache-Control": "no-store"})
 
 
 @app.get("/web/{name}")

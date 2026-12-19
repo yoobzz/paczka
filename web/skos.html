@@ -1,0 +1,1245 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Paczka — Na skos</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        color-scheme: dark;
+        --bg: #15151a;
+        --panel: #232329;
+        --dim: #b3b1be;
+        --lav: #c1afff;
+        --fg: #faf9f5;
+        --line: #39393f;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font:
+          500 15px/1.35 'Helvetica Neue',
+          Arial,
+          sans-serif;
+        letter-spacing: -0.018em;
+      }
+      main {
+        width: min(1120px, 93%);
+        margin: auto;
+        padding-bottom: 24px;
+      }
+      header,
+      .flex,
+      button,
+      .brand,
+      .transport,
+      .actions,
+      .track,
+      .version,
+      .meta,
+      .info,
+      footer {
+        display: flex;
+        align-items: center;
+      }
+      header,
+      .info,
+      .actions,
+      footer {
+        justify-content: space-between;
+      }
+      header {
+        height: 74px;
+        border-bottom: 1px solid var(--line);
+      }
+      .brand {
+        font-size: 36px;
+        font-weight: 800;
+        letter-spacing: -0.064em;
+        line-height: 1;
+        gap: 8px;
+        padding-bottom: 5px;
+      }
+      .brand svg {
+        height: 32px;
+        width: 34px;
+        margin-top: 8px;
+      }
+      .mode {
+        font-size: 17px;
+        font-weight: 600;
+        letter-spacing: -0.03em;
+        color: var(--lav);
+        margin: 7px 0 0 12px;
+        border-left: 1px solid #49484d;
+        padding-left: 17px;
+      }
+      .flex {
+        gap: 12px;
+      }
+      button {
+        color: inherit;
+        background: #303036;
+        cursor: pointer;
+        min-height: 42px;
+        padding: 0 16px;
+        border: 0;
+        border-radius: 12px;
+        gap: 8px;
+        font: inherit;
+        font-weight: 600;
+        letter-spacing: -0.018em;
+        justify-content: center;
+        transition:
+          background 0.12s,
+          transform 0.12s;
+        touch-action: manipulation;
+      }
+      button:hover:enabled {
+        filter: brightness(1.17);
+      }
+      button:active:enabled {
+        transform: translateY(1px);
+      }
+      button:focus-visible {
+        outline: 3px solid white;
+        outline-offset: 3px;
+      }
+      button:disabled {
+        opacity: 0.42;
+        cursor: default;
+      }
+      button svg {
+        width: 20px;
+        height: 20px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.9;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        flex: none;
+      }
+      .clear {
+        background: none;
+        color: var(--dim);
+        padding: 0 8px;
+      }
+      .info {
+        padding: clamp(18px, 3.8vh, 42px) 0;
+        gap: 15px;
+      }
+      .art {
+        width: clamp(76px, 11.8vh, 111px);
+        aspect-ratio: 1;
+        border-radius: 7px;
+        box-shadow: 0 4px 12px #0706084a;
+        margin-right: 8px;
+        overflow: hidden;
+      }
+      .art svg {
+        display: block;
+        width: 100%;
+      }
+      h1 {
+        font-size: clamp(36px, 4.2vw, 56px);
+        line-height: 1;
+        letter-spacing: -0.06em;
+        margin: 0 0 9px;
+      }
+      .meta {
+        color: #c1bfca;
+        gap: 12px;
+        font-size: 15px;
+      }
+      .meta b {
+        font-size: 13px;
+        font-weight: 600;
+        background: #2c2c32;
+        padding: 4px 9px;
+        border-radius: 6px;
+        color: #e3e1ec;
+      }
+      .meta b + b {
+        margin-left: -7px;
+      }
+      .transport {
+        gap: 22px;
+      }
+      #play {
+        background: var(--lav);
+        color: #1c1530;
+        height: 60px;
+        font-size: 22px;
+        min-width: 145px;
+        border-radius: 18px;
+        gap: 11px;
+        box-shadow:
+          inset 0 1px 0 #ffffff66,
+          0 3px 0 #665889;
+      }
+      #play svg {
+        width: 24px;
+        height: 24px;
+        fill: currentColor;
+      }
+      #beats {
+        display: flex;
+        gap: 4px;
+        margin-top: 8px;
+      }
+      #beats i {
+        height: 7px;
+        background: #515059;
+        width: 10px;
+        border-radius: 2px;
+      }
+      #beats i:nth-child(5) {
+        margin-left: 4px;
+      }
+      #beats .lit {
+        background: var(--lav);
+      }
+      .meter {
+        text-align: right;
+        font-size: 14px;
+        color: var(--dim);
+      }
+      .deck {
+        padding: 12px 18px 19px;
+        background: var(--panel);
+        border-radius: 24px;
+        box-shadow:
+          inset 0 1px 0 #ffffff16,
+          0 5px 14px #0002;
+      }
+      #matrix {
+        display: grid;
+        grid-template-columns: 154px repeat(5, minmax(0, 1fr));
+        gap: 10px;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      .head {
+        font-variant-numeric: tabular-nums;
+        background: none;
+        min-height: 34px;
+        border-radius: 8px;
+        color: #cccbd4;
+        font-size: 14px;
+        padding: 0 4px;
+        gap: 6px;
+      }
+      .head:hover {
+        background: #3a3941;
+      }
+      .head svg {
+        width: 15px;
+        height: 15px;
+      }
+      .label {
+        display: flex;
+        align-items: center;
+        padding-left: 10px;
+        color: var(--dim);
+        font-size: 13px;
+      }
+      .track {
+        justify-content: space-between;
+        gap: 2px;
+      }
+      .track button {
+        padding: 0 7px;
+        background: none;
+        color: #b5b4bf;
+      }
+      .track .mute {
+        padding-left: 9px;
+        color: var(--c);
+        font-size: 17px;
+        gap: 10px;
+      }
+      .track .mute[aria-pressed='true'] {
+        color: #a4a2af;
+        text-decoration: line-through;
+      }
+      .track .lock[aria-pressed='true'] {
+        background: #494850;
+        color: white;
+      }
+      .track .lock svg {
+        width: 17px;
+      }
+      .track button:hover {
+        background: #393940;
+      }
+      .pad {
+        height: clamp(65px, 10.6vh, 113px);
+        position: relative;
+        background: color-mix(in srgb, var(--c) 6%, #303037);
+        border-radius: 12px;
+        color: var(--c);
+        padding: 0 8%;
+        box-shadow:
+          0 3px #151519,
+          inset 0 1px #ffffff12;
+        overflow: hidden;
+        touch-action: none;
+      }
+      .pad svg {
+        width: 100%;
+        height: 65%;
+        opacity: 0.59;
+        stroke: none;
+        fill: currentColor;
+      }
+      .pad[aria-pressed='true'] {
+        background: var(--c);
+        color: #19171d;
+        box-shadow:
+          inset 0 1px #fff8,
+          0 3px color-mix(in srgb, var(--c) 55%, #111);
+      }
+      .pad[aria-pressed='true'] svg {
+        opacity: 0.9;
+      }
+      .pad[aria-pressed='true']:after {
+        content: '';
+        position: absolute;
+        top: 8px;
+        left: 8px;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: currentColor;
+      }
+      .pad.off {
+        opacity: 0.38;
+      }
+      .pad.frozen:not([aria-pressed='true']) {
+        opacity: 0.34;
+        cursor: default;
+      }
+      .pad[aria-pressed='true']:before {
+        content: '';
+        position: absolute;
+        inset: 0 auto 0 0;
+        width: var(--pos, 0%);
+        border-right: var(--tick, 0px) solid #fff;
+        background: #fff3;
+        pointer-events: none;
+      }
+      .actions {
+        gap: 16px;
+        margin: 22px 0;
+      }
+      .version {
+        gap: 10px;
+        color: var(--dim);
+      }
+      .version > div {
+        display: flex;
+        background: #28282f;
+        padding: 4px;
+        border-radius: 13px;
+        gap: 2px;
+      }
+      .version button {
+        background: none;
+        min-width: 48px;
+        min-height: 36px;
+        border-radius: 9px;
+      }
+      .version [aria-pressed='true'] {
+        color: #19191d;
+        background: var(--fg);
+      }
+      #shuffle {
+        background: var(--fg);
+        color: #19191e;
+        min-height: 47px;
+        font-size: 16px;
+        padding: 0 20px;
+      }
+      footer {
+        gap: 12px;
+        color: var(--dim);
+        font-size: 14px;
+      }
+      footer p {
+        margin: 0;
+      }
+      footer small {
+        color: #a7a5b2;
+        text-align: right;
+      }
+      dialog {
+        background: var(--panel);
+        color: var(--fg);
+        width: min(420px, 93vw);
+        padding: 26px;
+        border: 1px solid #48474d;
+        border-radius: 22px;
+        line-height: 1.52;
+      }
+      dialog::backdrop {
+        background: #08080bba;
+      }
+      h2 {
+        font-size: 28px;
+        letter-spacing: -0.04em;
+        margin: 0;
+      }
+      dialog p {
+        color: #cdccd4;
+      }
+      dialog b {
+        color: var(--fg);
+      }
+      dialog button {
+        width: 100%;
+        background: var(--lav);
+        color: #1a1523;
+      }
+      @media (max-width: 850px) {
+        #matrix {
+          grid-template-columns: 125px repeat(5, minmax(0, 1fr));
+          gap: 7px;
+        }
+        .track .mute {
+          padding-left: 0;
+          gap: 6px;
+          font-size: 15px;
+        }
+        .deck {
+          padding: 10px 12px 14px;
+        }
+        .transport {
+          gap: 12px;
+        }
+        .meter {
+          display: none;
+        }
+        .pad {
+          border-radius: 9px;
+        }
+        .track button {
+          padding: 0 4px;
+        }
+      }
+      @media (max-width: 650px) {
+        header {
+          height: 64px;
+        }
+        .brand {
+          font-size: 28px;
+          gap: 5px;
+        }
+        .brand svg {
+          width: 25px;
+          height: 26px;
+        }
+        .mode {
+          font-size: 14px;
+          margin-left: 4px;
+          padding-left: 9px;
+        }
+        .flex {
+          gap: 7px;
+        }
+        .wide {
+          display: none;
+        }
+        header button {
+          padding: 0 10px;
+          font-size: 14px;
+        }
+        .info {
+          flex-wrap: wrap;
+          gap: 17px;
+          padding: 20px 0;
+        }
+        .art {
+          width: 67px;
+          margin-right: 4px;
+        }
+        .meta {
+          font-size: 13px;
+          gap: 9px;
+        }
+        .meta b {
+          font-size: 11px;
+          padding: 4px 6px;
+        }
+        .meter {
+          display: block;
+          font-size: 13px;
+        }
+        .transport {
+          width: 100%;
+          justify-content: space-between;
+          flex-direction: row-reverse;
+        }
+        #play {
+          height: 45px;
+          font-size: 17px;
+          min-width: 135px;
+          border-radius: 12px;
+        }
+        #matrix {
+          grid-template-columns: 72px repeat(5, minmax(0, 1fr));
+          gap: 6px;
+        }
+        .deck {
+          padding: 6px 8px 11px;
+          border-radius: 15px;
+        }
+        .track {
+          flex-direction: column;
+          justify-content: center;
+          align-items: flex-start;
+        }
+        .track .mute {
+          font-size: 13px;
+          gap: 4px;
+        }
+        .track button {
+          min-height: 32px;
+        }
+        .track button svg,
+        .track .lock svg {
+          width: 15px;
+        }
+        .track .lock {
+          min-width: 38px;
+          border-radius: 6px;
+        }
+        .head {
+          font-size: 12px;
+          gap: 0;
+          flex-direction: column;
+          line-height: 1.1;
+        }
+        .head svg {
+          height: 12px;
+        }
+        .label {
+          padding-left: 0;
+          font-size: 11px;
+        }
+        .pad {
+          height: clamp(65px, 9vh, 90px);
+          border-radius: 6px;
+        }
+        .pad[aria-pressed='true']:after {
+          top: 5px;
+          left: 5px;
+          width: 4px;
+          height: 4px;
+        }
+        .pad svg {
+          height: 54%;
+        }
+        .actions {
+          gap: 6px;
+          margin: 17px 0;
+        }
+        .version button {
+          min-width: 37px;
+          padding: 0 10px;
+        }
+        #shuffle {
+          font-size: 14px;
+          padding: 0 12px;
+          min-height: 43px;
+        }
+        footer {
+          align-items: flex-start;
+          flex-direction: column;
+          font-size: 13px;
+        }
+        footer small {
+          text-align: left;
+        }
+      }
+      @media (min-width: 651px) and (max-height: 780px) {
+        header {
+          height: 64px;
+        }
+        .info {
+          padding: 21px 0;
+        }
+        .actions {
+          margin: 18px 0 15px;
+        }
+        .pad {
+          height: clamp(60px, 10vh, 78px);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          transition: none !important;
+        }
+        .pad[aria-pressed='true']:before {
+          display: none;
+        }
+      }
+      [hidden] {
+        display: none !important;
+      }
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+      a:hover {
+        color: var(--lav);
+      }
+      #loading {
+        margin: 60px auto;
+        text-align: center;
+        color: var(--dim);
+      }
+      #matrix {
+        grid-template-columns: 154px repeat(var(--cols), minmax(0, 1fr));
+      }
+      .art,
+      .transport {
+        flex-shrink: 0;
+      }
+      .info > .flex,
+      .details {
+        min-width: 0;
+      }
+      h1 {
+        font-size: clamp(25px, 3vw, 42px);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        line-height: 1.15;
+      }
+      .meta {
+        flex-wrap: wrap;
+        gap: 7px;
+      }
+      .meta b + b {
+        margin: 0;
+      }
+      .meta a {
+        font-size: 14px;
+        color: var(--lav);
+        margin-left: 5px;
+      }
+      .pad:disabled {
+        opacity: 0.22;
+      }
+      .head.second {
+        color: var(--lav);
+        background: #383345;
+      }
+      .head small {
+        font-weight: bold;
+        font-size: 12px;
+      }
+      select {
+        max-width: 230px;
+        padding: 8px 10px;
+        background: #28282f;
+        border: 1px solid #44434b;
+        border-radius: 10px;
+        font: inherit;
+        color: var(--fg);
+      }
+      .tools {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        flex-wrap: wrap;
+      }
+      .dna {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        font-size: 14px;
+      }
+      input[type='range'] {
+        accent-color: var(--lav);
+        width: 116px;
+        cursor: pointer;
+      }
+      output {
+        color: var(--lav);
+        min-width: 74px;
+      }
+      #hint {
+        margin: 0 0 8px;
+        font-size: 14px;
+        color: var(--dim);
+      }
+      #note {
+        font-size: 13px;
+        color: var(--dim);
+        margin: 8px 0;
+      }
+      #saveLive {
+        font-size: 14px;
+      }
+      .pad[aria-pressed='true'].off:before {
+        display: none;
+      }
+      @media (max-width: 850px) {
+        #matrix {
+          grid-template-columns: 125px repeat(var(--cols), minmax(0, 1fr));
+        }
+      }
+      @media (max-width: 720px) {
+        .actions {
+          flex-wrap: wrap;
+        }
+        .tools {
+          order: 3;
+          flex: 1 0 100%;
+          justify-content: space-between;
+          gap: 7px;
+        }
+        .info > .flex {
+          width: 100%;
+        }
+        .meta a {
+          font-size: 12px;
+        }
+        .meta {
+          gap: 4px;
+        }
+        #matrix {
+          grid-template-columns: 73px repeat(var(--cols), minmax(0, 1fr));
+        }
+        .head small {
+          font-size: 10px;
+        }
+        .head.second svg {
+          display: none;
+        }
+        .track .mute {
+          font-size: 12px;
+        }
+        .actions {
+          margin-bottom: 10px;
+        }
+        .tools select {
+          width: 100%;
+          max-width: none;
+        }
+        .dna {
+          justify-content: space-between;
+          width: 100%;
+        }
+        .dna input {
+          flex: 1;
+        }
+        .pad {
+          height: 67px;
+        }
+        #saveLive {
+          font-size: 12px;
+          padding: 0 6px;
+        }
+        .version button {
+          min-width: 31px;
+          padding: 0 7px;
+        }
+      }
+      @media (min-width: 851px) {
+        .pad {
+          height: clamp(44px, calc((100vh - 409px) / var(--rows) - 10px), 113px);
+        }
+        #matrix {
+          row-gap: 8px;
+        }
+        footer {
+          align-items: flex-start;
+        }
+        footer > div {
+          min-width: 0;
+        }
+        #note {
+          overflow-wrap: anywhere;
+          margin: 0;
+        }
+        #saveLive {
+          flex-shrink: 0;
+        }
+      }
+      /* Własne nagrania są częścią tego samego rzędu co źródłowe pady. */
+      #matrix {
+        --track-width: 154px;
+        --loop-width: 86px;
+        --bank-width: 0px;
+        grid-template-columns: var(--track-width) repeat(var(--cols), minmax(0, 1fr)) var(--loop-width);
+      }
+      #matrix.has-loops {
+        grid-template-columns: var(--track-width) repeat(var(--cols), minmax(0, 1fr)) var(--bank-width) var(
+            --loop-width
+          );
+      }
+      .bank,
+      .bank-label {
+        display: none;
+      }
+      .has-loops .bank,
+      .has-loops .bank-label {
+        display: flex;
+      }
+      .bank-label {
+        align-items: center;
+        justify-content: center;
+        color: var(--lav);
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .bank {
+        position: relative;
+        gap: 6px;
+        min-width: 0;
+        align-items: stretch;
+        overflow-x: auto;
+        scroll-snap-type: x proximity;
+        scrollbar-width: thin;
+      }
+      .take {
+        position: relative;
+        min-width: 0;
+        flex: 1 0 calc((100% - 6px) / 2);
+        scroll-snap-align: start;
+      }
+      .take .pad {
+        touch-action: pan-x;
+        height: 100%;
+        width: 100%;
+        box-shadow: inset 0 0 0 1px var(--c);
+        padding: 0 6%;
+        gap: 0;
+        flex-direction: column;
+      }
+      .take .pad svg {
+        height: 42%;
+        margin-top: 13px;
+      }
+      .take .pad span {
+        position: absolute;
+        top: 3px;
+        left: 5px;
+        font-size: 11px;
+      }
+      button.remove {
+        position: absolute;
+        right: 0;
+        top: 0;
+        padding: 0;
+        width: 23px;
+        min-height: 22px;
+        border-radius: 6px;
+        font-size: 16px;
+        background: #1a1922bd;
+        color: white;
+      }
+      .remove:hover {
+        background: #9e3653;
+      }
+      .record {
+        position: relative;
+        align-self: stretch;
+        background: transparent;
+        color: var(--fg);
+        border: 1px solid #52525d;
+        gap: 7px;
+        font-size: 14px;
+        padding: 0 6px;
+        overflow: hidden;
+      }
+      .record::before {
+        content: '';
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #ff808f;
+      }
+      .record.active {
+        color: white;
+        background: linear-gradient(to right, #a53652 var(--progress, 0%), #522638 var(--progress, 0%));
+        border-color: #ff8a9a;
+      }
+      .record.active::before {
+        background: #ffebed;
+        border-radius: 2px;
+      }
+      .pad svg {
+        height: 55%;
+      }
+      .pad[aria-pressed='true']:after {
+        display: none;
+      }
+      button[data-binding] {
+        position: relative;
+      }
+      button[data-shortcut]::after,
+      .pad[aria-pressed='true'][data-shortcut]::after {
+        content: attr(data-shortcut);
+        display: grid;
+        place-items: center;
+        position: absolute;
+        top: 4px;
+        left: 5px;
+        min-width: 17px;
+        width: auto;
+        height: 16px;
+        padding: 0 3px;
+        border-radius: 4px;
+        font:
+          700 11px/1 system-ui,
+          sans-serif;
+        letter-spacing: 0;
+        background: #111119b3;
+        color: var(--fg);
+      }
+      .pad[data-shortcut] svg {
+        transform: translateY(5px);
+      }
+      .take .pad[data-shortcut] span {
+        left: 30px;
+      }
+      .take .pad[data-shortcut] svg {
+        transform: none;
+      }
+      button:not(.pad)[data-shortcut]::after {
+        top: -2px;
+        left: -3px;
+        font-size: 10px;
+        min-width: 14px;
+        height: 14px;
+      }
+      .record[data-shortcut]::after {
+        top: 2px !important;
+        left: 2px !important;
+      }
+      #keys[aria-pressed='true'] {
+        color: #1d1930;
+        background: var(--lav);
+      }
+      #keybar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 10px 14px;
+        margin-bottom: 12px;
+        border-radius: 12px;
+        background: #363046;
+        color: #eee9ff;
+        font-size: 14px;
+      }
+      #keybar button {
+        min-height: 34px;
+        background: #514568;
+        font-size: 13px;
+      }
+      .mapping button[data-binding]:enabled {
+        outline: 1px dashed #c1afff99;
+        outline-offset: -1px;
+        cursor: crosshair;
+      }
+      .mapping button[data-binding].target {
+        outline: 3px solid white;
+        outline-offset: 1px;
+        opacity: 1;
+      }
+      .mapping .remove {
+        display: none;
+      }
+      .pad.armed:enabled:not([aria-pressed='true']) {
+        box-shadow: inset 0 0 0 1px #ff808f;
+      }
+      #recStatus {
+        color: #ffd2dd;
+        font-size: 14px;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        margin-top: 10px;
+      }
+      #cancel {
+        min-height: 30px;
+        font-size: 13px;
+      }
+      @media (max-width: 950px) {
+        #matrix {
+          --track-width: 125px;
+          --loop-width: 64px;
+          gap: 7px;
+        }
+        .record {
+          gap: 4px;
+          font-size: 13px;
+        }
+        .take .pad span {
+          font-size: 10px;
+        }
+      }
+      @media (max-width: 720px) {
+        #matrix {
+          --track-width: 73px;
+          --loop-width: 45px;
+          gap: 5px;
+        }
+        .record {
+          flex-direction: column;
+          font-size: 12px;
+        }
+        .pad[data-shortcut] svg {
+          height: 45%;
+        }
+        .take .pad span {
+          left: 4px;
+          top: 3px;
+        }
+        .take .pad[data-shortcut] span {
+          left: 4px;
+          top: auto;
+          bottom: 1px;
+        }
+        .take .pad[data-shortcut] svg {
+          margin-top: 5px;
+          height: 34%;
+        }
+        button.remove {
+          width: 20px;
+          min-height: 20px;
+        }
+        .record.active {
+          font-size: 11px;
+          padding: 0 1px;
+        }
+        #cancel {
+          white-space: nowrap;
+          padding: 0 8px;
+        }
+        #keys {
+          padding: 0 8px;
+          font-size: 12px;
+        }
+        #keybar {
+          flex-wrap: wrap;
+        }
+        #keybar button {
+          padding: 0 8px;
+        }
+        .brand .mode {
+          display: none;
+        }
+        .deck {
+          padding: 6px 6px 10px;
+        }
+        .bank-label {
+          font-size: 10px;
+        }
+        button[data-shortcut]::after,
+        .pad[aria-pressed='true'][data-shortcut]::after {
+          font-size: 10px;
+          padding: 0 1px;
+          min-width: 12px;
+          left: 2px;
+        }
+        .take .pad svg {
+          height: 38%;
+        }
+        .track {
+          flex-direction: column;
+          align-items: flex-start;
+          justify-content: center;
+        }
+        .track button {
+          min-height: 30px;
+        }
+        .track .mute {
+          gap: 2px;
+        }
+        .track button svg {
+          width: 14px;
+        }
+      }
+      @media (max-width: 450px) {
+        main {
+          width: 97%;
+        }
+        #matrix {
+          --track-width: 54px;
+          --loop-width: 40px;
+          gap: 3px;
+        }
+        .track .mute svg,
+        .head svg {
+          display: none;
+        }
+        .head {
+          padding: 0;
+          font-size: 10px;
+        }
+        .track .mute {
+          padding: 0;
+          font-size: 11px;
+        }
+        .label {
+          font-size: 10px;
+        }
+        .deck {
+          padding: 5px 4px 9px;
+        }
+        .brand {
+          font-size: 24px;
+          gap: 3px;
+        }
+        header .flex {
+          gap: 4px;
+        }
+        .record.active {
+          font-size: 10px;
+        }
+      }
+      @media (max-width: 365px) {
+        .deck {
+          overflow-x: auto;
+        }
+        #matrix {
+          min-width: 340px;
+        }
+        .brand svg {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="brand">
+          <a href="/" aria-label="Paczki"
+            ><svg viewBox="0 0 34 33" aria-hidden="true">
+              <path fill="#c1afff" d="M0 8 17 0l17 8-17 8zM0 12l17 8 17-8v6l-17 8L0 18z" />
+              <path fill="#c1afff" d="M0 22l17 8 17-8v3l-17 8L0 25z" />
+            </svg>
+            paczka</a
+          ><span class="mode">Na skos</span>
+        </div>
+        <div class="flex">
+          <button id="keys" disabled aria-pressed="false">Klawisze</button>
+          <button id="help" class="clear" aria-label="Jak grać?"><span class="wide">Jak grać?</span></button
+          ><button id="wav" disabled aria-label="Zapisz WAV">
+            <span><span class="wide">Zapisz </span>WAV</span>
+          </button>
+        </div>
+      </header>
+      <p id="loading" role="status">Szukam fragmentów, które zagrają razem…</p>
+      <div id="studio" hidden>
+        <section class="info">
+          <div class="flex">
+            <div class="art" aria-hidden="true"></div>
+            <div class="details">
+              <h1></h1>
+              <div class="meta">
+                <b id="tempo"></b><b id="key"></b><a href="/">Biblioteka</a><a id="editor">Edytor GRAJ</a>
+              </div>
+            </div>
+          </div>
+          <div class="transport">
+            <div class="meter">
+              Pętla · 2 takty
+              <div id="beats" aria-hidden="true"></div>
+            </div>
+            <button id="play">Graj</button>
+          </div>
+        </section>
+        <div id="keybar" hidden>
+          <span id="keyStatus" role="status"></span>
+          <div class="flex">
+            <button id="resetKeys">Domyślne</button><button id="doneKeys">Gotowe</button>
+          </div>
+        </div>
+        <div class="deck"><div id="matrix" role="group" aria-label="Wybór fragmentów"></div></div>
+        <div id="recStatus" hidden>
+          <span role="status" id="recText"></span><button id="cancel">Anuluj · Esc</button>
+        </div>
+        <div class="actions">
+          <div class="version">
+            <span class="wide">Wersja</span>
+            <div>
+              <button id="a" aria-label="Wersja A">A</button><button id="b" aria-label="Wersja B">B</button>
+            </div>
+          </div>
+          <div class="tools">
+            <select id="other" aria-label="Połącz z drugą paczką">
+              <option value="">+ Druga paczka</option>
+            </select>
+            <label class="dna"
+              >DNA <input type="range" min="0" max="4" value="0" id="dna" /><output for="dna"></output
+            ></label>
+          </div>
+          <div class="flex">
+            <button id="undo" class="clear" aria-label="Cofnij"><span class="wide">Cofnij</span></button
+            ><button id="shuffle">Pomieszaj</button>
+          </div>
+        </div>
+        <footer>
+          <div>
+            <p id="hint" role="status">
+              Graj na padach lub klawiaturze. Shift + klawisz albo Shift + klik wycisza i włącza ścieżkę.
+            </p>
+            <p id="note"></p>
+          </div>
+          <button id="saveLive" title="Pobierz ostatnie 30 sekund gry jako WAV">↶ Ostatnie 30 s</button>
+        </footer>
+      </div>
+    </main>
+    <dialog>
+      <h2>Na skos</h2>
+      <p>
+        Każda kolumna to dwa takty z innego miejsca w utworze. Kliknij czas, żeby zagrać wszystkie
+        niezablokowane ścieżki z tego miejsca.
+      </p>
+      <p>
+        <b>Narysuj swój miks.</b> Przeciągnij po padach od góry do dołu. Każdy rząd gra jeden fragment. Nazwa
+        instrumentu wycisza go, a kłódka chroni Twój wybór podczas mieszania.
+      </p>
+      <p>
+        <b>Klawisze.</b> Shift + klawisz padu lub pętli wycisza cały rząd. Powtórz, żeby go włączyć. Tak samo
+        działa Shift + klik. Żeby zmienić skrót, włącz „Klawisze”, kliknij pad albo przycisk i naciśnij
+        wybrany klawisz. Zajęty klawisz trafi do nowego przycisku. Backspace usuwa przypisanie. Wybierz
+        „Gotowe”, żeby znów grać.
+      </p>
+      <p>
+        <b>Loop.</b> Kliknij Loop w wybranym rzędzie. Pierwsze uderzenie w pad rozpoczyna nagrywanie. Każde
+        kolejne gra fragment od początku. Po dwóch taktach lub po kliknięciu „Zapisz” sekwencja pojawi się w
+        tym rzędzie. Przy wcześniejszym zapisie ostatni pad dogra do końca dwóch taktów. Esc anuluje nagranie.
+        Przycisk Loop i każda nowa pętla dostają wolny klawisz. Pętle są wspólne dla A i B.
+      </p>
+      <p>
+        <b>A i B</b> to dwa niezależne miksy. Przełączaj je w trakcie gry. Spacja uruchamia i zatrzymuje
+        pętlę. Miksy zapamiętuję w tej przeglądarce. „Zapisz WAV” pobiera dwa takty, a „Ostatnie 30 s”
+        zachowuje Twoją grę na żywo.
+      </p>
+      <p>
+        <b>DNA</b> zmienia kolejność cięć i dodaje powtórki oraz odwrócone dźwięki. Kłódka chroni wybór padu.
+        Puste pola oznaczają brak wyraźnego dźwięku.
+      </p>
+      <p>
+        <b>Druga paczka</b> dodaje dwie kolumny w tempie pierwszej. Zmiana paczki otwiera osobny miks i czyści
+        ostatnie 30 sekund.
+      </p>
+      <form method="dialog"><button>Wracam do gry</button></form>
+    </dialog>
+    <script type="module" src="/web/skos.js"></script>
+  </body>
+</html>

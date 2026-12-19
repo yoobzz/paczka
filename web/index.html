@@ -85,11 +85,68 @@
   .row .ln { color: var(--dim); font-size: 13px; font-variant-numeric: tabular-nums; }
   .failed { color: #ff8a8a; margin-top: 14px; font-weight: 600; }
   .empty { color: var(--dim); text-align: center; padding: 50px 0 0; font-size: 17px; }
+
+  :root { --bg:#15151a; --card:#232329; --card2:#303036; --line:#42424b; --dim:#bab9c6; --lav:#c1afff; color-scheme:dark; }
+  [hidden] {display:none!important}
+  a {text-decoration:none;color:inherit}
+  button:focus-visible, a:focus-visible, input:focus-visible {outline:3px solid var(--lav); outline-offset:3px}
+  .wrap {padding-top:27px}
+  header {align-items:center;margin-bottom:26px}
+  h1 {display:flex;align-items:center;font-size:48px;letter-spacing:-.065em;gap:10px}
+  h1 svg {width:42px;margin-top:8px}
+  header p {margin-top:11px}
+  .drop {border:1.5px dashed #555361;border-radius:20px;padding:10px 10px 10px 20px}
+  .drop input[type=text] {font-size:19px}
+  .drop input::placeholder {color:#adaabb}
+  .go,.pick {border-radius:13px;font-size:16px;padding:14px 20px}
+  .err:empty {display:none}
+  .shelf {display:flex;align-items:center;justify-content:space-between;margin:32px 0 16px;gap:12px}
+  h2 {font-size:26px;letter-spacing:-.04em}
+  #count {color:var(--dim);font-size:16px;margin-left:6px}
+  #filter {min-width:0;width:38%;max-width:290px;padding:10px 14px;background:var(--card);border-radius:12px;color:inherit;font:inherit;border:1px solid var(--line)}
+  #filter::placeholder {color:var(--dim)}
+  .jobs {grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:0}
+  .job {padding:16px;border-radius:20px;min-width:0;box-shadow:inset 0 1px #ffffff0f}
+  .job:not(.ready),.job.open {grid-column:1/-1}
+  .job.open {outline:1px solid #62577e}
+  .jtop {gap:14px}
+  .jtitle {font-size:20px;line-height:1.16;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .open .jtitle {-webkit-line-clamp:unset}
+  .jsub {font-size:14px;margin-top:6px}
+  .cover {flex:none;width:80px;overflow:hidden;border-radius:8px;display:block}
+  .cover svg {display:block;width:100%}
+  .bands {display:flex;align-items:center;gap:5px;margin:18px 0}
+  .bands span {height:6px;min-width:6px;border-radius:2px}
+  .links {display:flex;gap:7px;flex-wrap:wrap}
+  .links .act {justify-content:center;flex:1}
+  .act {font-size:14px;padding:11px 12px;border-radius:12px;gap:6px}
+  .act svg.i {height:17px;width:17px}
+  .links .act.main {flex:1.25}
+  .act:hover {filter:brightness(1.13)}
+  .open .links {margin-top:14px}
+  .open .links .act {flex:none}
+  .chips {align-items:center}
+  .chips button.act {margin-left:auto}
+  .chip {font-size:14px}
+  .row {text-align:left;width:100%}
+  .row .fn {font-size:14px}
+  .fn small {display:block;color:var(--dim);font-size:12px;overflow:hidden;text-overflow:ellipsis}
+  .tiny {height:25px;width:62px;flex:none}
+  .failed {overflow-wrap:anywhere}
+  @media(max-width:1050px){.jobs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(max-width:745px){
+   .wrap {padding:18px 14px 64px}header{flex-wrap:wrap;gap:5px;margin-bottom:18px}
+   header p{font-size:14px;margin:6px 0 0}h1{font-size:40px}h1 svg{width:36px}
+   .jobs,.folders{grid-template-columns:minmax(0,1fr)}
+   .drop{flex-wrap:wrap;gap:9px;padding:12px}.drop input[type=text]{font-size:15px;flex-basis:80%;height:38px}.go,.pick{justify-content:center;padding:11px 14px}.go{flex:1}
+   .act,.open .links .act{font-size:13px;flex:1;padding:11px 8px}
+   h2{font-size:21px}.shelf{margin-top:24px}.lane{grid-template-columns:76px 1fr;gap:4px;font-size:12px}.lane .nm svg{display:none}.map{padding:10px}.chips button.act{margin-left:0}.tiny{width:46px}.cover{width:72px}
+  }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header><h1>paczka</h1><p>utwór wchodzi, sample pack wychodzi</p></header>
+  <header><h1><svg viewBox="0 0 34 33" aria-hidden="true"><path fill="#c1afff" d="M0 8 17 0l17 8-17 8zM0 12l17 8 17-8v6l-17 8L0 18z"/><path fill="#c1afff" d="M0 22l17 8 17-8v3l-17 8L0 25z"/></svg>paczka</h1><p>Wrzuć piosenkę. Wyjmij instrument.</p></header>
 
   <form class="drop" id="drop">
     <svg class="i" style="width:26px;height:26px;color:var(--dim)"><use href="#i-link"/></svg>
@@ -100,6 +157,8 @@
   </form>
   <div class="err" id="err"></div>
 
+  <div class="shelf"><h2>Moje paczki <span id="count"></span></h2><input id="filter" type="search" aria-label="Szukaj w paczkach" placeholder="Tytuł, instrument, BPM…"></div>
+  <div id="nothing" hidden>Nie ma takiej paczki. Spróbuj innego tytułu lub instrumentu.</div>
   <div class="jobs" id="jobs"></div>
   <div class="empty" id="empty">Paczki lądują w Pobranych, w folderze „Sample packi”.</div>
 </div>
@@ -122,7 +181,10 @@
   <symbol id="i-synth" viewBox="0 0 24 24"><path d="M3 12h3l2-6 3 12 3-9 2 3h5"/></symbol>
 </svg>
 
-<script>
+<script type="module">
+import { cover } from '/web/okladka.js';
+import { library, CAT_PLURAL, catOf } from '/web/graj-logika.js';
+import { describe } from '/web/graj-cechy.js';
 const PARTS = {
   "Drums":          { c: "var(--drums)",  i: "i-drums",  pl: "bębny" },
   "Bass":           { c: "var(--bass)",   i: "i-bass",   pl: "bas" },
@@ -177,7 +239,7 @@ let playing = null; // {job, path}
 function play(job, path) {
   if (playing && playing.job === job && playing.path === path && !player.paused) { player.pause(); playing = null; mark(); return; }
   player.src = `/api/probka/${job}/${path.split("/").map(encodeURIComponent).join("/")}`;
-  player.play(); playing = { job, path }; mark();
+  player.play().catch(() => { if (playing?.path === path) { playing = null; mark(); say("Nie udało się odtworzyć próbki."); } }); playing = { job, path }; mark();
 }
 player.onended = () => { playing = null; mark(); };
 function mark() {
@@ -203,9 +265,9 @@ async function refresh() {
     let el = document.getElementById("j" + j.id);
     if (!el) { el = document.createElement("div"); el.className = "job"; el.id = "j" + j.id; box.prepend(el); }
     const key = j.state + (j.state === "gotowe" ? "" : j.message);
-    if (rendered[j.id] !== key) { el.innerHTML = j.state === "gotowe" ? done(j) : working(j); rendered[j.id] = key; mark(); }
+    if (rendered[j.id] !== key) { el.classList.toggle("ready", j.state === "gotowe"); el.innerHTML = j.state === "gotowe" ? done(j) : working(j); rendered[j.id] = key; mark(); }
   });
-  tick();
+  filterJobs(); tick();
 }
 
 function working(j) {
@@ -230,13 +292,74 @@ function tick() {
 }
 let fetchedAt = Date.now() / 1000;
 
-function done(j) {
-  const r = j.result, by = {};
+function filterJobs() {
+  const needle = $("#filter").value.trim().toLowerCase();
+  const ready = jobsCache.filter(j => j.result);
+  let count = 0;
+  for (const {id, result:r} of ready) {
+    const terms = [r.title, r.key, r.bpm+' BPM', ...r.found.map(p=>PARTS[p]?.pl)].join(" ").toLowerCase();
+    const card = document.getElementById("j"+id);
+    card.hidden = !terms.includes(needle);
+    if (!card.hidden) count++;
+    else if (playing?.job === id) { player.pause(); playing=null; mark(); }
+  }
+  $("#count").textContent = needle ? count+" / "+ready.length : ready.length;
+  $("#nothing").hidden = !needle || count > 0;
+}
+$("#filter").oninput = filterJobs;
+
+function done({id,result:r}) {
+  const bars = ORDER.filter(p => r.found.includes(p)).map(p => {
+    const n = r.files.filter(f => topOf(f.folder) === p).length;
+    return `<span title="${PARTS[p].pl} · ${n}" style="flex:${n};background:${PARTS[p].c}"></span>`;
+  }).join("");
+  return `<div class="jtop"><a class="cover" href="/skos/${id}" aria-label="Na skos · ${esc(r.title)}">${cover(r)}</a>
+    <div class="jgrow"><div class="jtitle" title="${esc(r.title)}">${esc(r.title)}</div><div class="jsub">${num(r.bpm)} BPM · ${esc(r.key||'?')} · ${num(r.samples)} próbek</div></div></div>
+    <div class="bands">${bars}</div><div class="links">
+    <a class="act main" href="/skos/${id}">${icon('i-play')}Na skos</a>
+    <a class="act" href="/graj/${id}">Graj</a>
+    <button class="act" data-show="${id}" aria-expanded="false">Próbki</button></div><div class="more"></div>`;
+}
+
+document.addEventListener('click', async event => {
+  const button = event.target.closest('[data-show]');
+  if (!button) return;
+  const id = button.dataset.show, card = button.closest('.job'), more = card.querySelector('.more');
+  const open = card.classList.toggle('open');
+  button.setAttribute('aria-expanded', open);
+  button.textContent = open ? 'Zwiń' : 'Próbki';
+  more.hidden = !open;
+  if (!open && playing?.job === id) { player.pause(); playing=null; mark(); }
+  if (!open || more.hasChildNodes()) card.scrollIntoView({block:"start"});
+  if (open && !more.hasChildNodes()) {
+    const job=jobsCache.find(j=>j.id===id);
+    more.innerHTML = details(job);
+    card.scrollIntoView({block:"start"});
+    more.querySelector('[data-finder]').onclick=()=>fetch('/api/finder/'+id,{method:'POST'});
+    try {
+      const response=await fetch('/api/cechy/'+id);
+      if(!response.ok) return;
+      const feat=await response.json(), lib=library(job.result.files);
+      const sounds=new Map();
+      for(const group of Object.values(lib))for(const item of group)sounds.set(item.path,describe(item,group,feat));
+      for(const row of more.querySelectorAll('.row')){
+        const sound=sounds.get(row.dataset.p);
+        if(!sound)continue;
+        row.querySelector('.fn').innerHTML=esc(sound.title)+'<small>'+esc(sound.sub)+'</small>';
+        if(sound.wave.length)row.querySelector('.tiny').innerHTML=sound.wave.map((v,i)=>
+          '<rect x="'+(i*2)+'" y="'+(50-Number(v)/2)+'" width="1.5" height="'+Number(v)+'"/>').join('');
+      }
+    } catch { /* Przy braku cech zostają nazwy plików. */ }
+  }
+
+});
+
+function details(j) {
+  const r = j.result, by = Object.create(null);
   r.files.forEach(f => (by[f.folder] ??= []).push(f));
   const found = new Set(r.found);
-  const chips = ORDER.map(p => found.has(p)
-    ? `<span class="chip"><span class="dot" style="background:${PARTS[p].c}"></span>${PARTS[p].pl}</span>`
-    : `<span class="chip off">${PARTS[p].pl}</span>`).join("");
+  const chips = ORDER.filter(p=>found.has(p)).map(p =>
+    `<span class="chip"><span class="dot" style="background:${PARTS[p].c}"></span>${PARTS[p].pl}</span>`).join("");
   const lanes = ORDER.filter(p => found.has(p)).map(p => {
     const blocks = r.files.filter(f => topOf(f.folder) === p).map(f =>
       `<div class="blk" data-j="${j.id}" data-p="${esc(f.path)}" title="${esc(f.path.split("/").pop())}"
@@ -245,17 +368,13 @@ function done(j) {
   }).join("");
   const folders = Object.keys(by).sort((a, b) => ORDER.indexOf(topOf(a)) - ORDER.indexOf(topOf(b)) || a.localeCompare(b)).map(fd => {
     const p = PARTS[topOf(fd)] || PARTS["Synths & Other"];
-    return `<div class="fold"><div class="fh" style="color:${p.c}">${icon(p.i)}<span style="color:var(--ink)">${esc(fd.replaceAll("/", " / "))}</span><span class="n">${by[fd].length}</span></div>
-      <div class="rows">${by[fd].map(f => `<div class="row" data-j="${j.id}" data-p="${esc(f.path)}"><div class="pl">${icon("i-play")}</div>
-        <div class="fn">${esc(f.path.split("/").pop().replace(/\.wav$/, ""))}</div><div class="ln">${num(Number(f.seconds).toFixed(1))} s</div></div>`).join("")}</div></div>`;
+    return `<div class="fold"><div class="fh" style="color:${p.c}">${icon(p.i)}<span style="color:var(--ink)">${esc(p.pl+" / "+CAT_PLURAL[catOf(fd)])}</span><span class="n">${by[fd].length}</span></div>
+      <div class="rows">${by[fd].map(f => `<button class="row" title="${esc(f.path)}" data-j="${j.id}" data-p="${esc(f.path)}"><div class="pl">${icon("i-play")}</div>
+        <div class="fn">${esc(f.path.split("/").pop().replace(/\.wav$/, ""))}</div><svg class="tiny" viewBox="0 0 96 100" preserveAspectRatio="none" fill="${p.c}" aria-hidden="true"></svg><div class="ln">${num(Number(f.seconds).toFixed(1))} s</div></button>`).join("")}</div></div>`;
   }).join("");
-  return `<div class="jtop"><div class="jicon">${icon("i-box")}</div>
-      <div class="jgrow"><div class="jtitle">${esc(r.title)}</div><div class="jsub">${num(r.samples)} próbek${r.seconds ? ` · gotowe w ${mmss(r.seconds)}` : ""}</div></div>
-      <button class="act" onclick="fetch('/api/finder/${j.id}',{method:'POST'})">${icon("i-folder")}pokaż w Finderze</button>
-      <a class="act" href="/api/zip/${j.id}" style="text-decoration:none">${icon("i-down")}zip</a>
-      <a class="act main" href="/graj/${j.id}" style="text-decoration:none">${icon("i-play")}graj</a></div>
-    <div class="chips"><span class="chip big">${num(r.bpm)} BPM</span><span class="chip big">${esc(r.key || "?")}</span>${r.steady === false ? '<span class="chip">tempo zmienne</span>' : ""}${chips}</div>
-    ${r.found.length ? `<div class="map"><div class="maph"><span>skąd jest każda próbka</span><span>${mmss(r.duration)}</span></div>${lanes}</div>` : ""}
+  return `<div class="chips">${chips}${r.steady===false?'<span class="chip">zmienne tempo</span>':''}
+    <button class="act" data-finder>${icon("i-folder")}Finder</button><a class="act" href="/api/zip/${j.id}">${icon("i-down")}ZIP</a></div>
+    ${r.found.length ? `<div class="map"><div class="maph"><span>Skąd jest każda próbka</span><span>${mmss(r.duration)}</span></div>${lanes}</div>` : ""}
     <div class="folders">${folders}</div>`;
 }
 

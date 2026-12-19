@@ -1,0 +1,208 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  makeMix,
+  selectColumn,
+  shuffle,
+  valid,
+  mutate,
+  addHit,
+  validLoop,
+  renderLoop,
+  defaultKeys,
+  assignKey,
+  shortcut,
+  freeKey,
+  withLoopKeys,
+} from '../web/skos-logika.js';
+import { Tape } from '../web/magnetofon.js';
+import { cover } from '../web/okladka.js';
+
+const rows = [
+  [1, 1, null],
+  [null, 1, 1],
+  [1, null, 1],
+];
+test('Na skos: start i przywracanie wykluczają puste pola', () => {
+  const mix = makeMix(rows);
+  assert.deepEqual(mix.picks, [0, 1, 2]);
+  assert.ok(valid(mix, rows));
+  for (const bad of [null, {}, { ...mix, dna: 8 }, { ...mix, picks: [2, 1, 2] }, { ...mix, locks: [] }])
+    assert.equal(valid(bad, rows), false);
+  assert.deepEqual(makeMix(rows, 1).muted, [false, false, true]);
+});
+test('Na skos: pion, kłódki, wyciszenia i losowanie', () => {
+  const mix = makeMix(rows);
+  mix.locks[0] = true;
+  selectColumn(mix, rows, 1);
+  assert.deepEqual(mix.muted, [false, false, true]);
+  shuffle(mix, rows, () => 0);
+  assert.deepEqual(mix.picks, [0, 2, 2]);
+  selectColumn(mix, rows, 2);
+  assert.deepEqual(mix.muted, [false, false, false]);
+  assert.ok(valid(mix, rows));
+});
+test('DNA nie zmienia długości pętli i nie modyfikuje źródła', () => {
+  const input = Float32Array.from({ length: 209583 }, (_, i) => Math.sin(i * 0.15));
+  const copy = input.slice();
+  assert.equal(mutate(input, 0), input);
+  for (let n = 1; n <= 4; n++) {
+    const out = mutate(input, n);
+    assert.equal(out.length, input.length);
+    assert.ok(out.every((v) => Number.isFinite(v) && Math.abs(v) <= 1));
+    assert.notDeepEqual(out, input);
+    assert.deepEqual(out, mutate(input, n));
+  }
+  assert.deepEqual(input, copy);
+});
+test('Magnetofon: 30 sekund stereo, cisza po stopie nie kasuje wykonania', () => {
+  const tape = new Tape(2);
+  const x = Float32Array.from({ length: 148 }, (_, i) => i + 1);
+  tape.push(x.slice(0, 100));
+  tape.push(x.slice(100));
+  tape.push(new Float32Array(20));
+  assert.equal(tape.used, 120);
+  assert.deepEqual(
+    tape.channel(0),
+    x.slice(28).filter((_, i) => !(i % 2)),
+  );
+  assert.deepEqual(
+    tape.channel(1),
+    x.slice(28).filter((_, i) => i % 2),
+  );
+  tape.push(new Float32Array([1, 2]));
+  assert.deepEqual([...tape.channel(0).slice(-3)], [0, 0, 1]);
+});
+test('Okładki są powtarzalne, bez osadzania tytułu w SVG', () => {
+  const p = { title: '<script>', samples: 4, bpm: 120, key: 'F#m' };
+  assert.equal(cover(p), cover(p));
+  assert.ok(!cover(p).includes('<script>'));
+  assert.notEqual(cover(p), cover({ ...p, key: 'G' }));
+});
+
+test('Układ padów źródłowych pomija puste pola i pętle, a przeniesienie skrótu zwalnia poprzedni', () => {
+  const keys = defaultKeys(rows, 3);
+  assert.deepEqual(keys, {
+    1: 'pad-0-0',
+    2: 'pad-0-1',
+    W: 'pad-1-1',
+    E: 'pad-1-2',
+    A: 'pad-2-0',
+    D: 'pad-2-2',
+  });
+  assert.deepEqual(defaultKeys([[1, 1, { hits: [] }]], 2), { 1: 'pad-0-0', 2: 'pad-0-1' });
+  const remapped = assignKey(keys, 'pad-1-1', '1');
+  assert.equal(remapped.W, undefined);
+  assert.equal(remapped['1'], 'pad-1-1');
+  assert.equal(keys['1'], 'pad-0-0');
+  const armed = assignKey(remapped, 'loop-1', 'L');
+  assert.equal(armed.L, 'loop-1');
+  assert.deepEqual(assignKey(armed, 'loop-1', null), remapped);
+});
+test('Loop zapisuje jeden pad w danej klatce i sprawdza poprawność odczytu', () => {
+  const hits = [];
+  addHit(hits, 0, 0);
+  addHit(hits, 512, 0);
+  addHit(hits, 512, 1);
+  assert.deepEqual(hits, [
+    [0, 0],
+    [512, 1],
+  ]);
+  const row = [1, 1, null, { hits }];
+  const check = (h, phase = 0) => validLoop({ phase, hits: h }, row, 3, 1024);
+  assert.ok(check(hits, 1023));
+  for (const bad of [
+    [],
+    [[1, 0]],
+    [[0, 2]],
+    [[0, 3]],
+    [
+      [0, 0],
+      [1024, 0],
+    ],
+    [
+      [0, 1],
+      [0, 0],
+    ],
+    [
+      [0, 1],
+      [2, 1],
+      [1, 1],
+    ],
+    [[0, null]],
+    null,
+  ])
+    assert.equal(check(bad), false);
+  for (const phase of [-1, 1024, 0.5]) assert.equal(check(hits, phase), false);
+});
+test('Loop zachowuje moment uderzeń przez granicę taktów i odtwarza pad od początku', () => {
+  const frames = 2048,
+    phase = 1800;
+  const source = [
+    Float32Array.from({ length: frames }, (_, i) => i / frames),
+    new Float32Array(frames).fill(-0.25),
+  ];
+  const output = renderLoop(
+    {
+      phase,
+      hits: [
+        [0, 0],
+        [512, 1],
+        [1024, 0],
+        [1536, 0],
+      ],
+    },
+    frames,
+    (c) => source[c],
+  );
+  assert.equal(output.length, frames);
+  assert.equal(output[phase + 200], 200 / frames);
+  assert.equal(output[0], 248 / frames);
+  assert.equal(output[(phase + 512 + 200) % frames], -0.25);
+  for (const at of [1024, 1536]) {
+    assert.equal(output[(phase + at) % frames], 0);
+    assert.equal(output[(phase + at + 200) % frames], 200 / frames);
+  }
+  assert.equal(output[phase - 1], 0);
+});
+test('Dodatkowy kafelek jest dostępny w miksie i przy losowaniu, bez zmiany kolumn źródłowych', () => {
+  const row = [[1, 1, null, { phase: 0, hits: [[0, 0]] }]];
+  const mix = makeMix(row, 0);
+  shuffle(mix, row, () => 0.99);
+  assert.deepEqual(mix.picks, [3]);
+  assert.ok(valid(mix, row));
+  selectColumn(mix, row, 1);
+  assert.deepEqual(mix.picks, [1]);
+});
+
+test('Shift rozpoznaje ten sam skrót dla cyfr, liter i znaków', () => {
+  for (const [key, code, letter] of [
+    ['!', 'Digit1', '1'],
+    [')', 'Digit0', '0'],
+    ['Q', 'KeyQ', 'Q'],
+    [':', 'Semicolon', ';'],
+    ['6', 'Numpad6', '6'],
+  ]) {
+    assert.equal(shortcut({ key, code, shiftKey: true }), letter);
+    assert.equal(shortcut({ key: letter.toLowerCase(), code, shiftKey: false }), letter);
+  }
+  for (const key of ['Escape', 'Shift', 'Tab', 'ArrowDown', '']) assert.equal(shortcut({ key }), null);
+});
+test('Loop i nowe kafelki dostają wolne klawisze, także przy sześciu rzędach', () => {
+  const full = Array.from({ length: 6 }, () => [1, 1, 1, 1, 1, { hits: [[0, 0]] }]);
+  const keys = withLoopKeys(defaultKeys(full, 5), full, 5);
+  assert.equal(new Set(Object.values(keys)).size, 42);
+  for (let r = 0; r < 6; r++) {
+    assert.ok(Object.values(keys).includes('loop-' + r));
+    assert.ok(Object.values(keys).includes('pad-' + r + '-5'));
+  }
+  for (const key of Object.keys(keys)) assert.equal(shortcut({ key }), key);
+  const custom = { K: 'pad-0-5', L: 'loop-0', 6: 'shuffle' };
+  const restored = withLoopKeys(custom, full, 5);
+  assert.equal(restored.K, 'pad-0-5');
+  assert.equal(restored.L, 'loop-0');
+  assert.equal(restored['6'], 'shuffle');
+  assert.equal(new Set(Object.values(restored)).size, Object.keys(restored).length);
+  const next = freeKey(restored, 0);
+  assert.ok(next && !Object.hasOwn(restored, next));
+});

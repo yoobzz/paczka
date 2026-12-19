@@ -214,6 +214,7 @@ def _save(title, src, mix, stems, active, activity, grid, key, samples) -> dict:
     info = {
         "title": title, "source": src, "bpm": grid.bpm, "key": key, "steady": grid.steady,
         "duration": round(len(mix) / SR, 2),
+        "downbeats": [round(float(t), 5) for t in grid.downbeats],
         "found": found, "samples": len(files),
         "activity": {STEM_LABELS[k]: vars(a) for k, a in activity.items()},
         "files": files,
