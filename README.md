@@ -1,5 +1,7 @@
 # PACZKA
 
+**Polski** · [English](README.en.md)
+
 Wklejasz link z YouTube'a albo wrzucasz własny plik audio. PACZKA sama rozkłada utwór na części
 (wokal, bębny, bas, gitara, klawisze, syntezatory) i robi z niego gotowy **sample pack**:
 pojedyncze uderzenia, pętle, nuty, wokalne frazy i chopy, z tempem i tonacją w nazwach plików.
@@ -90,6 +92,9 @@ innymi programami: kliknij **OK / Zezwól**.
 | „Za mało miejsca na dysku” | Zwolnij miejsce (np. opróżnij Kosz) i zainstaluj jeszcze raz |
 | Mac bardzo zwalnia przy robieniu paczki | To normalne: rozdzielanie mocno liczy. Rób jeden utwór naraz |
 | W paczce brakuje instrumentu | PACZKA pomija instrumenty, które grają za cicho albo bardzo krótko (to zwykle przeciek z innych ścieżek) |
+
+Znalazłeś błąd albo masz pomysł? [Zgłoś go tutaj](https://github.com/yoobzz/paczka/issues/new/choose),
+najlepiej ze zrzutem ekranu.
 
 ## Aktualizacja
 

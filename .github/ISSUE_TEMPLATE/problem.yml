@@ -1,0 +1,56 @@
+name: Coś nie działa / Something's broken
+description: Instalacja, robienie paczki, Na skos albo GRAJ / Install, making a pack, Na skos or GRAJ
+labels: ["błąd"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Dzięki, że testujesz! Im więcej konkretów, tym szybciej to naprawię.
+        Thanks for testing! The more details, the faster the fix. English is fine.
+  - type: dropdown
+    id: gdzie
+    attributes:
+      label: Gdzie? / Where?
+      options:
+        - Instalacja / Install
+        - Robienie paczki (link z YouTube'a) / Making a pack (YouTube link)
+        - Robienie paczki (własny plik) / Making a pack (own file)
+        - Na skos
+        - GRAJ
+        - Inne / Other
+    validations:
+      required: true
+  - type: textarea
+    id: co
+    attributes:
+      label: Co zrobiłeś i co się stało? / What did you do and what happened?
+      description: Krok po kroku. Jeśli to konkretny utwór, wklej link. / Step by step. Paste the link if it's a specific song.
+      placeholder: |
+        1. Wkleiłem link ...
+        2. Kliknąłem Zrób paczkę
+        3. Po 5 minutach pojawił się błąd: ...
+    validations:
+      required: true
+  - type: textarea
+    id: zrzut
+    attributes:
+      label: Zrzut ekranu / Screenshot
+      description: |
+        Przeciągnij tu zrzut okna PACZKI albo Terminala (Cmd + Shift + 4, potem spacja i klik w okno).
+        Drag a screenshot of the PACZKA window or Terminal here (Cmd + Shift + 4, then Space and click the window).
+  - type: input
+    id: mac
+    attributes:
+      label: Jaki Mac? / Which Mac?
+      description: Jabłko > Ten Mac / Apple menu > About This Mac
+      placeholder: MacBook Air M2, 16 GB, macOS 26.1
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log (opcjonalnie / optional)
+      description: |
+        Jeśli problem jest przy robieniu paczki, wklej w Terminalu `tail -40 ~/Paczka/robocze/serwer.log` i skopiuj wynik tutaj.
+        If it broke while making a pack, run `tail -40 ~/Paczka/robocze/serwer.log` in Terminal and paste the output here.
+      render: text

@@ -1,0 +1,174 @@
+# PACZKA
+
+[Polski](README.md) · **English**
+
+Paste a YouTube link or drop in your own audio file. PACZKA ("package" in Polish) splits the song into parts
+(vocals, drums, bass, guitar, keys, synths) and turns it into a ready **sample pack**: one-shots, loops,
+single notes, vocal phrases and chops, with tempo and key in every file name.
+A folder is made only for what actually plays in the song.
+
+Then you can play with it right away:
+
+- **Na skos** ("askew"): the song cut into two-bar fragments, one row per instrument. Pick a different
+  fragment for each instrument and the drums from the intro play under the vocal from the chorus.
+  Play the pads from your keyboard, record loops, blend in a second song (tempo and key are matched),
+  save the result as WAV.
+- **GRAJ** ("play"): a full arrangement editor with pads, step sequencer, "make it for me",
+  sample slicing and editing, WAV export.
+
+Everything runs on your Mac. Nothing is uploaded anywhere.
+
+![Na skos mode](docs/na-skos.jpg)
+
+> **Heads-up:** the app's interface is in Polish for now. The short glossary below covers every button you need.
+
+---
+
+## What you need
+
+- **A Mac with Apple silicon**: M1, M2, M3, M4 or M5.
+  To check: Apple menu (top-left corner) > **About This Mac**. It must say **Apple M…** next to "Chip".
+  Intel Macs are not supported.
+- **At least 6 GB of free disk space.**
+- **An internet connection** (the install downloads about 3 GB).
+- **Your Mac password** (the one you log in with). You may need it once during the install.
+
+## Install (once, about 10–30 minutes)
+
+1. **Open Terminal.** Press **Cmd + Space**, type `Terminal` and press **Enter**.
+
+2. **Copy this whole line** (there is a copy button on the right of the grey box):
+
+   ```bash
+   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/yoobzz/paczka/main/zainstaluj.sh)"
+   ```
+
+3. **Paste it into Terminal** (Cmd + V) and press **Enter**.
+
+4. **Wait.** Steps [1/6] to [6/6] scroll by (the installer talks Polish, that's fine). Step 4 takes longest.
+   - If Terminal asks for a **Password**, type your Mac password and press Enter.
+     **Nothing shows while you type, not even dots. That's normal.**
+   - If you see **Press RETURN/ENTER to continue**, press Enter.
+   - If a window offers to install the "Command Line Tools", click **Install** and wait for it to finish.
+
+5. At the end you'll see **Zainstalowane.** ("Installed.") and PACZKA opens in your browser.
+   You can close Terminal.
+
+PACZKA lives in the `Paczka` folder in your home folder, and a **Paczka** shortcut appears in your Applications.
+
+What the installer does: installs Homebrew if missing, then `ffmpeg`, `node` and `uv`, creates a Python 3.12
+environment with the libraries from `requirements.txt`, downloads the separation models (about 1.3 GB, resumes
+if the connection drops) and creates the app shortcut. Running it again only does what's missing.
+
+## Starting it
+
+Press **Cmd + Space**, type `Paczka`, press **Enter**. PACZKA opens in your browser at `http://127.0.0.1:8960`.
+
+The first time, macOS may ask whether "Paczka" may run a script or control other apps: click **OK / Allow**.
+
+## How to use it
+
+1. **Make a pack**: paste a YouTube link into the box at the top or drag a file in (mp3, wav, m4a, flac,
+   also mp4/mov videos) and click **Zrób paczkę** (Make pack).
+2. Wait. The bar shows the current stage and the time left. A 3–4 minute song usually takes **6–15 minutes**
+   (splitting off the vocals is the slow part). Keep the browser window and the Mac open meanwhile.
+3. The pack lands in **Downloads > Sample packi > (title) - Sample Pack**, with a zip of the same folder next to it.
+   Click **Próbki** (Samples) next to the cover to listen, open the folder in Finder or download the zip.
+4. **Na skos**: click the cover or the **Na skos** button.
+   - Click a time above a column to hear those two bars. Drag across the pads so each instrument plays
+     from a different place. An empty pad means the instrument is too quiet or absent there.
+   - The letters and digits on the pads are keyboard shortcuts. **Loop** records a two-bar loop of your pad playing.
+   - **Pomieszaj** (Shuffle) remixes, the lock icon keeps a row as it is, clicking an instrument name mutes it.
+   - **Dodaj drugą piosenkę** (Add a second song) blends in fragments of another pack.
+   - **Zapisz WAV** (Save WAV) saves the loop. **Ostatnie 30 s** (Last 30 s) saves what you just played live.
+5. **Graj** (Play) to build a whole track: click **zrób za mnie** (make it for me) or the **samouczek** (tutorial)
+   for a step-by-step first beat. Click a tile to switch an instrument on or off in that section, the pencil
+   opens its notes. **Zapisz WAV** exports the track.
+
+### Glossary
+
+| Polish | English |
+|---|---|
+| Zrób paczkę | Make pack |
+| Próbki | Samples |
+| Na skos | Askew (fragment mixer) |
+| Graj / Edytor GRAJ | Play / arrangement editor |
+| Bębny, Bas, Gitara, Wokal, Klawisze, Inne | Drums, Bass, Guitar, Vocals, Keys, Other |
+| Pomieszaj / Cofnij | Shuffle / Undo |
+| Klawisze | Keys (edit keyboard shortcuts) |
+| Wersja A / B | Version A / B (two separate mixes) |
+| Zapisz WAV / Ostatnie 30 s | Save WAV / Last 30 seconds |
+| zrób za mnie / samouczek | make it for me / tutorial |
+| Jak grać? | How to play? |
+
+## When something goes wrong
+
+| What happens | What to do |
+|---|---|
+| A YouTube link won't download | YouTube changes often. Open Terminal and paste: `~/Paczka/aktualizuj.sh` |
+| Clicking "Paczka" does nothing | Wait 20 seconds. If still nothing, paste `~/Paczka/start.sh` in Terminal and read what it says |
+| The install stopped with red text | Run the same install line again. It only does what's missing |
+| "Za mało miejsca na dysku" (not enough disk space) | Free up some space (e.g. empty the Trash) and install again |
+| The Mac slows down a lot while making a pack | Normal: separation is heavy. Do one song at a time |
+| An instrument is missing from the pack | PACZKA skips instruments that are too quiet or too short (usually bleed from other tracks) |
+
+Found a bug or have an idea? [Open an issue](https://github.com/yoobzz/paczka/issues/new/choose).
+A screenshot helps a lot.
+
+## Updating
+
+```bash
+~/Paczka/aktualizuj.sh
+```
+
+Gets the new version and the latest YouTube downloader. Your packs and saved tracks stay.
+
+## Uninstalling
+
+Drag the `Paczka` folder from your home folder and the `Paczka` shortcut from the **Applications** folder
+in your home folder to the Trash. Finished packs in **Downloads > Sample packi** stay until you delete them.
+
+## About copyright
+
+PACZKA cuts whatever you give it. Use samples from other people's music lawfully:
+playing around at home is usually fine, publishing needs permission from the rights holder.
+
+## Sound quality, honestly
+
+Vocals and drums come out well: vocals are split with BS-Roformer, one of the best open models, roughly on par
+with paid online splitters. Guitar, piano and cymbals are weaker and can carry bleed and artifacts.
+Sparse arrangements with dry vocals work best, dense rock and lo-fi worst.
+
+---
+
+## How it works (for the curious)
+
+1. **Source**: yt-dlp (`--js-runtimes node`) or ffmpeg from any file → 44.1 kHz stereo WAV.
+2. **Separation** (`paczka/rozdziel.py`, audio-separator library, MPS acceleration):
+   - BS-Roformer `model_bs_roformer_ep_317_sdr_12.9755.ckpt` (native fp16): vocals / rest.
+   - Demucs `htdemucs_6s` on the rest: drums, bass, guitar, piano, other.
+   - MDX23C DrumSep on the drums (only when drums play): kick, snare, toms, hh, ride, crash.
+   - Stems are cached in `robocze/<source hash>/stems/*.flac`; re-cutting the same song takes about a minute.
+3. **What plays** (`analiza.stem_activity`): a stem counts when in ≥ 8% of the loud parts of the song it is within
+   20 dB of the mix and its energy is ≥ -26 dB relative to the mix. Anything else is bleed and gets no folder.
+4. **Tempo and bars**: librosa beat tracking on the drums, tempo from a line fitted to the beats, the downbeat
+   from the strongest kick/bass. Key: chroma + Krumhansl profiles.
+5. **Cutting** (`paczka/przepis.py` decides what, `paczka/tnij.py` how): one-shots, 1/2/4-bar loops, named notes,
+   vocal phrases and chops. Near-duplicates dropped by log-mel similarity, cuts at zero crossings, short fades,
+   -1 dBFS peak, 24-bit WAV. `Stems/` holds the full stems and an instrumental.
+6. **Na skos** (`paczka/skos.py`, `web/skos*.js`): two-bar windows from the stems, time-stretched and transposed
+   by the shortest interval between the detected keys when blending two songs.
+7. **GRAJ** (`web/graj*.js`): plain ES modules, no build step. Web Audio with live gates. State in the browser's localStorage.
+
+Server: FastAPI on `127.0.0.1:8960` (other port: `PACZKA_PORT`). Safe restart: `narzedzia/restart.sh`
+(refuses while a job is running).
+
+### Tests
+
+```bash
+.venv/bin/python -m pytest testy -q
+```
+
+```bash
+node --test testy/
+```

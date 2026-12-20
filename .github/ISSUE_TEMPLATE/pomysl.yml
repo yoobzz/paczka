@@ -1,0 +1,22 @@
+name: Pomysł albo opinia / Idea or feedback
+description: Co by Ci się przydało, co jest niewygodne, jak brzmią sample / What would help, what's awkward, how the samples sound
+labels: ["pomysł"]
+body:
+  - type: textarea
+    id: pomysl
+    attributes:
+      label: Pomysł albo opinia / Idea or feedback
+      description: Pisz, jak Ci wygodnie. / Write however you like.
+    validations:
+      required: true
+  - type: dropdown
+    id: dotyczy
+    attributes:
+      label: Czego dotyczy? / About what?
+      options:
+        - Jakość sampli / Sample quality
+        - Na skos
+        - GRAJ
+        - Instalacja / Install
+        - Coś nowego / Something new
+        - Inne / Other
