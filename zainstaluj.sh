@@ -43,6 +43,11 @@ busy() {
 }
 # <<< zajeta
 
+# >>> programy
+# Skrót „Paczka” nie zna PATH z Terminala (np. node z nvm), więc liczy się tylko to, co znajdzie on.
+app_sees() { (PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin; command -v "$1" >/dev/null 2>&1); }
+# <<< programy
+
 # Czy działający serwer jest z tego folderu (a nie z innej kopii PACZKI).
 server_here() {
   local pid folder
@@ -139,7 +144,7 @@ step "ffmpeg, node, uv" "ffmpeg, node, uv"
 say "[2/6] Programy pomocnicze: ffmpeg (dźwięk), node (YouTube), uv (Python)" \
     "[2/6] Helper programs: ffmpeg (audio), node (YouTube), uv (Python)"
 for tool in ffmpeg node uv; do
-  if command -v "$tool" >/dev/null 2>&1; then
+  if app_sees "$tool"; then
     info "$tool jest." "$tool is ready."
   else
     info "Instaluję $tool..." "Installing $tool..."
@@ -200,6 +205,7 @@ step "sprawdzenie" "final check"
 .venv/bin/python -c "import torch, librosa, audio_separator, fastapi, uvicorn" 2>/dev/null
 ffmpeg -version >/dev/null
 node --version >/dev/null
+for tool in ffmpeg node uv; do app_sees "$tool"; done
 
 # Działający serwer pamięta stary kod, więc po instalacji trzeba go uruchomić od nowa.
 step "ponowne uruchomienie" "restart"

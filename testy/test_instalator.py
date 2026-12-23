@@ -48,6 +48,19 @@ def test_jezyk_instalatora(tmp_path, languages, env, expected):
     assert (done.returncode, done.stdout.strip()) == (0, expected), done.stderr
 
 
+def test_program_spoza_homebrew_nie_wystarczy(tmp_path):
+    """Skrót Paczka nie zna PATH z Terminala: node z nvm albo uv z ~/.local/bin by nie znalazł."""
+    tool = tmp_path / "uv-tylko-w-terminalu"
+    tool.write_text("#!/bin/bash\n")
+    tool.chmod(0o755)
+    code = block("zainstaluj.sh", "programy") + (
+        "\ncommand -v uv-tylko-w-terminalu >/dev/null && echo terminal widzi"
+        "\nif app_sees uv-tylko-w-terminalu; then echo jest; else echo brak; fi"
+        "\nif app_sees ls; then echo jest; else echo brak; fi")
+    done = bash(code, PATH=f"{tmp_path}:{os.environ['PATH']}")
+    assert done.stdout.split("\n")[:3] == ["terminal widzi", "brak", "jest"], done.stderr
+
+
 @pytest.fixture
 def fake_server():
     """Udaje PACZKĘ z podanymi zadaniami. Długa lista: grep -q na potoku gubiłby odpowiedź."""
