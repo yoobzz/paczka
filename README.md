@@ -2,17 +2,26 @@
 
 **Polski** · [English](README.en.md)
 
-Wklejasz link z YouTube'a albo wrzucasz własny plik audio. PACZKA sama rozkłada utwór na części
+> **In English:** drop in a song, get a sample pack, then play it live. Runs entirely on your Mac. [Read more](README.en.md)
+
+Wrzucasz własne nagranie albo wklejasz link. PACZKA sama rozkłada utwór na części
 (wokal, bębny, bas, gitara, klawisze, syntezatory) i robi z niego gotowy **sample pack**:
 pojedyncze uderzenia, pętle, nuty, wokalne frazy i chopy, z tempem i tonacją w nazwach plików.
 Folder dostaje tylko to, co w utworze naprawdę gra.
 
-W bibliotece wyszukasz paczkę po tytule, instrumencie lub tempie.
-Kliknij **Na skos**, żeby wymieszać fragmenty jednej lub dwóch piosenek.
-Do układania całych utworów służy ekran **GRAJ**. Znajdziesz tam pady, sekwencer, gotowy utwór do przerobienia
-(„zrób za mnie”), cięcie i obróbkę sampli oraz zapis do WAV.
+![Na skos: każdy rząd to instrument, każda kolumna to inne miejsce piosenki](docs/na-skos.jpg)
 
-Wszystko działa na Twoim Macu. Nic nie jest wysyłane do żadnej chmury.
+Potem możesz od razu na tym grać:
+
+- **Na skos**: piosenka pocięta na dwutaktowe fragmenty, jeden rząd na instrument. Dla każdego instrumentu
+  wybierasz inne miejsce, więc bębny z intra grają pod wokalem z refrenu. Grasz na padach z klawiatury,
+  nagrywasz pętle, włączasz Auto albo dokładasz drugą piosenkę (tempo i tonacja dopasowują się same).
+- **Graj**: cały utwór z Twoich sampli. „Zrób za mnie” układa pierwszą wersję, a Ty zmieniasz, co chcesz.
+- **Zrób rolkę**: jeden klik zamienia Twoje granie w pionowe wideo na Instagram albo TikTok.
+
+Wszystko działa na Twoim Macu. Nic nie jest wysyłane do żadnej chmury. Aplikacja działa po polsku i po angielsku.
+
+<p align="center"><img src="docs/rolka.gif" width="300" alt="Rolka zrobiona w Na skos: pady świecą wtedy, kiedy grają (tu bez dźwięku)"></p>
 
 ---
 
@@ -58,10 +67,12 @@ Okno PACZKI otwiera się w przeglądarce (adres `http://127.0.0.1:8960`).
 Za pierwszym razem macOS może zapytać, czy pozwolić „Paczka” uruchomić skrypt albo sterować
 innymi programami: kliknij **OK / Zezwól**.
 
+Język (polski albo angielski) PACZKA bierze z przeglądarki. Zmienisz go przyciskiem **EN / PL** w prawym górnym rogu.
+
 ## Jak używać
 
-1. **Zrób paczkę**: wklej link z YouTube'a w pole na górze albo przeciągnij plik (mp3, wav, m4a, flac,
-   także filmy mp4/mov) i kliknij **Zrób paczkę**.
+1. **Zrób paczkę**: przeciągnij plik (mp3, wav, m4a, flac, także filmy mp4/mov) albo wklej link z YouTube'a
+   w pole na górze i kliknij **zrób paczkę**.
 2. Poczekaj. Pasek pokazuje etap i ile zostało. Utwór 3–4 minuty liczy się zwykle **6–15 minut**
    (najdłużej trwa oddzielanie wokalu). W tym czasie nie zamykaj okna przeglądarki ani Maca.
 3. Gotowa paczka jest w **Pobrane > Sample packi > (tytuł) - Sample Pack**, a obok leży ten sam folder jako zip.
@@ -77,17 +88,20 @@ innymi programami: kliknij **OK / Zezwól**.
    - **Auto** zmienia po jednym padzie w rytmie, od spokojnych zmian co takt po szybkie przejścia między wokalem i gitarą. Zagraj własny pad, żeby przejąć ścieżkę na dwa takty. Auto pomija zablokowane i wyciszone rzędy. Podczas nagrywania pętli i przypisywania klawiszy wstrzymuje zmiany. Ponowne kliknięcie **Auto** pozostawia aktualny miks.
    - Kliknij okładkę albo tytuł, żeby zmienić pierwszą lub drugą piosenkę. Numery i kolory nad kolumnami odpowiadają oznaczeniom piosenek. Wybierz **Bez drugiej piosenki**, żeby wrócić do jednej paczki. Podczas wczytywania nowej pary nadal gra poprzedni miks, a przejście zachowuje pozycję w dwóch taktach. Paczka dopasowuje tempo oraz przesuwa partie melodyczne o najkrótszy odstęp między wykrytymi tonacjami, uwzględniając równoległe dur i moll. Dopasowanie jest przybliżone. Przy zmiennym tempie lub różnych akordach słuchaj, które miejsca do siebie pasują.
    - **Zapisz WAV** pobiera pętlę w stereo. **Ostatnie 30 s** zapisuje fragment gry na żywo z bieżącego ekranu. Działa również w GRAJ. Bufor działa również podczas zmian piosenek w trybie Na skos. Znika po odświeżeniu strony lub wyjściu z ekranu. Nagrywa tylko dźwięk aplikacji.
+   - **Zrób rolkę** zamienia ostatnie zagrane pętle (do 30 sekund) w film mp4 1080 × 1920, w którym pady świecą dokładnie wtedy, kiedy grały. Podczas robienia rolki możesz grać dalej.
 5. Otwórz **Graj**, żeby ułożyć cały utwór.
    - Na start kliknij duży przycisk **zrób za mnie** albo przejdź **samouczek** (przycisk na górze),
      który krok po kroku pokaże, jak zrobić bit.
    - Klik w kafelek włącza i wyłącza instrument w danej części utworu, ołówek na kafelku otwiera nuty.
-   - **Zapisz WAV** zgrywa utwór do pliku.
+   - **zapisz utwór (WAV)** zgrywa utwór do pliku.
+
+![Graj: części utworu w poziomie, instrumenty w pionie](docs/graj.jpg)
 
 ## Gdy coś nie działa
 
 | Co się dzieje | Co zrobić |
 |---|---|
-| Link z YouTube'a się nie pobiera | YouTube często coś zmienia. Otwórz Terminal i wklej: `~/Paczka/aktualizuj.sh` |
+| Link z YouTube'a się nie pobiera | YouTube często coś zmienia. PACZKA sama aktualizuje moduł do pobierania i próbuje jeszcze raz. Jeśli to nie pomoże, otwórz Terminal i wklej: `~/Paczka/aktualizuj.sh` |
 | Po kliknięciu „Paczka” nic się nie dzieje | Poczekaj 20 sekund. Jeśli dalej nic, wklej w Terminalu: `~/Paczka/start.sh` i przeczytaj, co napisze |
 | Instalacja przerwała się czerwonym napisem | Wklej tę samą komendę instalacji jeszcze raz. Robi tylko to, czego brakuje |
 | „Za mało miejsca na dysku” | Zwolnij miejsce (np. opróżnij Kosz) i zainstaluj jeszcze raz |
@@ -116,6 +130,7 @@ w Twoim folderze domowym. Gotowe paczki w **Pobrane > Sample packi** zostają, d
 
 PACZKA tnie to, co jej dasz. Próbek z cudzych utworów używaj zgodnie z prawem:
 do nauki i zabawy u siebie zwykle wolno, do publikowania potrzebujesz zgody właściciela praw.
+Dotyczy to też rolek: Instagram i TikTok mogą wyciszyć rolkę zrobioną z cudzej piosenki.
 
 ---
 
@@ -137,6 +152,10 @@ do nauki i zabawy u siebie zwykle wolno, do publikowania potrzebujesz zgody wła
    krótkie wyciszenia, szczyt -1 dBFS, WAV 24-bit. `Stems/` z pełnymi ścieżkami i instrumentalem.
 6. **GRAJ** (`web/graj*.js`): czyste moduły ES bez budowania. Model utworu w `graj-utwor.js`, odtwarzanie
    Web Audio z bramkami na żywo w `graj-dzwiek.js`, taśma w `graj-tasma.js`. Zapis w localStorage przeglądarki.
+7. **Rolka** (`web/rolka*.js`, `paczka/rolka.py`): przeglądarka zapisuje, co i kiedy zagrało według zegara audio,
+   rysuje klatki w osobnych wątkach i wysyła je do lokalnego serwera, a ffmpeg skleja je z nagranym dźwiękiem.
+8. **Angielski** (`web/jezyk*.js`): kod jest po polsku, a słownik (`jezyk-en.js`, `jezyk-en-graj.js`)
+   tłumaczy stronę, zanim się narysuje.
 
 Serwer: FastAPI na `127.0.0.1:8960` (inny port: zmienna `PACZKA_PORT`). Restart bez przerywania pracy:
 `narzedzia/restart.sh` (odmawia, gdy coś się liczy).
