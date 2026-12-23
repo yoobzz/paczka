@@ -11,6 +11,10 @@ import {
   renderLoop,
   defaultKeys,
   assignKey,
+  autoMove,
+  autoLength,
+  loopOffset,
+  voiceChanges,
   shortcut,
   freeKey,
   withLoopKeys,
@@ -205,4 +209,72 @@ test('Loop i nowe kafelki dostają wolne klawisze, także przy sześciu rzędach
   assert.equal(new Set(Object.values(restored)).size, Object.keys(restored).length);
   const next = freeKey(restored, 0);
   assert.ok(next && !Object.hasOwn(restored, next));
+});
+
+test('Zmiana tempa zachowuje położenie w pętli również po wielu obrotach', () => {
+  assert.equal(loopOffset(12, 2, 4, 6), 3);
+  assert.equal(loopOffset(14, 2, 4, 6), 0);
+  assert.equal(loopOffset(15, 2, 4, 4), 1);
+  assert.equal(loopOffset(1.99, 2, 4, 5), 0);
+});
+test('Zmiana utworu wymienia identyczne numery padów i wygasza zbędne ścieżki', () => {
+  const old = [{ id: '0-0' }, { id: '1-0' }, { id: '2-0' }];
+  const mix = { picks: [0, 1], muted: [false, true], dna: 0 };
+  assert.deepEqual(voiceChanges(old, mix, true), [
+    { i: 0, id: '0-0' },
+    { i: 1, id: null },
+    { i: 2, id: null },
+  ]);
+  assert.deepEqual(voiceChanges(old.slice(0, 2), mix, false, 1), []);
+  assert.deepEqual(voiceChanges([], mix, true), [{ i: 0, id: '0-0' }]);
+});
+
+test('Auto trzyma rytm, wraca do poprzedniego wokalu i przeplata go z gitarą', () => {
+  const names = ['Bębny', 'Bas', 'Gitara', 'Wokal', 'Inne'];
+  const pads = names.map(() => [1, 1, 1, 1, 1]);
+  const mix = makeMix(pads);
+  const memory = { hold: [], previous: [] };
+  const moves = [];
+  for (let i = 0; i < autoLength; i++) {
+    const move = autoMove(i, names, pads, mix, memory, () => 0.1);
+    moves.push(move);
+    if (move) {
+      const { r, c } = move;
+      assert.notEqual(mix.picks[r], c);
+      mix.picks[r] = c;
+    }
+  }
+  assert.equal(autoLength, 192);
+  assert.deepEqual(moves.slice(0, 4), [{ r: 3, c: 0 }, null, null, null]);
+  assert.equal(moves[8].c, moves[0].c);
+  assert.deepEqual(
+    moves.slice(136, 144).map((m) => m.r),
+    [2, 3, 2, 3, 2, 3, 2, 3],
+  );
+  assert.ok(moves.filter((m) => m?.r === 0).length < moves.filter((m) => m?.r === 3).length);
+});
+test('Auto respektuje blokady, wyciszenia i dwa takty ręcznej gry', () => {
+  const names = ['Wokal', 'Gitara', 'Bas'];
+  const mix = makeMix(rows);
+  mix.muted[1] = true;
+  mix.locks[2] = true;
+  const memory = { hold: [8], previous: [] };
+  for (let i = 0; i < 8; i++) assert.equal(autoMove(i, names, rows, mix, memory), null);
+  assert.deepEqual(autoMove(8, names, rows, mix, memory), { r: 0, c: 1 });
+});
+test('Auto z brakującymi instrumentami i usuniętymi pętlami wybiera tylko istniejące pady', () => {
+  const pads = [
+    [1, null, null],
+    [null, 1, null, 1],
+  ];
+  const mix = makeMix(pads);
+  const memory = { hold: [], previous: [null, 2] };
+  for (let step = 0; step < autoLength * 2; step++) {
+    const move = autoMove(step, ['Bębny', 'Klawisze'], pads, mix, memory);
+    if (!move) continue;
+    assert.equal(move.r, 1);
+    assert.ok(pads[1][move.c]);
+    assert.notEqual(mix.picks[1], move.c);
+    mix.picks[1] = move.c;
+  }
 });

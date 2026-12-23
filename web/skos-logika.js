@@ -172,3 +172,69 @@ export function withLoopKeys(keys, rows, count) {
   );
   return next;
 }
+
+// Dwa takty pozostają w tej samej fazie także po zmianie tempa utworu bazowego.
+export function loopOffset(time, started, oldDuration, newDuration) {
+  const elapsed = Math.max(0, time - started);
+  return ((elapsed % oldDuration) / oldDuration) * newDuration;
+}
+
+// Przy zmianie paczki wymień także głosy, których numery padów są identyczne.
+// Puste końcowe wiersze gaszą instrumenty nieobecne w nowej paczce.
+export function voiceChanges(voices, mix, force, liveRow) {
+  const changes = [];
+  for (let i = 0; i < Math.max(voices.length, mix.picks.length); i++) {
+    if (i === liveRow) continue;
+    const id = i >= mix.picks.length || mix.muted[i] ? null : mix.picks[i] + '-' + mix.dna;
+    const old = voices[i]?.id ?? null;
+    if (id !== old || (force && id !== null)) changes.push({ i, id });
+  }
+  return changes;
+}
+
+// Frazy z gry na żywo. Każdy znak to jeden beat, kropka podtrzymuje miks.
+// Wersaliki wracają do poprzedniego padu. + i - idą do sąsiedniego fragmentu.
+const phrases = [
+  'w...w...W...w...w.W.w...W...w...',
+  'g...G...g...G...w.W.wwWwW.w.w...',
+  'g.w.g.w.b.b.w.W.wwggb---d.g.w...',
+  'ggw.g...wggb.d--d...d...bbd.d...',
+  'wgw.bb++gwgwgwgwgwgwgwgwbbg.w...',
+  'w...w...g.b.bbg.w.W.wWwWwWwWw...',
+];
+const instruments = { w: 'Wokal', g: 'Gitara', b: 'Bas', d: 'Bębny' };
+const score = phrases.join('');
+export const autoLength = score.length;
+
+export function autoMove(step, names, rows, mix, memory, random = Math.random) {
+  const symbol = score[step % autoLength];
+  if (symbol === '.') return null;
+  const direction = symbol === '-' ? -1 : symbol === '+' ? 1 : 0;
+  const preferred = direction ? memory.row : names.indexOf(instruments[symbol.toLowerCase()]);
+  const eligible = (r) =>
+    r >= 0 &&
+    r < rows.length &&
+    !mix.locks[r] &&
+    !mix.muted[r] &&
+    !(memory.hold[r] > step) &&
+    rows[r].filter(Boolean).length > 1;
+  let r = preferred;
+  if (!eligible(r)) {
+    r = ['Wokal', 'Gitara', 'Klawisze', 'Inne', 'Bas', 'Bębny'].map((n) => names.indexOf(n)).find(eligible);
+    if (r === undefined) return null;
+  }
+  const available = rows[r].map((_, c) => c).filter((c) => rows[r][c]);
+  const current = mix.picks[r],
+    previous = memory.previous[r];
+  let c;
+  if (direction)
+    c = available[(available.indexOf(current) + direction + available.length) % available.length];
+  else if (symbol === symbol.toUpperCase() && previous !== current && rows[r][previous]) c = previous;
+  else {
+    const options = available.filter((c) => c !== current);
+    c = options[Math.floor(random() * options.length)];
+  }
+  memory.previous[r] = current;
+  memory.row = r;
+  return { r, c };
+}

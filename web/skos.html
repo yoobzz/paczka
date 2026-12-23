@@ -144,28 +144,13 @@
         display: block;
         width: 100%;
       }
-      h1 {
-        font-size: clamp(36px, 4.2vw, 56px);
-        line-height: 1;
-        letter-spacing: -0.06em;
-        margin: 0 0 9px;
-      }
+
       .meta {
         color: #c1bfca;
         gap: 12px;
         font-size: 15px;
       }
-      .meta b {
-        font-size: 13px;
-        font-weight: 600;
-        background: #2c2c32;
-        padding: 4px 9px;
-        border-radius: 6px;
-        color: #e3e1ec;
-      }
-      .meta b + b {
-        margin-left: -7px;
-      }
+
       .transport {
         gap: 22px;
       }
@@ -470,10 +455,7 @@
           font-size: 13px;
           gap: 9px;
         }
-        .meta b {
-          font-size: 11px;
-          padding: 4px 6px;
-        }
+
         .meter {
           display: block;
           font-size: 13px;
@@ -609,24 +591,12 @@
       .transport {
         flex-shrink: 0;
       }
-      .info > .flex,
-      .details {
-        min-width: 0;
-      }
-      h1 {
-        font-size: clamp(25px, 3vw, 42px);
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        line-height: 1.15;
-      }
+
       .meta {
         flex-wrap: wrap;
         gap: 7px;
       }
-      .meta b + b {
-        margin: 0;
-      }
+
       .meta a {
         font-size: 14px;
         color: var(--lav);
@@ -635,14 +605,7 @@
       .pad:disabled {
         opacity: 0.22;
       }
-      .head.second {
-        color: var(--lav);
-        background: #383345;
-      }
-      .head small {
-        font-weight: bold;
-        font-size: 12px;
-      }
+
       select {
         max-width: 230px;
         padding: 8px 10px;
@@ -704,9 +667,7 @@
           justify-content: space-between;
           gap: 7px;
         }
-        .info > .flex {
-          width: 100%;
-        }
+
         .meta a {
           font-size: 12px;
         }
@@ -716,22 +677,14 @@
         #matrix {
           grid-template-columns: 73px repeat(var(--cols), minmax(0, 1fr));
         }
-        .head small {
-          font-size: 10px;
-        }
-        .head.second svg {
-          display: none;
-        }
+
         .track .mute {
           font-size: 12px;
         }
         .actions {
           margin-bottom: 10px;
         }
-        .tools select {
-          width: 100%;
-          max-width: none;
-        }
+
         .dna {
           justify-content: space-between;
           width: 100%;
@@ -1120,6 +1073,279 @@
           display: none;
         }
       }
+      /* Te same oznaczenia źródła na okładce i nad padami. */
+      .first {
+        --ink: #93e5d1;
+      }
+      .second {
+        --ink: var(--lav);
+      }
+      .sources {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+        align-items: center;
+        gap: 12px;
+        flex: 1;
+        min-width: 0;
+      }
+      .source {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+        padding: 6px 25px 6px 0;
+        border-radius: 10px;
+      }
+      .source:focus-within {
+        outline: 2px solid var(--ink);
+        outline-offset: 3px;
+      }
+      .source:hover {
+        background: #ffffff08;
+      }
+      .source::after {
+        content: '';
+        position: absolute;
+        right: 9px;
+        top: 44%;
+        width: 7px;
+        height: 7px;
+        border: solid var(--ink);
+        border-width: 0 2px 2px 0;
+        transform: rotate(45deg);
+        pointer-events: none;
+      }
+      .source select {
+        position: absolute;
+        inset: 0;
+        max-width: none;
+        width: 100%;
+        height: 100%;
+        opacity: 0;
+        cursor: pointer;
+      }
+      .source select:disabled {
+        cursor: default;
+      }
+      .source .art {
+        width: clamp(55px, 6vw, 78px);
+        margin: 0;
+        display: grid;
+        place-items: center;
+      }
+      .empty .art {
+        background: #282434;
+        color: var(--lav);
+        font-size: 30px;
+        border: 1px dashed #7e719f;
+        box-shadow: none;
+      }
+      .empty .song {
+        color: var(--lav);
+      }
+      .identity {
+        min-width: 0;
+      }
+      .origin {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--ink);
+        margin-bottom: 5px;
+      }
+      .origin b,
+      .head b {
+        display: grid;
+        place-items: center;
+        min-width: 20px;
+        height: 20px;
+        background: var(--ink);
+        color: var(--bg);
+        border-radius: 5px;
+        font-size: 12px;
+      }
+      .song {
+        font-size: clamp(18px, 1.8vw, 23px);
+        line-height: 1.13;
+        letter-spacing: -0.035em;
+        margin: 0;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 3;
+        overflow: hidden;
+      }
+      .join {
+        color: var(--dim);
+        font-size: 26px;
+      }
+      .info {
+        padding: 16px 0;
+        gap: 22px;
+      }
+      .head:is(.first, .second) {
+        color: var(--ink);
+        background: color-mix(in srgb, var(--ink) 13%, var(--panel));
+        gap: 7px;
+      }
+      .head:is(.first, .second):hover {
+        background: color-mix(in srgb, var(--ink) 24%, var(--panel));
+      }
+      .meta a {
+        margin: 0 12px 0 0;
+        font-size: 13px;
+      }
+      #transition:not(:empty) + #hint {
+        display: none;
+      }
+      .source:has(select:enabled):hover .song {
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      .source[aria-busy='true']::after {
+        width: 12px;
+        height: 12px;
+        border: 2px solid var(--ink);
+        border-left-color: transparent;
+        border-radius: 50%;
+        animation: waiting 0.8s linear infinite;
+      }
+      @keyframes waiting {
+        to {
+          transform: rotate(405deg);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .source[aria-busy='true']::after {
+          animation: none;
+        }
+      }
+      #transition:not(:empty) {
+        font-size: 14px;
+        color: var(--lav);
+        margin: 0 0 12px;
+        overflow-wrap: anywhere;
+      }
+      #auto {
+        background: #383345;
+        color: var(--lav);
+        gap: 7px;
+      }
+      #auto::before {
+        content: '';
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        border: 1px solid currentColor;
+      }
+      #auto[aria-pressed='true'] {
+        background: var(--lav);
+        color: #211833;
+      }
+      #auto[aria-pressed='true']::before {
+        background: currentColor;
+      }
+      @media (max-width: 1000px) {
+        .sources,
+        .source {
+          gap: 7px;
+        }
+        .source .art {
+          width: 50px;
+        }
+        .info {
+          gap: 12px;
+        }
+        .song {
+          font-size: 17px;
+        }
+        .origin {
+          font-size: 12px;
+        }
+        .actions {
+          gap: 8px;
+        }
+        .actions button {
+          padding-inline: 10px;
+        }
+      }
+      @media (max-width: 850px) {
+        .info {
+          flex-wrap: wrap;
+        }
+        .sources {
+          flex-basis: 100%;
+        }
+        .transport {
+          width: 100%;
+          justify-content: space-between;
+          flex-direction: row-reverse;
+        }
+        .meter {
+          display: block;
+        }
+        #play {
+          min-width: 120px;
+          height: 43px;
+          font-size: 18px;
+          border-radius: 12px;
+        }
+        .head:is(.first, .second) {
+          flex-direction: column;
+          gap: 3px;
+          padding: 4px 0;
+        }
+        .head b {
+          font-size: 10px;
+          min-width: 16px;
+          height: 15px;
+        }
+        .source .art {
+          width: 47px;
+        }
+      }
+      @media (max-width: 620px) {
+        .sources {
+          grid-template-columns: 1fr;
+          gap: 4px;
+        }
+        .source {
+          padding: 3px 25px 3px 0;
+          gap: 10px;
+        }
+        .join {
+          display: none;
+        }
+        .song {
+          font-size: 16px;
+        }
+        .origin {
+          margin-bottom: 2px;
+          font-size: 11px;
+        }
+        .origin b {
+          height: 16px;
+          min-width: 16px;
+          font-size: 10px;
+        }
+        .source .art {
+          width: 43px;
+        }
+        .info {
+          padding: 10px 0;
+        }
+        .actions button {
+          padding-inline: 7px;
+          font-size: 13px;
+        }
+        #auto {
+          gap: 4px;
+        }
+      }
     </style>
   </head>
   <body>
@@ -1145,13 +1371,23 @@
       <p id="loading" role="status">Szukam fragmentów, które zagrają razem…</p>
       <div id="studio" hidden>
         <section class="info">
-          <div class="flex">
-            <div class="art" aria-hidden="true"></div>
-            <div class="details">
-              <h1></h1>
-              <div class="meta">
-                <b id="tempo"></b><b id="key"></b><a href="/">Biblioteka</a><a id="editor">Edytor GRAJ</a>
+          <div class="sources">
+            <div class="source first">
+              <div class="art" aria-hidden="true"></div>
+              <div class="identity">
+                <div class="origin"><b>1</b><span class="stats"></span></div>
+                <h1 class="song"></h1>
               </div>
+              <select id="primary" aria-label="Pierwsza piosenka"></select>
+            </div>
+            <span class="join" aria-hidden="true">×</span>
+            <div class="source second">
+              <div class="art" aria-hidden="true"></div>
+              <div class="identity">
+                <div class="origin"><b>2</b><span class="stats"></span></div>
+                <h2 class="song"></h2>
+              </div>
+              <select id="other" aria-label="Połącz z drugą paczką"></select>
             </div>
           </div>
           <div class="transport">
@@ -1180,24 +1416,24 @@
             </div>
           </div>
           <div class="tools">
-            <select id="other" aria-label="Połącz z drugą paczką">
-              <option value="">+ Druga paczka</option>
-            </select>
             <label class="dna"
               >DNA <input type="range" min="0" max="4" value="0" id="dna" /><output for="dna"></output
             ></label>
           </div>
           <div class="flex">
+            <button id="auto" aria-pressed="false" title="Automatycznie zmieniaj pady w rytmie">Auto</button>
             <button id="undo" class="clear" aria-label="Cofnij"><span class="wide">Cofnij</span></button
             ><button id="shuffle">Pomieszaj</button>
           </div>
         </div>
         <footer>
           <div>
+            <div id="transition" role="status"></div>
             <p id="hint" role="status">
               Graj na padach lub klawiaturze. Shift + klawisz albo Shift + klik wycisza i włącza ścieżkę.
             </p>
             <p id="note"></p>
+            <div class="meta"><a href="/">Biblioteka</a><a id="editor">Edytor GRAJ ↗</a></div>
           </div>
           <button id="saveLive" title="Pobierz ostatnie 30 sekund gry jako WAV">↶ Ostatnie 30 s</button>
         </footer>
@@ -1220,6 +1456,11 @@
         „Gotowe”, żeby znów grać.
       </p>
       <p>
+        <b>Auto.</b> Zmienia po jednym padzie w rytmie utworu. Łączy dłuższe frazy z szybkimi przejściami
+        między wokalem i gitarą. Pomija wyciszone i zablokowane rzędy. Zagraj pad, żeby przejąć rząd na dwa
+        takty. Kliknij Auto ponownie, żeby zostawić bieżący miks.
+      </p>
+      <p>
         <b>Loop.</b> Kliknij Loop w wybranym rzędzie. Pierwsze uderzenie w pad rozpoczyna nagrywanie. Każde
         kolejne gra fragment od początku. Po dwóch taktach lub po kliknięciu „Zapisz” sekwencja pojawi się w
         tym rzędzie. Przy wcześniejszym zapisie ostatni pad dogra do końca dwóch taktów. Esc anuluje nagranie.
@@ -1235,7 +1476,8 @@
         Puste pola oznaczają brak wyraźnego dźwięku.
       </p>
       <p>
-        <b>Druga paczka</b> dodaje dwie kolumny w tempie pierwszej. Zmiana paczki otwiera osobny miks i czyści
+        <b>Zmiana piosenki.</b> Kliknij tytuł lub okładkę. Numery nad kolumnami wskazują źródło. Druga
+        piosenka gra w tempie pierwszej. Podczas wczytywania nadal gra poprzedni miks, a magnetofon zachowuje
         ostatnie 30 sekund.
       </p>
       <form method="dialog"><button>Wracam do gry</button></form>

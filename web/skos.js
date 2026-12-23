@@ -10,6 +10,9 @@ import {
   renderLoop,
   defaultKeys,
   assignKey,
+  autoMove,
+  loopOffset,
+  voiceChanges,
   shortcut,
   freeKey,
   withLoopKeys,
@@ -40,8 +43,10 @@ function icon(name) {
 for (const id of ['help', 'wav', 'undo', 'shuffle', 'play'])
   $('#' + id).insertAdjacentHTML('afterbegin', icon(id));
 
-const jid = location.pathname.split('/').pop();
-const other = new URLSearchParams(location.search).get('other') || '';
+let jid = location.pathname.split('/').pop();
+let other = new URLSearchParams(location.search).get('other') || '';
+const songs = new Map();
+let pending = null;
 const labels = {
   Drums: 'Bębny',
   Bass: 'Bas',
@@ -76,13 +81,17 @@ const pads = [],
 function unpack(info, bytes) {
   const pcm = new Int16Array(bytes);
   const { columns } = info;
-  frames = info.frames;
-  rate = info.rate;
-  count = columns.length;
+  const { frames, rate } = info,
+    count = columns.length;
+  if (
+    !count ||
+    !frames ||
+    !rate ||
+    pcm.length !== columns.reduce((n, col) => n + col.parts.length * frames * 2, 0)
+  )
+    throw Error('Niepełny dźwięk. Spróbuj ponownie.');
   const parts = Object.keys(labels).filter((p) => columns.some((col) => col.parts.includes(p)));
-  matrix.style.setProperty('--rows', Math.max(4, parts.length));
-  names = parts.map((p) => labels[p]);
-  rows = parts.map(() => Array(count).fill(null));
+  const rows = parts.map(() => Array(count).fill(null));
   let pos = 0;
   columns.forEach((col, c) => {
     for (const part of col.parts) {
@@ -96,7 +105,14 @@ function unpack(info, bytes) {
       rows[parts.indexOf(part)][c] = sound;
     }
   });
-  if (pos !== pcm.length) throw Error('Niepełny dźwięk. Odśwież stronę.');
+  return { parts, rows, frames, rate, count, columns };
+}
+
+function drawMatrix({ parts, columns }) {
+  pads.length = tracks.length = 0;
+  gesture = null;
+  names = parts.map((p) => labels[p]);
+  matrix.style.setProperty('--rows', Math.max(4, parts.length));
   const times = columns.map((col) => fmtTime(col.at));
   matrix.style.setProperty('--cols', count);
   matrix.innerHTML =
@@ -105,13 +121,13 @@ function unpack(info, bytes) {
       .map(
         (t, c) =>
           '<button class="head ' +
-          (columns[c].source ? 'second' : '') +
+          (other ? (columns[c].source ? 'second' : 'first') : '') +
           '" data-col="' +
           c +
           '" title="Zagraj fragment od ' +
           t +
           '">' +
-          icon('time') +
+          (other ? '<b aria-hidden="true">' + (columns[c].source + 1) + '</b>' : icon('time')) +
           t +
           '</button>',
       )
@@ -155,6 +171,15 @@ function unpack(info, bytes) {
         );
       })
       .join('');
+  if (other) {
+    for (const el of matrix.querySelectorAll('[data-col],.pad')) {
+      const col = columns[+(el.dataset.col ?? el.dataset.c)];
+      const title = songs.get(col.source ? other : jid).title;
+      const label = el.getAttribute('aria-label') || el.title;
+      el.title = label + ' · ' + title;
+      el.setAttribute('aria-label', el.title);
+    }
+  }
   pads.push(...matrix.querySelectorAll('.pad'));
   tracks.push(...matrix.querySelectorAll('.track'));
 }
@@ -188,7 +213,7 @@ function restoreTools(saved) {
     if (Array.isArray(loops))
       for (const loop of loops) row.push(validLoop(loop, row, count, frames) ? loop : null);
   });
-  const targets = ['play', 'shuffle', 'undo', 'a', 'b', 'wav', 'saveLive'];
+  const targets = ['play', 'auto', 'shuffle', 'undo', 'a', 'b', 'wav', 'saveLive'];
   for (const id of targets) $('#' + id).dataset.binding = id;
   matrix.querySelectorAll('.head').forEach((el, c) => (el.dataset.binding = 'col-' + c));
   tracks.forEach((track, r) => {
@@ -378,7 +403,7 @@ function save() {
   }
 }
 
-function update() {
+function update(previousDuration) {
   const s = state();
   for (const p of pads) {
     const r = +p.dataset.r,
@@ -405,7 +430,7 @@ function update() {
     m.disabled = l.disabled = recording?.r === r;
     const rec = matrix.querySelectorAll('.record')[r];
     const active = recording?.r === r;
-    rec.disabled = !mapping && (s.locks[r] || (!!recording && !active));
+    rec.disabled = !!pending || (!mapping && (s.locks[r] || (!!recording && !active)));
     rec.classList.toggle('active', active);
     rec.setAttribute('aria-pressed', active);
     rec.textContent = active ? (recording.hits.length ? 'Zapisz' : 'Czekam') : 'Loop';
@@ -422,9 +447,10 @@ function update() {
   $('#a').setAttribute('aria-pressed', side === 0);
   $('#b').setAttribute('aria-pressed', side === 1);
   $('#undo').disabled = !mapping && (!!recording || !undo[side].length);
-  $('#a').disabled = $('#b').disabled = $('#keys').disabled = !!recording;
+  $('#a').disabled = $('#b').disabled = !!recording;
   $('#dna').disabled = !!recording || mapping;
-  $('#other').disabled = !!recording || mapping || $('#other').length === 1;
+  $('#keys').disabled = !!recording || !!pending;
+  $('#primary').disabled = $('#other').disabled = !!recording || mapping || songs.size < 2;
   matrix.querySelectorAll('.remove').forEach((b) => (b.disabled = !!recording));
 
   $('#shuffle').disabled =
@@ -437,7 +463,7 @@ function update() {
     .querySelectorAll('.head')
     .forEach((el) => (el.disabled = !mapping && (!!recording || s.locks.every(Boolean))));
   save();
-  if (running) sync();
+  if (running) sync(previousDuration);
 }
 
 function loopBuffer(i, loop, dna) {
@@ -519,6 +545,7 @@ function finishRecording(cancel) {
   } else {
     remember();
     const c = rows[r].push({ phase, hits }) - 1;
+    if (auto && running) memory.hold[r] = lastBeat + 9;
     const letter = freeKey(bindings, r);
     if (letter) bindings[letter] = 'pad-' + r + '-' + c;
     state().picks[r] = c;
@@ -537,25 +564,27 @@ function finishRecording(cancel) {
 }
 
 // Wszystkie zmiany startują w tej samej fazie pętli. Krótka rampa chroni przed trzaskiem.
-function sync() {
-  const s = state();
-  const changes = [];
-  rows.forEach((row, i) => {
-    if (recording?.r === i && recording.hits.length) return;
-    const id = s.muted[i] ? null : s.picks[i] + '-' + s.dna;
-    if ((voices[i]?.id ?? null) === id) return;
-    changes.push({ i, id, buffer: id ? soundAt(i) : null });
-  });
+function sync(previousDuration) {
+  const liveRow = recording?.hits.length ? recording.r : null;
+  const changes = voiceChanges(voices, state(), !!previousDuration, liveRow).map(({ i, id }) => ({
+    i,
+    id,
+    buffer: id ? soundAt(i) : null,
+  }));
   const time = Math.max(started, ctx.currentTime + 0.008);
-  const offset = (time - started) % (frames / rate);
-  for (const { i, id, buffer } of changes) replaceVoice(i, id, buffer, time, offset);
+  const duration = frames / rate;
+  const offset = loopOffset(time, started, previousDuration ?? duration, duration);
+  if (previousDuration) started = time - offset;
+  for (const { i, id, buffer } of changes)
+    replaceVoice(i, id, buffer, time, offset, previousDuration ? 0.015 : 0.005);
+  voices.length = rows.length;
 }
 
-function replaceVoice(i, id, buffer, time, offset) {
+function replaceVoice(i, id, buffer, time, offset, fade = 0.005) {
   const old = voices[i];
   if (old) {
-    old.gain.gain.setTargetAtTime(0, time, 0.005);
-    old.src.stop(time + 0.04);
+    old.gain.gain.setTargetAtTime(0, time, fade);
+    old.src.stop(time + 8 * fade);
     voices[i] = null;
   }
   if (buffer) {
@@ -564,15 +593,62 @@ function replaceVoice(i, id, buffer, time, offset) {
     src.buffer = buffer;
     src.loop = true;
     gain.gain.value = 0;
-    gain.gain.setTargetAtTime(level(), time, 0.005);
+    gain.gain.setTargetAtTime(level(), time, fade);
     src.connect(gain).connect(master);
     src.start(time, offset);
     voices[i] = { id, src, gain };
   }
 }
+let auto = false,
+  autoStart = 0,
+  lastBeat = -1,
+  autoTimer,
+  memory;
+function resetAuto(next = 0) {
+  memory = { previous: [], hold: [] };
+  autoStart = Math.max(0, Math.floor(((ctx.currentTime - started) * rate * 8) / frames) + 1) - next;
+  lastBeat = next - 1;
+  tickAuto();
+}
+// Odmierzamy beaty według zegara audio, niezależnie od odświeżania ekranu.
+function tickAuto() {
+  clearTimeout(autoTimer);
+  if (!running || !auto) return;
+  const beatSeconds = frames / rate / 8;
+  const elapsed = (ctx.currentTime - started) / beatSeconds;
+  const beat = Math.floor(elapsed);
+  if (beat >= autoStart) advanceAuto(beat - autoStart);
+  const until = started + (beat + 1) * beatSeconds - ctx.currentTime;
+  autoTimer = setTimeout(tickAuto, Math.max(5, until * 1000));
+}
+function toggleAuto() {
+  auto = !auto;
+  $('#auto').setAttribute('aria-pressed', auto);
+  if (auto) {
+    remember();
+    if (running) resetAuto();
+    else start();
+    hint.textContent =
+      'Auto gra w rytmie. Zagraj pad, żeby przejąć rząd na dwa takty, albo zablokuj go kłódką.';
+  } else {
+    clearTimeout(autoTimer);
+    hint.textContent = running ? 'Auto wyłączone. Miks gra dalej.' : 'Auto wyłączone.';
+  }
+}
+function advanceAuto(step) {
+  if (step < 0 || step === lastBeat) return;
+  lastBeat = step;
+  if (recording || mapping) return;
+  const move = autoMove(step, names, rows, state(), memory);
+  if (!move) return;
+  state().picks[move.r] = move.c;
+  update();
+}
+
 function frame() {
   if (!running) return;
-  const fraction = ((Math.max(0, ctx.currentTime - started) * rate) / frames) % 1;
+  const elapsed = (Math.max(0, ctx.currentTime - started) * rate) / frames;
+  const fraction = elapsed % 1;
   matrix.style.setProperty('--pos', fraction * 100 + '%');
   for (let i = 0; i < 8; i++) beat.children[i].classList.toggle('lit', i === Math.floor(fraction * 8));
   if (recording?.hits.length) {
@@ -595,6 +671,7 @@ function start() {
   ctx.resume();
   started = ctx.currentTime + (recording ? 0.01 : 0.05);
   running = true;
+  if (auto) resetAuto();
   sync();
   play.innerHTML = icon('stop') + 'Stop';
   matrix.style.setProperty('--tick', '2px');
@@ -602,6 +679,7 @@ function start() {
 }
 function stop() {
   running = false;
+  clearTimeout(autoTimer);
   if (recording) finishRecording(false);
   cancelAnimationFrame(raf);
   for (const v of voices)
@@ -629,6 +707,7 @@ function choose(p) {
     if (c < count) strike(c);
     return;
   }
+  if (auto && running) memory.hold[r] = lastBeat + 9;
   if (s.picks[r] !== c || s.muted[r]) {
     if (!gesture || !gesture.saved) remember();
     if (gesture) gesture.saved = true;
@@ -669,6 +748,9 @@ function bind() {
     if (e.shiftKey) toggleMute(+p.dataset.r);
     else if (!e.detail || p.closest('.bank')) choose(p);
   });
+  bindControls();
+}
+function bindMatrix() {
   tracks.forEach((track, r) => {
     const [m, l] = track.children;
     m.onclick = () => {
@@ -697,12 +779,15 @@ function bind() {
         start();
         hint.textContent =
           'Fragment od ' +
-          el.textContent +
+          el.lastChild.textContent +
           (state().locks.some(Boolean)
             ? ' z zachowaniem blokad.'
             : '. Przeciągnij po skosie, żeby zrobić własną wersję.');
       }),
   );
+}
+function bindControls() {
+  $('#auto').onclick = toggleAuto;
   $('#shuffle').onclick = () => {
     remember();
     shuffle(state(), rows);
@@ -718,6 +803,7 @@ function bind() {
   };
   $('#undo').onclick = () => {
     if (undo[side].length) {
+      if (auto) toggleAuto();
       mixes[side] = JSON.parse(undo[side].pop());
       update();
       hint.textContent = 'Przywrócono poprzedni miks.';
@@ -765,29 +851,60 @@ function bind() {
 }
 
 $('#help').onclick = () => $('dialog').showModal();
-function openOther(id) {
-  const url = new URL(location.href);
-  if (id) url.searchParams.set('other', id);
-  else url.searchParams.delete('other');
-  location.assign(url);
+
+function showSongs(second, shift) {
+  const first = $('#primary'),
+    guest = $('#other');
+  first.value = jid;
+  guest.replaceChildren(new Option('Bez drugiej piosenki', ''));
+  for (const [id, song] of songs) if (id !== jid) guest.add(new Option(song.title, id));
+  guest.value = other;
+  document.title = pack.title + (second ? ' × ' + second.title : '') + ' — Na skos';
+  $('#editor').href = '/graj/' + jid;
+  for (const [i, song] of [pack, second].entries()) {
+    const source = document.querySelectorAll('.source')[i];
+    const title = song?.title ?? (songs.size > 1 ? 'Dodaj drugą piosenkę' : 'Brak drugiej paczki');
+    source.title = title;
+    source.querySelector('.song').textContent = title;
+    source.querySelector('.art').innerHTML = song ? cover(song) : '+';
+    source.classList.toggle('empty', !song);
+    const tuning = i === 1 && shift ? ' · ' + (shift > 0 ? '+' : '') + shift + ' półt.' : '';
+    source.querySelector('.stats').textContent = song
+      ? song.bpm +
+        (i && pack.bpm !== song.bpm ? ' → ' + pack.bpm : '') +
+        ' BPM · ' +
+        (song.key || '–') +
+        tuning
+      : '';
+  }
+  $('#note').textContent =
+    pack.steady === false || second?.steady === false
+      ? 'Zmienne tempo. Niektóre uderzenia mogą się rozchodzić.'
+      : '';
 }
 
-async function boot() {
-  const jobs = await fetch('/api/zadania').then((r) => r.json());
-  pack = jobs.find((j) => j.id === jid)?.result;
-  if (!pack) throw Error('Nie znaleziono paczki.');
-  const second = jobs.find((j) => j.id === other && j.id !== jid)?.result;
-  const res = await fetch('/api/skos/' + jid + (second ? '?other=' + encodeURIComponent(other) : ''));
+async function loadAudio(first, second, signal) {
+  const url =
+    '/api/skos/' + encodeURIComponent(first) + (second ? '?other=' + encodeURIComponent(second) : '');
+  const res = await fetch(url, { signal });
   if (!res.ok) throw Error((await res.json()).detail);
   const info = JSON.parse(res.headers.get('X-Skos'));
-  unpack(info, await res.arrayBuffer());
-  $('.art').innerHTML = cover(pack);
-  $('h1').textContent = pack.title;
-  $('h1').title = pack.title;
-  $('#tempo').textContent = pack.bpm + ' BPM';
-  $('#key').textContent = pack.key || '–';
-  $('#editor').href = '/graj/' + jid;
-  key = 'skos1:' + JSON.stringify([pack.folder, second?.folder, info.columns]);
+  const data = unpack(info, await res.arrayBuffer());
+  return { ...data, shift: info.shift };
+}
+
+function install(first, guest, data) {
+  const previousDuration = running ? frames / rate : undefined;
+  jid = first;
+  other = guest;
+  pack = songs.get(jid);
+  const second = songs.get(other);
+  ({ rows, frames, rate, count } = data);
+  side = 0;
+  undo[0].length = undo[1].length = 0;
+  drawMatrix(data);
+  showSongs(second, data.shift);
+  key = 'skos1:' + JSON.stringify([pack.folder, second?.folder, data.columns]);
   mixes = [makeMix(rows), makeMix(rows, Math.floor(count / 2))];
   let saved = null;
   try {
@@ -798,32 +915,74 @@ async function boot() {
     mixes = saved.mixes;
     side = saved.side === 1 ? 1 : 0;
   }
-  for (const j of jobs)
-    if (j.result && j.id !== jid) $('#other').add(new Option(j.result.title, j.id, false, j.id === other));
-  $('#other').onchange = (e) => openOther(e.target.value);
-  $('#other').disabled = $('#other').length === 1;
-  const notes = [];
-  if (second)
-    notes.push(
-      'Fioletowe kolumny · ' +
-        second.title +
-        ' · ' +
-        (info.shift > 0 ? '+' : '') +
-        info.shift +
-        ' ' +
-        (Math.abs(info.shift) === 1
-          ? 'półton'
-          : [2, 3, 4].includes(Math.abs(info.shift))
-            ? 'półtony'
-            : 'półtonów'),
-    );
-  if (pack.steady === false || second?.steady === false)
-    notes.push('Zmienne tempo. Niektóre uderzenia mogą się rozchodzić.');
-  $('#note').textContent = notes.join(' · ');
-  bind();
+  bindMatrix();
   $('#loading').hidden = true;
   $('#studio').hidden = false;
+  if (auto) remember();
+  update(previousDuration);
+  if (auto && running) resetAuto(lastBeat + 1);
+}
+
+async function changeSongs(event) {
+  event.target.blur();
+  pending?.abort();
+  pending = null;
+  const first = $('#primary').value;
+  let guest = $('#other').value;
+  if (first === guest) guest = jid;
+  const status = $('#transition');
+  for (const item of document.querySelectorAll('.source')) item.removeAttribute('aria-busy');
+  if (first === jid && guest === other) {
+    status.textContent = '';
+    update();
+    return;
+  }
+  const request = new AbortController();
+  pending = request;
+  const source = event.target.closest('.source');
+  source.setAttribute('aria-busy', 'true');
+  const title = [songs.get(first).title, songs.get(guest)?.title].filter(Boolean).join(' × ');
+  status.textContent = 'Wczytuję ' + title + '…';
   update();
+  let data;
+  try {
+    data = await loadAudio(first, guest, request.signal);
+  } catch (error) {
+    if (request.signal.aborted) return;
+    pending = null;
+    source.removeAttribute('aria-busy');
+    $('#primary').value = jid;
+    $('#other').value = other;
+    status.textContent = 'Nie udało się zmienić miksu. ' + error.message;
+    update();
+    return;
+  }
+  if (request.signal.aborted) return;
+  pending = null;
+  source.removeAttribute('aria-busy');
+  install(first, guest, data);
+  status.textContent = '';
+  hint.textContent = 'Shift + klawisz albo Shift + klik wycisza i włącza ścieżkę.';
+  const url = new URL(location.href);
+  url.pathname = '/skos/' + jid;
+  if (other) url.searchParams.set('other', other);
+  else url.searchParams.delete('other');
+  history.replaceState(null, '', url);
+}
+
+async function boot() {
+  const jobs = await fetch('/api/zadania').then((r) => r.json());
+  for (const job of jobs)
+    if (job.result) {
+      songs.set(job.id, job.result);
+      $('#primary').add(new Option(job.result.title, job.id));
+    }
+  if (!songs.has(jid)) throw Error('Nie znaleziono paczki.');
+  if (!songs.has(other) || other === jid) other = '';
+  const data = await loadAudio(jid, other);
+  $('#primary').onchange = $('#other').onchange = changeSongs;
+  bind();
+  install(jid, other, data);
 }
 boot().catch((error) => {
   const msg = $('#loading');
