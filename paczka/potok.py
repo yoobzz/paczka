@@ -221,8 +221,10 @@ def _save(title, src, mix, stems, active, activity, grid, key, samples) -> dict:
     }
     (root / "pack.json").write_text(json.dumps(info, indent=1, ensure_ascii=False))
     (root / "INFO.txt").write_text(
-        f"{title}\nTempo: {grid.bpm:g} BPM{'' if grid.steady else ' (zmienne, granie bez metronomu: pętle nie zapętlą się równo)'}\nTonacja: {key or '?'}\n"
-        f"Wykryte: {', '.join(found) or 'nic'}\nPróbek: {len(files)}\nŹródło: {src}\n")
+        f"{title}\nTempo: {grid.bpm:g} BPM"
+        + ("" if grid.steady else " (zmienne: pętle nie zapętlą się równo / changing: loops won't line up exactly)")
+        + f"\nTonacja / key: {key or '?'}\nWykryte / found: {', '.join(found) or '-'}\n"
+        f"Próbek / samples: {len(files)}\nŹródło / source: {src}\n")
     zpath = OUT_ROOT / f"{name}.zip"
     with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED, compresslevel=5) as z:
         for f in sorted(root.rglob("*")):

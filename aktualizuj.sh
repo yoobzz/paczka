@@ -14,6 +14,10 @@ fi
 chmod +x zainstaluj.sh start.sh aktualizuj.sh narzedzia/restart.sh
 PACZKA_NIE_OTWIERAJ=1 ./zainstaluj.sh
 if lsof -iTCP:"${PACZKA_PORT:-8960}" -sTCP:LISTEN >/dev/null 2>&1; then
-  ./narzedzia/restart.sh || echo "Serwer zostaje na starej wersji, dopóki coś się liczy. Uruchom aktualizuj.sh później."
+  ./narzedzia/restart.sh || {
+    echo "Serwer zostaje na starej wersji, dopóki coś się liczy. Uruchom aktualizuj.sh później."
+    echo "The server stays on the old version while a pack is being made. Run aktualizuj.sh again later."
+    exit 1
+  }
 fi
-echo "PACZKA zaktualizowana."
+echo "PACZKA zaktualizowana. / paczka is up to date."

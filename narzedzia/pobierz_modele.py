@@ -20,10 +20,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from paczka.rozdziel import DRUM_MODEL, INSTR_MODEL, MODELS_DIR, VOCAL_MODEL  # noqa: E402
 
+ENGLISH = os.environ.get("PACZKA_JEZYK") == "en"  # ustawia go instalator
+
+
+def _t(pl: str, en: str) -> str:
+    return en if ENGLISH else pl
+
+
 MODELS = [
-    (VOCAL_MODEL, "wokal"),
-    (INSTR_MODEL, "instrumenty"),
-    (DRUM_MODEL, "bębny"),
+    (VOCAL_MODEL, _t("wokal", "vocals")),
+    (INSTR_MODEL, _t("instrumenty", "instruments")),
+    (DRUM_MODEL, _t("bębny", "drums")),
 ]
 TRIES = 10
 STALL_SECONDS = 45
@@ -112,8 +119,8 @@ def _download(self, url, output_path, verify_checksum=False):
             if attempt == TRIES:
                 raise RuntimeError(f"nie udało się pobrać po {TRIES} próbach: {exc}") from exc
             wait = min(30, 2 ** attempt)
-            print(f"  Połączenie przerwane, wznawiam za {wait} s (próba {attempt + 1}/{TRIES})...",
-                  flush=True)
+            print(_t(f"  Połączenie przerwane, wznawiam za {wait} s (próba {attempt + 1}/{TRIES})...",
+                     f"  Connection lost, resuming in {wait} s (attempt {attempt + 1}/{TRIES})..."), flush=True)
             _pause(wait)
     if verify_checksum and not self.verify_model_file_checksum(str(partial), filename=out.name):
         partial.unlink(missing_ok=True)
@@ -144,11 +151,13 @@ def main() -> int:
         try:
             sep.download_model_and_data(name)
         except Exception as exc:  # sieć, brak miejsca na dysku
-            print(f"  Nie udało się pobrać modelu {name}: {exc}", file=sys.stderr)
-            print("  Sprawdź internet i uruchom instalację jeszcze raz: pobierze tylko to, czego brakuje.",
+            print(_t(f"  Nie udało się pobrać modelu {name}: {exc}", f"  Couldn't download the model {name}: {exc}"),
+                  file=sys.stderr)
+            print(_t("  Sprawdź internet i uruchom instalację jeszcze raz: pobierze tylko to, czego brakuje.",
+                     "  Check your connection and run the installer again: it only downloads what's missing."),
                   file=sys.stderr)
             return 1
-    print("  Modele gotowe.")
+    print(_t("  Modele gotowe.", "  Models are ready."))
     return 0
 
 

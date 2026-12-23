@@ -10,7 +10,7 @@ alert() {
 }
 
 if [[ ! -x .venv/bin/python ]]; then
-  alert "PACZKA nie jest jeszcze zainstalowana. Uruchom w Terminalu: $PWD/zainstaluj.sh"
+  alert "PACZKA nie jest jeszcze zainstalowana. Uruchom w Terminalu / paczka isn’t installed yet. Run this in Terminal: $PWD/zainstaluj.sh"
   exit 1
 fi
 
@@ -22,7 +22,7 @@ if ! lsof -iTCP:$PORT -sTCP:LISTEN -P -n >/dev/null 2>&1; then
     curl -s -o /dev/null "http://127.0.0.1:$PORT/" && break
   done
   if ! curl -s -o /dev/null "http://127.0.0.1:$PORT/"; then
-    alert "PACZKA nie wystartowała. Szczegóły są w pliku $PWD/robocze/serwer.log"
+    alert "PACZKA nie wystartowała. Szczegóły są w pliku / paczka didn’t start. Details are in: $PWD/robocze/serwer.log"
     exit 1
   fi
 fi
