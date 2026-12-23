@@ -77,9 +77,9 @@ def file_name(s: Sample, n: int, pre: str, bpm: float, key: str, steady: bool = 
     return "_".join(p.replace(" ", "") for p in parts) + ".wav"
 
 
-def _source(src: str, job: Path) -> tuple[np.ndarray, str]:
+def _source(src: str, job: Path, say: Callable[[str], None]) -> tuple[np.ndarray, str]:
     if pobierz.is_url(src):
-        wav, title = pobierz.from_url(src, job)
+        wav, title = pobierz.from_url(src, job, say)
     else:
         p = Path(src).expanduser()
         if not p.exists():
@@ -101,7 +101,7 @@ def build(src: str, report: Report, title_override: str = "") -> dict:
     job = _job_dir(src)
     done = 0.0
     report(Event("Pobieram dźwięk", 0.0, 30, WEIGHTS["source"]))
-    mix, title = _source(src, job)
+    mix, title = _source(src, job, lambda msg: report(Event(msg, 0.0, 30, WEIGHTS["source"])))
     title = safe_name(title_override or title)
     done += WEIGHTS["source"]
     report(Event("Rozdzielam utwór na ścieżki", done, 0, 0, title))

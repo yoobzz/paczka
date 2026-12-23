@@ -213,6 +213,8 @@ drop.addEventListener("submit", async e => {
   say("");
   const r = await fetch("/api/link", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: v }) });
   if (!r.ok) { say(await detail(r)); return; }
+  const { open } = await r.json();
+  if (open) { location.href = open; return; }
   url.value = ""; refresh();
 });
 $("#pick").onclick = () => file.click();

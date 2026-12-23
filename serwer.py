@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import threading
@@ -13,6 +14,7 @@ import uuid
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from queue import Queue
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
@@ -106,7 +108,19 @@ def add_link(body: LinkIn) -> dict:
     url = body.url.strip()
     if not url.lower().startswith(("http://", "https://")):
         raise HTTPException(400, "To nie wygląda na link. Wklej adres zaczynający się od https://")
-    return _enqueue(url, url)
+    own = _own_page(url)
+    return {"open": own} if own else _enqueue(url, url)
+
+
+def _own_page(url: str) -> str | None:
+    """Ktoś wkleił adres samej PACZKI: gotową paczkę otwieramy, resztę tłumaczymy."""
+    parts = urlsplit(url)
+    if f"{parts.scheme}://{parts.netloc}".lower() not in OWN_ORIGINS:
+        return None
+    m = re.fullmatch(r"/(?:skos|graj)/([0-9a-z]+)", parts.path)
+    if m and m[1] in JOBS and JOBS[m[1]].result:
+        return parts.path
+    raise HTTPException(400, "To adres samej PACZKI. Wklej link do piosenki, np. z YouTube'a, albo wrzuć plik.")
 
 
 @app.post("/api/plik")
