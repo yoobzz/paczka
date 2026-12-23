@@ -15,8 +15,8 @@ body:
       label: Czego dotyczy? / About what?
       options:
         - Jakość sampli / Sample quality
-        - Na skos
-        - GRAJ
+        - Na skos / Slant
+        - GRAJ / Arrange
         - Instalacja / Install
         - Coś nowego / Something new
         - Inne / Other

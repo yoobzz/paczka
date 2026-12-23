@@ -1,5 +1,5 @@
 name: Coś nie działa / Something's broken
-description: Instalacja, robienie paczki, Na skos albo GRAJ / Install, making a pack, Na skos or GRAJ
+description: Instalacja, robienie paczki, Na skos albo GRAJ / Install, making a pack, Slant or Arrange
 labels: ["błąd"]
 body:
   - type: markdown
@@ -15,8 +15,8 @@ body:
         - Instalacja / Install
         - Robienie paczki (link z YouTube'a) / Making a pack (YouTube link)
         - Robienie paczki (własny plik) / Making a pack (own file)
-        - Na skos
-        - GRAJ
+        - Na skos / Slant
+        - GRAJ / Arrange
         - Inne / Other
     validations:
       required: true
