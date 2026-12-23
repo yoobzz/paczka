@@ -187,6 +187,11 @@ def _free_name(base: str, src: str) -> str:
     return f"{base} ({int(time.time())})"
 
 
+def _shared_source(src: str) -> str:
+    """Źródło, które może zobaczyć każdy: link zostaje, ścieżka z dysku (z nazwą konta) nie."""
+    return src if pobierz.is_url(src) else ""
+
+
 def _save(title, src, mix, stems, active, activity, grid, key, samples) -> dict:
     OUT_ROOT.mkdir(parents=True, exist_ok=True)
     name = _free_name(f"{title} - Sample Pack", src)
@@ -224,10 +229,12 @@ def _save(title, src, mix, stems, active, activity, grid, key, samples) -> dict:
         f"{title}\nTempo: {grid.bpm:g} BPM"
         + ("" if grid.steady else " (zmienne: pętle nie zapętlą się równo / changing: loops won't line up exactly)")
         + f"\nTonacja / key: {key or '?'}\nWykryte / found: {', '.join(found) or '-'}\n"
-        f"Próbek / samples: {len(files)}\nŹródło / source: {src}\n")
+        f"Próbek / samples: {len(files)}\nŹródło / source: {_shared_source(src) or 'własny plik / own file'}\n")
     zpath = OUT_ROOT / f"{name}.zip"
     with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED, compresslevel=5) as z:
         for f in sorted(root.rglob("*")):
-            if f.is_file():
+            if f.is_file() and f.name != "pack.json":
                 z.write(f, Path(name) / f.relative_to(root))
+        z.writestr(f"{name}/pack.json",
+                   json.dumps({**info, "source": _shared_source(src)}, indent=1, ensure_ascii=False))
     return {**info, "folder": str(root), "zip": str(zpath)}
