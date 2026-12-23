@@ -47,6 +47,8 @@ def test_own_address_without_pack_explains(path):
     ("ERROR: unable to download video data: HTTP Error 429: Too Many Requests", "blokuje"),
     ("ERROR: [youtube] x: The uploader has not made this video available in your country", "kraju"),
     ("ERROR: Unable to download webpage: <urlopen error [Errno 8] nodename nor servname provided>", "internet"),
+    ("ERROR: [generic] x: Unable to download webpage: HTTP Error 404: Not Found (caused by <HTTPError 404: Not Found>)",
+     "nic nie ma"),
 ])
 def test_known_errors_are_plain(stderr, words):
     text = pobierz.explain(stderr)
@@ -87,7 +89,7 @@ def test_outdated_downloader_updates_itself_once(monkeypatch, tmp_path, quiet):
     ], calls))
     wav, title = pobierz.from_url("https://youtu.be/x", tmp_path, said.append)
     assert title == "Tytuł"
-    assert calls[1][:3] == ["/bin/uv", "pip", "install"] and calls[1][-1] == "yt-dlp"
+    assert calls[1][:3] == ["/bin/uv", "pip", "install"]
     assert calls[2] == calls[0]
     assert said and "Aktualizuję" in said[0]
 
@@ -116,3 +118,20 @@ def test_timeout_is_explained(monkeypatch, tmp_path, quiet):
     monkeypatch.setattr(pobierz.subprocess, "run", run)
     with pytest.raises(RuntimeError, match="za długo"):
         pobierz.from_url("https://youtu.be/x", tmp_path)
+
+
+def test_broken_address_is_not_a_server_error():
+    with pytest.raises(HTTPException) as exc:
+        paste("http://[abc")
+    assert exc.value.status_code == 400
+
+
+def test_update_takes_both_parts_of_ytdlp(tmp_path, monkeypatch):
+    """yt-dlp odrzuca starszy yt-dlp-ejs, więc sam yt-dlp by nie wystarczył."""
+    calls = []
+    monkeypatch.setattr(pobierz, "STAMP", tmp_path / "znacznik.txt")
+    monkeypatch.setattr(pobierz.shutil, "which", lambda name: "/bin/uv")
+    monkeypatch.setattr(pobierz.subprocess, "run",
+                        lambda cmd, **kw: calls.append(cmd) or SimpleNamespace(returncode=0))
+    assert pobierz._update(lambda _: None)
+    assert {"yt-dlp", "yt-dlp-ejs", "yt-dlp[default]"} <= set(calls[0])

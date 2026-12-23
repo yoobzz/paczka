@@ -250,6 +250,8 @@ const SERVER = {
   // pobieranie z sieci
   'Pod tym adresem nie ma piosenki, którą umiem pobrać. Wklej link do konkretnego utworu albo wrzuć plik.':
     'There’s no song I can download at this address. Paste a link to a specific song or drop in a file.',
+  'Pod tym adresem nic nie ma. Sprawdź, czy link jest cały, albo wrzuć plik.':
+    'There’s nothing at this address. Check that the whole link is there, or drop in a file.',
   'Ten film jest prywatny. Jeśli masz plik z tą piosenką, wrzuć go.':
     'This video is private. If you have the song as a file, drop it in.',
   'Ten film wymaga potwierdzenia wieku, więc nie mogę go pobrać. Wrzuć plik.':

@@ -21,14 +21,36 @@ BRANCH="main"
 NEED_GB=6
 STEP="start"
 
+# >>> jezyk
+# Polski, gdy jest na liście języków Maca (także na drugim miejscu). „en-PL” to angielski.
 if [[ -z "${PACZKA_JEZYK:-}" ]]; then
-  if { defaults read -g AppleLanguages 2>/dev/null; echo "${LANG:-}"; } | grep -qiE '(^|[^a-z])pl([^a-z]|$)'; then
+  languages="$(defaults read -g AppleLanguages 2>/dev/null || true)"$'\n'"${LANG:-}"
+  if grep -qiE '^[[:space:]]*"?pl([^a-z]|$)' <<<"$languages"; then
     PACZKA_JEZYK=pl
   else
     PACZKA_JEZYK=en
   fi
 fi
 export PACZKA_JEZYK
+# <<< jezyk
+
+# >>> zajeta
+# Czy PACZKA właśnie robi paczkę. Bez potoku: przy pipefail „grep -q” potrafi skłamać.
+busy() {
+  local jobs running='"state":"(pracuje|w kolejce)"'
+  jobs="$(curl -s --max-time 5 "http://127.0.0.1:${PACZKA_PORT:-8960}/api/zadania" 2>/dev/null || true)"
+  [[ "$jobs" =~ $running ]]
+}
+# <<< zajeta
+
+# Czy działający serwer jest z tego folderu (a nie z innej kopii PACZKI).
+server_here() {
+  local pid folder
+  pid="$(lsof -tiTCP:"${PACZKA_PORT:-8960}" -sTCP:LISTEN 2>/dev/null | head -1 || true)"
+  [[ -n "$pid" ]] || return 1
+  folder="$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p' || true)"
+  [[ -n "$folder" && "$folder" == "$(cd "$DIR" 2>/dev/null && pwd -P)" ]]
+}
 
 # Każdy komunikat ma dwie wersje: polską i angielską.
 t()     { if [[ "$PACZKA_JEZYK" == "en" ]]; then printf '%s' "$2"; else printf '%s' "$1"; fi; }
@@ -75,6 +97,13 @@ if [[ "$free_gb" -lt "$NEED_GB" ]]; then
   error "Za mało miejsca na dysku: wolne ${free_gb} GB, potrzeba co najmniej ${NEED_GB} GB." \
         "Not enough disk space: ${free_gb} GB free, at least ${NEED_GB} GB needed."
   error "Zwolnij trochę miejsca i uruchom komendę jeszcze raz." "Free up some space and run the command again."
+  exit 1
+fi
+
+# Podmiana plików w trakcie robienia paczki popsułaby otwartą stronę.
+if server_here && busy; then
+  error "PACZKA właśnie robi paczkę. Poczekaj, aż skończy, i uruchom to jeszcze raz." \
+        "paczka is making a pack right now. Wait until it’s done, then run this again."
   exit 1
 fi
 
@@ -171,6 +200,17 @@ step "sprawdzenie" "final check"
 .venv/bin/python -c "import torch, librosa, audio_separator, fastapi, uvicorn" 2>/dev/null
 ffmpeg -version >/dev/null
 node --version >/dev/null
+
+# Działający serwer pamięta stary kod, więc po instalacji trzeba go uruchomić od nowa.
+step "ponowne uruchomienie" "restart"
+if server_here; then
+  if busy; then
+    info "Robi się paczka, więc działa jeszcze stara wersja. Gdy skończy, uruchom tę komendę ponownie." \
+         "A pack is being made, so the old version is still running. Run this command again when it’s done."
+  else
+    ./narzedzia/restart.sh
+  fi
+fi
 
 trap - ERR
 say "Zainstalowane." "Installed."

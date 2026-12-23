@@ -116,7 +116,10 @@ def add_link(body: LinkIn) -> dict:
 
 def _own_page(url: str) -> str | None:
     """Ktoś wkleił adres samej PACZKI: gotową paczkę otwieramy, resztę tłumaczymy."""
-    parts = urlsplit(url)
+    try:
+        parts = urlsplit(url)
+    except ValueError as exc:  # np. http://[abc
+        raise HTTPException(400, "To nie wygląda na link. Wklej adres zaczynający się od https://") from exc
     if f"{parts.scheme}://{parts.netloc}".lower() not in OWN_ORIGINS:
         return None
     m = re.fullmatch(r"/(?:skos|graj)/([0-9a-z]+)", parts.path)
@@ -186,12 +189,6 @@ def reveal(jid: str) -> dict:
     return {"ok": True}
 
 
-WEB_JS = {"jezyk.js", "jezyk-en.js", "jezyk-en-graj.js", "okladka.js", "skos.js", "skos-logika.js", "magnetofon.js", "nagrywaj.js",
-          "rolka.js", "rolka-logika.js", "rolka-rysuj.js",
-          "graj.js", "graj-logika.js", "graj-dzwiek.js", "graj-cechy.js", "graj-utwor.js", "graj-panel.js",
-          "graj-samouczek.js", "graj-ciecie.js", "graj-czesci.js", "graj-tasma.js"}
-
-
 @app.get("/api/cechy/{jid}")
 def sound_features(jid: str) -> dict:
     """Głośność, jasność, atak i kształt fali każdego dźwięku (do doboru i podpisów)."""
@@ -247,9 +244,11 @@ def reel(klatki: UploadFile = File(...), dzwiek: UploadFile = File(...), fps: in
 
 @app.get("/web/{name}")
 def web_js(name: str) -> FileResponse:
-    if name not in WEB_JS:
+    # Bez spisu plików: serwer włączony przed aktualizacją odda też te, które doszły później.
+    path = ROOT / "web" / name
+    if not re.fullmatch(r"[a-z0-9-]+\.js", name) or not path.is_file():
         raise HTTPException(404, "Nie ma takiego pliku")
-    return FileResponse(ROOT / "web" / name, media_type="text/javascript",
+    return FileResponse(path, media_type="text/javascript",
                         headers={"Cache-Control": "no-store"})
 
 

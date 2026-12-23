@@ -28,6 +28,8 @@ REASONS = [
      "Ten film jest niedostępny albo został usunięty."),
     (r"nodename nor servname|Failed to resolve|getaddrinfo|No route to host|Network is (?:down|unreachable)",
      "Nie mogę się połączyć. Sprawdź internet i spróbuj jeszcze raz."),
+    (r"Unable to download webpage: HTTP Error (?:404|410)",
+     "Pod tym adresem nic nie ma. Sprawdź, czy link jest cały, albo wrzuć plik."),
 ]
 # Tak wygląda yt-dlp starszy niż ostatnia zmiana na YouTubie.
 OUTDATED = re.compile(r"HTTP Error 403|Requested format is not available|Unable to extract|nsig|"
@@ -72,7 +74,9 @@ def _update(say: Say) -> bool:
     STAMP.parent.mkdir(parents=True, exist_ok=True)
     STAMP.touch()
     try:
-        done = subprocess.run([uv, "pip", "install", "--python", sys.executable, "--quiet", "--upgrade", "yt-dlp"],
+        # yt-dlp odrzuca yt-dlp-ejs w innej wersji, więc oba muszą iść razem.
+        done = subprocess.run([uv, "pip", "install", "--python", sys.executable, "--quiet",
+                               "--upgrade-package", "yt-dlp", "--upgrade-package", "yt-dlp-ejs", "yt-dlp[default]"],
                               capture_output=True, text=True, timeout=180)
     except (OSError, subprocess.SubprocessError):
         return False
