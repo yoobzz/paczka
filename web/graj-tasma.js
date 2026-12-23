@@ -122,7 +122,9 @@ function sectionMenu(api, btn, si) {
   const rename = () => {
     if (input.value === input.defaultValue) return;
     const next = renameType(api.song, api.song.sections[si].type, input.value);
-    if (next !== api.song) api.commit(next);
+    if (next === api.song) return;
+    api.commit(next);
+    input.defaultValue = input.value;
   };
   input.addEventListener('keydown', (e) => {
     e.stopPropagation();

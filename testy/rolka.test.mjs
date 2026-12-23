@@ -58,6 +58,16 @@ test('Kopia taśmy nie zmienia się, gdy muzyka gra dalej', () => {
 
 // --- dziennik: co świeci w której chwili ----------------------------------------
 
+test('Graj i stop bez żadnego dźwięku nie zostawia w dzienniku pustej sceny', () => {
+  const log = new Dziennik();
+  log.silence(1);
+  assert.equal(log.at(2), null);
+  log.voice(3, 0, { c: 1, start: 3 }, { scene: { frames: 10, rate: 10 }, started: 3 });
+  log.silence(5);
+  assert.ok(log.list.every((entry) => entry.scene));
+  assert.equal(log.at(6).playing, false);
+});
+
 const scene = { frames: 8000, rate: 1000, count: 5 }; // dwa takty = 8 s
 const v = (c, start, loop = null) => ({ c, start, loop });
 

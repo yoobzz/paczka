@@ -876,6 +876,7 @@ async function saveReel() {
     hint.textContent = 'Pograj chociaż 3 sekundy, a zrobię z tego rolkę.';
     return;
   }
+  const file = pack.title + ' - ' + tr('Na skos') + '.mp4'; // w trakcie można zmienić piosenkę
   const button = $('#reel'),
     label = button.lastChild,
     name = label.textContent;
@@ -885,7 +886,7 @@ async function saveReel() {
     const video = await makeReel(take, log.copy(), (part) => {
       label.textContent = 'Rolka ' + Math.round(100 * part) + '%';
     });
-    downloadFile(video, pack.title + ' - ' + tr('Na skos') + '.mp4');
+    downloadFile(video, file);
     hint.textContent = 'Rolka gotowa. Jest w Pobranych.';
   } catch (error) {
     hint.textContent = 'Nie udało się zrobić rolki. ' + error.message;

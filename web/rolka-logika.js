@@ -46,6 +46,7 @@ export class Dziennik {
   }
 
   silence(t) {
+    if (!this.list.length) return; // jeszcze nic nie zabrzmiało
     this.put(t, () => ({ voices: [], playing: false }), -Infinity);
   }
 
