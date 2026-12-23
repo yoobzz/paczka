@@ -646,8 +646,15 @@
         color: var(--dim);
         margin: 8px 0;
       }
-      #saveLive {
+      #saveLive,
+      #reel {
         font-size: 14px;
+        white-space: nowrap;
+      }
+      #reel {
+        background: #383345;
+        color: var(--lav);
+        font-variant-numeric: tabular-nums;
       }
       .pad[aria-pressed='true'].off:before {
         display: none;
@@ -695,9 +702,10 @@
         .pad {
           height: 67px;
         }
-        #saveLive {
+        #saveLive,
+        #reel {
           font-size: 12px;
-          padding: 0 6px;
+          padding: 0 10px;
         }
         .version button {
           min-width: 31px;
@@ -721,7 +729,7 @@
           overflow-wrap: anywhere;
           margin: 0;
         }
-        #saveLive {
+        .saves {
           flex-shrink: 0;
         }
       }
@@ -1435,7 +1443,10 @@
             <p id="note"></p>
             <div class="meta"><a href="/">Biblioteka</a><a id="editor">Edytor GRAJ ↗</a></div>
           </div>
-          <button id="saveLive" title="Pobierz ostatnie 30 sekund gry jako WAV">↶ Ostatnie 30 s</button>
+          <div class="flex saves">
+            <button id="reel" title="Pionowe wideo z ostatnich 30 sekund gry: TikTok, Reels, Shorts">Zrób rolkę</button>
+            <button id="saveLive" title="Pobierz ostatnie 30 sekund gry jako WAV">↶ Ostatnie 30 s</button>
+          </div>
         </footer>
       </div>
     </main>
@@ -1470,6 +1481,11 @@
         <b>A i B</b> to dwa niezależne miksy. Przełączaj je w trakcie gry. Spacja uruchamia i zatrzymuje
         pętlę. Miksy zapamiętuję w tej przeglądarce. „Zapisz WAV” pobiera dwa takty, a „Ostatnie 30 s”
         zachowuje Twoją grę na żywo.
+      </p>
+      <p>
+        <b>Rolka.</b> Pograj, a potem kliknij „Zrób rolkę”. Dostaniesz pionowe wideo na TikToka, Reelsy albo
+        Shorts: ostatnie 30 sekund z padami, które świecą tak, jak grałeś. Zaczyna się i kończy równo z
+        taktem.
       </p>
       <p>
         <b>DNA</b> zmienia kolejność cięć i dodaje powtórki oraz odwrócone dźwięki. Kłódka chroni wybór padu.

@@ -18,7 +18,9 @@ import {
   withLoopKeys,
 } from './skos-logika.js';
 import { cover } from './okladka.js';
-import { connectTape, downloadWav } from './magnetofon.js';
+import { connectTape, downloadFile, downloadWav } from './magnetofon.js';
+import { Dziennik } from './rolka-logika.js';
+import { longEnough, makeReel } from './rolka.js';
 
 const $ = (s) => document.querySelector(s),
   matrix = $('#matrix'),
@@ -36,11 +38,12 @@ const glyphs = {
   off: 'M3 9h4l5-4v14l-5-4H3zM16 9l6 6m-6 0 6-6',
   lock: 'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3',
   open: 'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0M12 14v3',
+  reel: 'M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2M10 9v6l5-3z',
 };
 function icon(name) {
   return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + glyphs[name] + '"/></svg>';
 }
-for (const id of ['help', 'wav', 'undo', 'shuffle', 'play'])
+for (const id of ['help', 'wav', 'undo', 'shuffle', 'play', 'reel'])
   $('#' + id).insertAdjacentHTML('afterbegin', icon(id));
 
 let jid = location.pathname.split('/').pop();
@@ -70,7 +73,10 @@ let side = 0,
   master,
   raf,
   gesture,
-  tape;
+  tape,
+  recorder, // ta sama taśma, gdy jest już gotowa
+  scene; // układ i kształty fal dla rolki
+const log = new Dziennik();
 const undo = [[], []],
   voices = [],
   state = () => mixes[side];
@@ -156,7 +162,7 @@ function drawMatrix({ parts, columns }) {
                 '"' +
                 (clip ? '' : ' disabled') +
                 '>' +
-                (clip ? wave(clip) : '–') +
+                (clip ? wave(scene.rows[r].peaks[c]) : '–') +
                 '</button>',
             )
             .join('') +
@@ -184,7 +190,8 @@ function drawMatrix({ parts, columns }) {
   tracks.push(...matrix.querySelectorAll('.track'));
 }
 
-function wave(clip) {
+// Kształt fali: 76 słupków 0..1, wspólny dla padów na ekranie i w rolce.
+function peaksOf(clip) {
   const peaks = [],
     left = clip.getChannelData(0),
     right = clip.getChannelData(1);
@@ -195,11 +202,15 @@ function wave(clip) {
     peaks.push(p);
   }
   const max = Math.max(0.0001, ...peaks);
+  return peaks.map((v) => (v / max) ** 0.75);
+}
+
+function wave(peaks) {
   return (
     '<svg viewBox="0 0 228 60" preserveAspectRatio="none" aria-hidden="true">' +
     peaks
       .map((v, i) => {
-        const h = 1 + 28 * (v / max) ** 0.75;
+        const h = 1 + 28 * v;
         return '<rect x="' + 3 * i + '" y="' + (30 - h) + '" width="2.15" height="' + 2 * h + '" rx="1"/>';
       })
       .join('') +
@@ -213,7 +224,7 @@ function restoreTools(saved) {
     if (Array.isArray(loops))
       for (const loop of loops) row.push(validLoop(loop, row, count, frames) ? loop : null);
   });
-  const targets = ['play', 'auto', 'shuffle', 'undo', 'a', 'b', 'wav', 'saveLive'];
+  const targets = ['play', 'auto', 'shuffle', 'undo', 'a', 'b', 'wav', 'saveLive', 'reel'];
   for (const id of targets) $('#' + id).dataset.binding = id;
   matrix.querySelectorAll('.head').forEach((el, c) => (el.dataset.binding = 'col-' + c));
   tracks.forEach((track, r) => {
@@ -255,7 +266,7 @@ function drawLoops() {
       p.dataset.binding = 'pad-' + r + '-' + c;
       const number = c - count + 1;
       p.setAttribute('aria-label', names[r] + ' · Pętla ' + number);
-      p.innerHTML = '<span>↻' + number + '</span>' + wave(loopBuffer(r, loop, 0));
+      p.innerHTML = '<span>↻' + number + '</span>' + wave(peaksOf(loopBuffer(r, loop, 0)));
       const remove = document.createElement('button');
       remove.className = 'remove';
       remove.textContent = '×';
@@ -528,7 +539,7 @@ function strike(c) {
     ' · nagrywam (' +
     take.hits.length +
     '). Kliknij „Zapisz” lub graj do końca dwóch taktów.';
-  replaceVoice(take.r, 'hit', soundAt(take.r, c), when, 0);
+  replaceVoice(take.r, 'hit', soundAt(take.r, c), when, 0, 0.005, c);
   update();
 }
 
@@ -580,7 +591,11 @@ function sync(previousDuration) {
   voices.length = rows.length;
 }
 
-function replaceVoice(i, id, buffer, time, offset, fade = 0.005) {
+function replaceVoice(i, id, buffer, time, offset, fade = 0.005, c = state().picks[i]) {
+  // Rolka odtwarza z dziennika, który pad było słychać w której chwili.
+  const loop = c >= count ? rows[i][c] : null;
+  const oldest = recorder ? recorder.oldest / ctx.sampleRate : undefined;
+  log.voice(time, i, buffer && { c, start: time - offset, loop }, { scene, started }, oldest);
   const old = voices[i];
   if (old) {
     old.gain.gain.setTargetAtTime(0, time, fade);
@@ -667,6 +682,7 @@ function start() {
     master = ctx.createGain();
     master.connect(ctx.destination);
     tape = connectTape(ctx, master);
+    tape.then((ready) => (recorder = ready));
   }
   ctx.resume();
   started = ctx.currentTime + (recording ? 0.01 : 0.05);
@@ -681,6 +697,7 @@ function stop() {
   running = false;
   clearTimeout(autoTimer);
   if (recording) finishRecording(false);
+  log.silence(ctx.currentTime);
   cancelAnimationFrame(raf);
   for (const v of voices)
     if (v) {
@@ -848,6 +865,32 @@ function bindControls() {
         ? 'Zapisano ostatni fragment gry.'
         : 'Zagraj przez chwilę i spróbuj ponownie.';
   };
+  $('#reel').onclick = saveReel;
+}
+
+// Pionowe wideo z tego, co przed chwilą było słychać. Muzyka może grać dalej.
+async function saveReel() {
+  const take = (await tape)?.take();
+  if (!take || !longEnough(take)) {
+    hint.textContent = 'Pograj chociaż 3 sekundy, a zrobię z tego rolkę.';
+    return;
+  }
+  const button = $('#reel'),
+    label = button.lastChild,
+    name = label.textContent;
+  button.disabled = true;
+  hint.textContent = 'Robię rolkę z ostatnich sekund. Możesz grać dalej.';
+  try {
+    const video = await makeReel(take, log.copy(), (part) => {
+      label.textContent = 'Rolka ' + Math.round(100 * part) + '%';
+    });
+    downloadFile(video, pack.title + ' - Na skos.mp4');
+    hint.textContent = 'Rolka gotowa. Jest w Pobranych.';
+  } catch (error) {
+    hint.textContent = 'Nie udało się zrobić rolki. ' + error.message;
+  }
+  label.textContent = name;
+  button.disabled = false;
 }
 
 $('#help').onclick = () => $('dialog').showModal();
@@ -902,6 +945,21 @@ function install(first, guest, data) {
   ({ rows, frames, rate, count } = data);
   side = 0;
   undo[0].length = undo[1].length = 0;
+  scene = {
+    frames,
+    rate,
+    count,
+    rows: data.parts.map((part, r) => ({
+      name: labels[part],
+      color: partInfo(partOf(part)).color,
+      peaks: rows[r].map((clip) => clip && peaksOf(clip)),
+    })),
+    songs: [pack, second].filter(Boolean).map((song) => ({
+      title: song.title,
+      info: song.bpm + ' BPM' + (song.key ? ' · ' + song.key : ''),
+      art: cover(song),
+    })),
+  };
   drawMatrix(data);
   showSongs(second, data.shift);
   key = 'skos1:' + JSON.stringify([pack.folder, second?.folder, data.columns]);

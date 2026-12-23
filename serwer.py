@@ -7,6 +7,7 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 import threading
 import time
 import traceback
@@ -20,8 +21,9 @@ from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel
+from starlette.background import BackgroundTask
 
-from paczka import cechy, potok, skos
+from paczka import cechy, potok, rolka, skos
 
 ROOT = Path(__file__).resolve().parent
 UPLOADS = potok.WORK / "wgrane"
@@ -185,7 +187,9 @@ def reveal(jid: str) -> dict:
 
 
 WEB_JS = {"okladka.js", "skos.js", "skos-logika.js", "magnetofon.js", "nagrywaj.js",
-          "graj.js", "graj-logika.js", "graj-dzwiek.js", "graj-cechy.js", "graj-utwor.js", "graj-panel.js", "graj-samouczek.js", "graj-ciecie.js", "graj-czesci.js", "graj-tasma.js"}
+          "rolka.js", "rolka-logika.js", "rolka-rysuj.js",
+          "graj.js", "graj-logika.js", "graj-dzwiek.js", "graj-cechy.js", "graj-utwor.js", "graj-panel.js",
+          "graj-samouczek.js", "graj-ciecie.js", "graj-czesci.js", "graj-tasma.js"}
 
 
 @app.get("/api/cechy/{jid}")
@@ -219,6 +223,26 @@ def skos_audio(jid: str, other: str | None = None) -> Response:
         raise HTTPException(422, "Nie udało się odczytać ścieżek. Sprawdź folder Stems i FFmpeg.") from exc
     return Response(audio, media_type="application/octet-stream",
                     headers={"X-Skos": json.dumps(info), "Cache-Control": "no-store"})
+
+
+REEL_LOCK = threading.Lock()
+
+
+@app.post("/api/rolka")
+def reel(klatki: UploadFile = File(...), dzwiek: UploadFile = File(...), fps: int = Form(30)) -> FileResponse:
+    """Klatki narysowane w przeglądarce i nagrany dźwięk -> mp4. Nic nie zostaje na dysku."""
+    folder = Path(tempfile.mkdtemp(prefix="paczka-rolka-"))
+    try:
+        for part, name in ((klatki, "klatki.mjpeg"), (dzwiek, "dzwiek.wav")):
+            with (folder / name).open("wb") as f:
+                shutil.copyfileobj(part.file, f, 1 << 20)
+        with REEL_LOCK:
+            out = rolka.render(folder / "klatki.mjpeg", folder / "dzwiek.wav", folder / "rolka.mp4", fps)
+    except (ValueError, RuntimeError, OSError, subprocess.SubprocessError) as exc:
+        shutil.rmtree(folder, ignore_errors=True)
+        traceback.print_exc()
+        raise HTTPException(422, "Nie udało się złożyć wideo. Spróbuj jeszcze raz.") from exc
+    return FileResponse(out, media_type="video/mp4", background=BackgroundTask(shutil.rmtree, folder, ignore_errors=True))
 
 
 @app.get("/web/{name}")
