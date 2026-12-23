@@ -6,6 +6,7 @@
 //  - ⟳ przy części: graj ją w kółko
 //  - ⋯ przy części: nazwa, długość, kopia, osobne nuty, przesuwanie, usuwanie
 
+import { tr } from './jezyk.js';
 import { partInfo } from './graj-logika.js';
 import {
   TYPES, secName, typesOf, patSteps, sectionSteps, secBars, setSecBars, BAR_CHOICES, addSection, removeSection, updSection, toggleOn, updPart,
@@ -107,7 +108,7 @@ function sectionMenu(api, btn, si) {
   const twins = twinsOf(song, si);
   const bars = secBars(song, sec);
   const pop = popup(api, btn, `<div class="menu secmenu">
-    <label class="sm-name"><span>nazwa</span><input data-rename value="${esc(secName(song, sec.type))}" maxlength="24" spellcheck="false"></label>
+    <label class="sm-name"><span>nazwa</span><input data-rename value="${esc(tr(secName(song, sec.type)))}" maxlength="24" spellcheck="false"></label>
     ${twins > 1 ? `<p class="note">Ta sama nazwa i te same nuty w ${twins} częściach tego rodzaju.</p>` : ''}
     <div class="sm-len"><span>długość</span>${BAR_CHOICES.map((n) => `<button data-setbars="${n}" class="${n === bars ? 'cur' : ''}">${n}</button>`).join('')}<span>${taktow(bars)}</span></div>
     <button data-sm="dup">${icon('i-copy')}jeszcze raz obok <i>te same nuty</i></button>
@@ -119,6 +120,7 @@ function sectionMenu(api, btn, si) {
   </div>`);
   const input = pop.querySelector('[data-rename]');
   const rename = () => {
+    if (input.value === input.defaultValue) return;
     const next = renameType(api.song, api.song.sections[si].type, input.value);
     if (next !== api.song) api.commit(next);
   };

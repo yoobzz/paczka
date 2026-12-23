@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>paczka</title>
+<script type="module" src="/web/jezyk.js" blocking="render"></script>
 <style>
   :root {
     --bg: #0e0d12; --card: #17151e; --card2: #201d2a; --line: #2c2838;
@@ -95,6 +96,8 @@
   h1 {display:flex;align-items:center;font-size:48px;letter-spacing:-.065em;gap:10px}
   h1 svg {width:42px;margin-top:8px}
   header p {margin-top:11px}
+  .lang {margin:11px 0 0 auto;padding:8px 10px;border-radius:10px;color:var(--dim);font-weight:700}
+  .lang:hover {background:var(--card2);color:var(--ink)}
   .drop {border:1.5px dashed #555361;border-radius:20px;padding:10px 10px 10px 20px}
   .drop input[type=text] {font-size:19px}
   .drop input::placeholder {color:#adaabb}
@@ -136,7 +139,7 @@
   @media(max-width:1050px){.jobs{grid-template-columns:repeat(2,minmax(0,1fr))}}
   @media(max-width:745px){
    .wrap {padding:18px 14px 64px}header{flex-wrap:wrap;gap:5px;margin-bottom:18px}
-   header p{font-size:14px;margin:6px 0 0}h1{font-size:40px}h1 svg{width:36px}
+   header p{font-size:14px;margin:6px 0 0;order:1;flex-basis:100%}.lang{margin-top:6px}h1{font-size:40px}h1 svg{width:36px}
    .jobs,.folders{grid-template-columns:minmax(0,1fr)}
    .drop{flex-wrap:wrap;gap:9px;padding:12px}.drop input[type=text]{font-size:15px;flex-basis:80%;height:38px}.go,.pick{justify-content:center;padding:11px 14px}.go{flex:1}
    .act,.open .links .act{font-size:13px;flex:1;padding:11px 8px}
@@ -146,7 +149,7 @@
 </head>
 <body>
 <div class="wrap">
-  <header><h1><svg viewBox="0 0 34 33" aria-hidden="true"><path fill="#c1afff" d="M0 8 17 0l17 8-17 8zM0 12l17 8 17-8v6l-17 8L0 18z"/><path fill="#c1afff" d="M0 22l17 8 17-8v3l-17 8L0 25z"/></svg>paczka</h1><p>Wrzuć piosenkę. Wyjmij instrument.</p></header>
+  <header><h1><svg viewBox="0 0 34 33" aria-hidden="true"><path fill="#c1afff" d="M0 8 17 0l17 8-17 8zM0 12l17 8 17-8v6l-17 8L0 18z"/><path fill="#c1afff" d="M0 22l17 8 17-8v3l-17 8L0 25z"/></svg>paczka</h1><p>Wrzuć piosenkę. Wyjmij instrument.</p><button type="button" class="lang" data-jezyk title="English version">EN</button></header>
 
   <form class="drop" id="drop">
     <svg class="i" style="width:26px;height:26px;color:var(--dim)"><use href="#i-link"/></svg>
@@ -275,7 +278,7 @@ async function refresh() {
 function working(j) {
   const ic = j.state === "błąd" ? "i-warn" : j.state === "w kolejce" ? "i-wait" : "i-box";
   return `<div class="jtop"><div class="jicon">${icon(ic)}</div>
-    <div class="jgrow"><div class="jtitle">${esc(j.label)}</div><div class="jsub">${esc(j.state)}</div></div></div>
+    <div class="jgrow"><div class="jtitle" translate="no">${esc(j.label)}</div><div class="jsub">${esc(j.state)}</div></div></div>
     ${j.state === "błąd" ? `<div class="failed">${esc(j.error)}</div>` :
       `<div class="bar"><i data-bar="${j.id}" style="width:${(j.fraction * 100).toFixed(1)}%"></i></div>
        <div class="stage"><b>${esc(j.message)}</b><span data-eta="${j.id}"></span></div>`}`;
@@ -299,7 +302,7 @@ function filterJobs() {
   const ready = jobsCache.filter(j => j.result);
   let count = 0;
   for (const {id, result:r} of ready) {
-    const terms = [r.title, r.key, r.bpm+' BPM', ...r.found.map(p=>PARTS[p]?.pl)].join(" ").toLowerCase();
+    const terms = [r.title, r.key, r.bpm+' BPM', ...r.found, ...r.found.map(p=>PARTS[p]?.pl)].join(" ").toLowerCase();
     const card = document.getElementById("j"+id);
     card.hidden = !terms.includes(needle);
     if (!card.hidden) count++;
@@ -316,10 +319,10 @@ function done({id,result:r}) {
     return `<span title="${PARTS[p].pl} · ${n}" style="flex:${n};background:${PARTS[p].c}"></span>`;
   }).join("");
   return `<div class="jtop"><a class="cover" href="/skos/${id}" aria-label="Na skos · ${esc(r.title)}">${cover(r)}</a>
-    <div class="jgrow"><div class="jtitle" title="${esc(r.title)}">${esc(r.title)}</div><div class="jsub">${num(r.bpm)} BPM · ${esc(r.key||'?')} · ${num(r.samples)} próbek</div></div></div>
+    <div class="jgrow"><div class="jtitle" translate="no" title="${esc(r.title)}">${esc(r.title)}</div><div class="jsub">${num(r.bpm)} BPM · ${esc(r.key||'?')} · ${num(r.samples)} próbek</div></div></div>
     <div class="bands">${bars}</div><div class="links">
     <a class="act main" href="/skos/${id}">${icon('i-play')}Na skos</a>
-    <a class="act" href="/graj/${id}">Graj</a>
+    <a class="act" href="/graj/${id}" data-en="Arrange">Graj</a>
     <button class="act" data-show="${id}" aria-expanded="false">Próbki</button></div><div class="more"></div>`;
 }
 

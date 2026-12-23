@@ -187,7 +187,7 @@ function editorHtml(part) {
   let over;
   let ctl;
   if (edMode === 'trim') {
-    over = `${shade}<i class="ed-h" data-h="a" style="left:${pct(a)}"><b>początek</b></i><i class="ed-h" data-h="b" style="left:${pct(b)}"><b>koniec</b></i>`;
+    over = `${shade}<i class="ed-h" data-h="a" style="left:${pct(a)}"><b>początek</b></i><i class="ed-h" data-h="b" style="left:${pct(b)}"><b data-en="end">koniec</b></i>`;
     ctl = `<div class="ed-ctl">
         <label class="ed-sl"><span>wejście</span><input type="range" min="0" max="500" value="${ms(snd.fadeIn)}" data-p="fadein"><em>${ms(snd.fadeIn)} ms</em></label>
         <label class="ed-sl"><span>wyjście</span><input type="range" min="0" max="2000" value="${ms(snd.fadeOut)}" data-p="fadeout"><em>${ms(snd.fadeOut)} ms</em></label>

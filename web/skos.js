@@ -18,6 +18,7 @@ import {
   withLoopKeys,
 } from './skos-logika.js';
 import { cover } from './okladka.js';
+import { tr } from './jezyk.js';
 import { connectTape, downloadFile, downloadWav } from './magnetofon.js';
 import { Dziennik } from './rolka-logika.js';
 import { longEnough, makeReel } from './rolka.js';
@@ -285,7 +286,7 @@ function removeLoop(r, c) {
   if (
     recording ||
     mapping ||
-    !confirm('Usunąć pętlę ' + (c - count + 1) + ' z rzędu „' + names[r] + '” z obu wersji?')
+    !confirm(tr('Usunąć pętlę ' + (c - count + 1) + ' z rzędu „' + names[r] + '” z obu wersji?'))
   )
     return;
   rows[r][c] = null;
@@ -851,7 +852,7 @@ function bindControls() {
         for (let j = 0; j < frames; j++) dst[j] += gain * src[j];
       }
     });
-    downloadWav(out, pack.title + ' - Na skos ' + (side ? 'B' : 'A') + ' ' + pack.bpm + 'bpm');
+    downloadWav(out, pack.title + ' - ' + tr('Na skos') + ' ' + (side ? 'B' : 'A') + ' ' + pack.bpm + 'bpm');
   };
   $('#saveLive').onclick = async () => {
     if (!tape) {
@@ -884,7 +885,7 @@ async function saveReel() {
     const video = await makeReel(take, log.copy(), (part) => {
       label.textContent = 'Rolka ' + Math.round(100 * part) + '%';
     });
-    downloadFile(video, pack.title + ' - Na skos.mp4');
+    downloadFile(video, pack.title + ' - ' + tr('Na skos') + '.mp4');
     hint.textContent = 'Rolka gotowa. Jest w Pobranych.';
   } catch (error) {
     hint.textContent = 'Nie udało się zrobić rolki. ' + error.message;
@@ -895,18 +896,20 @@ async function saveReel() {
 
 $('#help').onclick = () => $('dialog').showModal();
 
+const songOption = (song, id) => Object.assign(new Option(song.title, id), { translate: false });
+
 function showSongs(second, shift) {
   const first = $('#primary'),
     guest = $('#other');
   first.value = jid;
   guest.replaceChildren(new Option('Bez drugiej piosenki', ''));
-  for (const [id, song] of songs) if (id !== jid) guest.add(new Option(song.title, id));
+  for (const [id, song] of songs) if (id !== jid) guest.add(songOption(song, id));
   guest.value = other;
   document.title = pack.title + (second ? ' × ' + second.title : '') + ' — Na skos';
   $('#editor').href = '/graj/' + jid;
   for (const [i, song] of [pack, second].entries()) {
     const source = document.querySelectorAll('.source')[i];
-    const title = song?.title ?? (songs.size > 1 ? 'Dodaj drugą piosenkę' : 'Brak drugiej paczki');
+    const title = song?.title ?? tr(songs.size > 1 ? 'Dodaj drugą piosenkę' : 'Brak drugiej paczki');
     source.title = title;
     source.querySelector('.song').textContent = title;
     source.querySelector('.art').innerHTML = song ? cover(song) : '+';
@@ -950,7 +953,7 @@ function install(first, guest, data) {
     rate,
     count,
     rows: data.parts.map((part, r) => ({
-      name: labels[part],
+      name: tr(labels[part]),
       color: partInfo(partOf(part)).color,
       peaks: rows[r].map((clip) => clip && peaksOf(clip)),
     })),
@@ -1033,7 +1036,7 @@ async function boot() {
   for (const job of jobs)
     if (job.result) {
       songs.set(job.id, job.result);
-      $('#primary').add(new Option(job.result.title, job.id));
+      $('#primary').add(songOption(job.result, job.id));
     }
   if (!songs.has(jid)) throw Error('Nie znaleziono paczki.');
   if (!songs.has(other) || other === jid) other = '';

@@ -186,7 +186,7 @@ def reveal(jid: str) -> dict:
     return {"ok": True}
 
 
-WEB_JS = {"okladka.js", "skos.js", "skos-logika.js", "magnetofon.js", "nagrywaj.js",
+WEB_JS = {"jezyk.js", "jezyk-en.js", "jezyk-en-graj.js", "okladka.js", "skos.js", "skos-logika.js", "magnetofon.js", "nagrywaj.js",
           "rolka.js", "rolka-logika.js", "rolka-rysuj.js",
           "graj.js", "graj-logika.js", "graj-dzwiek.js", "graj-cechy.js", "graj-utwor.js", "graj-panel.js",
           "graj-samouczek.js", "graj-ciecie.js", "graj-czesci.js", "graj-tasma.js"}

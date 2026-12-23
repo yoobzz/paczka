@@ -1,3 +1,4 @@
+import { tr } from './jezyk.js';
 import { encodeWav } from './graj-dzwiek.js';
 import { clockOf } from './rolka-logika.js';
 
@@ -85,7 +86,7 @@ export class Tape {
         numberOfChannels: 2,
         getChannelData: (c) => this.channel(c),
       },
-      name + ' - na żywo',
+      name + ' - ' + tr('na żywo'),
     );
     return true;
   }

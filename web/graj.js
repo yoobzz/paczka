@@ -2,6 +2,7 @@
 // w poziomie, instrumenty w pionie, kreska pokazuje, co gra. Klik w kafelek otwiera
 // panel instrumentu (graj-panel.js).
 
+import { tr } from './jezyk.js';
 import { connectTape } from './magnetofon.js';
 import { PARTS, partInfo, packKey, library, SYNTH_DRUMS, isPitched } from './graj-logika.js';
 import {
@@ -181,7 +182,7 @@ async function makeEmpty(plan = ui.opts.plan) {
 const songHasNotes = () => song && song.parts.some((p) => TYPES.some((t) => hasPat(p.pat[t])));
 
 async function beginTutorial() {
-  if (songHasNotes() && !confirm('Samouczek zrobi nowy, pusty utwór. Obecny przywrócisz przyciskiem „cofnij”.')) return;
+  if (songHasNotes() && !confirm(tr('Samouczek zrobi nowy, pusty utwór. Obecny przywrócisz przyciskiem „cofnij”.'))) return;
   if (player && player.playing) player.stop();
   const has = (id) => ui.opts.parts.has(id) && env.lib[id];
   ui.opts.parts = new Set(PARTS.map((p) => p.id).filter((id) => env.lib[id]));
@@ -205,7 +206,7 @@ async function exportWav(btn) {
     const buf = await renderSong(song, rt);
     const a = document.createElement('a');
     a.href = URL.createObjectURL(encodeWav(buf));
-    a.download = `${r.title} - utwór ${song.bpm} BPM.wav`;
+    a.download = `${r.title} - ${tr('utwór')} ${song.bpm} BPM.wav`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   } finally {
@@ -252,12 +253,15 @@ function intro(key) {
   setTimeout(() => app.classList.remove('enter'), 1100);
 }
 
+const LANG_BUTTON = '<button class="lang" data-jezyk title="English version">EN</button>';
+
 function render() {
   if (!song) return renderStart();
   app.innerHTML = `<header>
       <a class="back" href="/">${icon('i-back')}paczki</a>
       <a class="back skos" href="/skos/${encodeURIComponent(jid)}">Na skos</a>
-      <h1>${esc(r.title)}</h1>
+      <h1 translate="no">${esc(r.title)}</h1>
+      ${LANG_BUTTON}
       <button class="ico" data-a="undo" title="cofnij (Cmd+Z)">${icon('i-undo')}</button>
       <div class="chip"><button data-a="slow" title="wolniej">−</button><input class="bpm" type="number" min="50" max="200" value="${song.bpm}" title="wpisz tempo i Enter" aria-label="tempo"> BPM<button data-a="fast" title="szybciej">+</button></div>
       <div class="chip">${esc(r.key || '?')}</div>
@@ -291,13 +295,14 @@ function renderStart() {
   app.innerHTML = `<header>
       <a class="back" href="/">${icon('i-back')}paczki</a>
       <a class="back skos" href="/skos/${encodeURIComponent(jid)}">Na skos</a>
-      <h1>${esc(r.title)}</h1>
+      <h1 translate="no">${esc(r.title)}</h1>
+      ${LANG_BUTTON}
       <div class="chip">${Math.round(env.bpm)} BPM</div><div class="chip">${esc(r.key || '?')}</div>
     </header>
     <div class="hero start">
       <button class="tut-start" data-a="tutorial"><b>Pierwszy raz?</b> Samouczek: zrobimy razem nutę krok po kroku</button>
       <h3>1. Z jakich części ma być utwór</h3>
-      <p class="sub">Kliknij część, żeby ją wyłączyć albo włączyć. Strzałkami zmieniasz, ile trwa.</p>
+      <p class="sub">Kliknij część, żeby ją wyłączyć albo włączyć. Przyciski − i + zmieniają, ile trwa.</p>
       <div class="plan">${plan.map((row, i) => `
         <div class="pcard ${row.on ? 'on' : ''}">
           <button class="pname" data-prow="${i}" title="${row.on ? 'wyłącz' : 'włącz'} tę część"><span class="chk">${row.on ? '✓' : ''}</span>${SECTION[row.type].name}</button>
@@ -482,7 +487,7 @@ app.addEventListener('click', async (e) => {
     renderStart();
   }
   if (a === 'play') togglePlay();
-  if (a === 'again' && confirm('Zacząć od nowa? Obecny utwór da się przywrócić przyciskiem „cofnij”.')) {
+  if (a === 'again' && confirm(tr('Zacząć od nowa? Obecny utwór da się przywrócić przyciskiem „cofnij”.'))) {
     stopTutorial();
     startOver();
   }

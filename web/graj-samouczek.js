@@ -173,7 +173,7 @@ function draw() {
       ${at > 0 ? '<button data-t="back">wstecz</button>' : ''}
       <span class="spacer"></span>
       ${st.auto ? '<button data-t="auto">zrób to za mnie</button>' : ''}
-      <button class="go" data-t="${st.last ? 'end' : 'next'}">${st.last ? 'koniec' : st.done ? 'pomiń' : 'dalej'}</button>
+      <button class="go" data-t="${st.last ? 'end' : 'next'}"${st.last ? ' data-en="finish"' : ''}>${st.last ? 'koniec' : st.done ? 'pomiń' : 'dalej'}</button>
     </div>`;
   highlight();
 }

@@ -1,0 +1,131 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { english, lang, misses, tr } from '../web/jezyk.js';
+import { EN, GENERAL } from '../web/jezyk-en.js';
+import { EN_GRAJ } from '../web/jezyk-en-graj.js';
+
+const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
+const ALL = { ...EN, ...EN_GRAJ, ...GENERAL };
+const isTemplate = (key) => /\{\d\}|[$#@]\d/.test(key);
+
+// Teksty, których nie ma w słowniku, trafiają do `misses`. Pusty wynik znaczy: wszystko przetłumaczone.
+function missing(texts) {
+  misses.clear();
+  texts.forEach(english);
+  return [...misses];
+}
+
+test('Bez przeglądarki teksty zostają po polsku', () => {
+  assert.equal(lang, 'pl');
+  assert.equal(tr('Pomieszaj'), 'Pomieszaj');
+});
+
+// --- słownik -----------------------------------------------------------------------
+
+test('Słownik: każdy wpis ma tłumaczenie z tymi samymi miejscami na liczby i nazwy', () => {
+  const slots = (text) => (text.match(/\{\d\}|[$#@]\d/g) ?? []).map((x) => x.replace(/[^\d]/g, '')).sort();
+  for (const [pl, en] of Object.entries(ALL)) {
+    assert.ok(en.trim(), 'puste tłumaczenie: ' + pl);
+    assert.deepEqual(slots(en), slots(pl), pl);
+  }
+});
+
+test('Słownik: ten sam polski tekst nie ma dwóch różnych tłumaczeń', () => {
+  for (const pl of Object.keys(EN)) if (pl in EN_GRAJ) assert.equal(EN[pl], EN_GRAJ[pl], pl);
+});
+
+test('Tłumaczenie już przetłumaczonego tekstu niczego nie psuje', () => {
+  for (const [pl, en] of Object.entries(ALL)) if (!isTemplate(pl)) assert.equal(english(english(pl)), en, pl);
+});
+
+// --- kompletność -------------------------------------------------------------------
+
+const visible = (html) => html.replace(/<(style|script|svg)\b[\s\S]*?<\/\1>/g, '').replace(/<!--[\s\S]*?-->/g, '');
+const clean = (text) => text.replace(/\s+/g, ' ').trim();
+
+for (const page of ['index', 'skos', 'graj'])
+  test('Wszystkie stałe teksty strony ' + page + ' mają tłumaczenie', () => {
+    const html = visible(read(`web/${page}.html`));
+    const texts = html.split(/<[^>]+>/).map(clean).filter(Boolean);
+    const labels = [...html.matchAll(/\s(?:title|aria-label|placeholder)="([^"]+)"/g)].map((m) => clean(m[1]));
+    assert.ok(texts.length > 1);
+    assert.deepEqual(missing([...texts, ...labels]), []);
+  });
+
+test('Każdy krok samouczka ma tłumaczenie całego akapitu', () => {
+  const source = read('web/graj-samouczek.js');
+  const steps = [...source.matchAll(/say: (['`])(.+?)\1,\n/g)].map((m) => m[2].replace(/\$\{name\(\w\)\}/g, 'BAS'));
+  assert.ok(steps.length > 12);
+  assert.deepEqual(missing(steps), []);
+  assert.match(english(steps[1]), /<b>pencil<\/b> on the <b>BASS<\/b>/);
+});
+
+test('Każdy błąd i każdy etap z serwera ma tłumaczenie', () => {
+  const files = ['serwer.py', 'paczka/audio.py', 'paczka/pobierz.py', 'paczka/potok.py', 'paczka/skos.py'];
+  const source = files.map(read).join('\n').replace(/"\n\s+"/g, ''); // tekst w dwóch linijkach
+  const texts = [
+    ...source.matchAll(/raise \w+\((?:\d+, )?f?"([^"]+)"/g),
+    ...source.matchAll(/(?:Event\(|say\(|message(?:: str)? = |message=)f?"([^"]+)"/g),
+    ...source.matchAll(/\n\s+"([A-Z][^"]+[.])"\)/g), // powody z yt-dlp
+    ...source.matchAll(/SEP_STEPS[\s\S]*?\n\n/g),
+  ].flatMap((m) => (m[1] ? [m[1]] : [...m[0].matchAll(/\("([^"]+)"/g)].map((x) => x[1])));
+  assert.ok(texts.length > 30, 'znalezione teksty: ' + texts.length);
+  assert.deepEqual(missing(texts.map((x) => x.replace(/\{[^}]+\}/g, 'X'))), []);
+});
+
+// --- wzory -------------------------------------------------------------------------
+
+test('Teksty z liczbami, nazwami i tytułami', () => {
+  const cases = {
+    // Na skos
+    'Bębny 0:12': 'Drums 0:12',
+    'Bębny 0:12 · Gitara': 'Drums 0:12 · Guitar',
+    'Wycisz Gitara': 'Mute Guitar',
+    'Zagraj fragment od 1:04 · Lustro': 'Play everything from 1:04 · Lustro',
+    'Usuń pętlę 2 · Wokal': 'Delete loop 2 · Vocals',
+    'Usunąć pętlę 2 z rzędu „Wokal” z obu wersji?': 'Delete loop 2 from the “Vocals” row in both versions?',
+    'Bas · pętla 1 · klawisz 7. Shift + 7 wycisza ścieżkę.': 'Bass · loop 1 · key 7. Shift + 7 mutes the track.',
+    'Bas · nagrywam (3). Kliknij „Zapisz” lub graj do końca dwóch taktów.':
+      'Bass · recording (3). Click “Save” or play on until the two bars end.',
+    'Bas · wyciszono.': 'Bass · muted.',
+    'Wczytuję Moja piosenka × Druga…': 'Loading Moja piosenka × Druga…',
+    'Rolka 42%': 'Reel 42%',
+    '99 → 86 BPM · G#m · +2 półt.': '99 → 86 BPM · G#m · +2 st',
+    'Moja piosenka × Druga — Na skos': 'Moja piosenka × Druga — Slant',
+    'Nie udało się zmienić miksu. Potrzebuję co najmniej dwóch pełnych taktów.':
+      'Couldn’t change the mix. I need at least two full bars.',
+    // biblioteka
+    '86 BPM · G#m · 131 próbek': '86 BPM · G#m · 131 samples',
+    'jeszcze ok. 2:05': 'about 2:05 left',
+    'bębny / hi-haty': 'drums / hi-hats',
+    'Tnę: Vocals': 'Cutting: Vocals',
+    'Wgrywam moje demo.m4a…': 'Uploading moje demo.m4a…',
+    // GRAJ
+    'Stopa 3': 'Kick 3',
+    'Nuta H2 ↩': 'Note B2 ↩',
+    'H2': 'B2',
+    'Pętla 2 takty': 'Loop 2 bars',
+    'Pętla 1 takt · kawałek 5': 'Loop 1 bar · slice 5',
+    'Werbel (syntezator)': 'Snare (synthetic)',
+    'ciemny · krótki · z 0:42': 'dark · short · at 0:42',
+    'Stopa 3 · ciemny · z 0:42 (kliknij, żeby posłuchać)': 'Kick 3 · dark · at 0:42 (click to listen)',
+    'bębny w: refren · klik: wyłącz': 'drums in: chorus · click: turn off',
+    'nuty: bas w: drop': 'notes: bass in: drop',
+    'przeskocz tu od następnego taktu (klawisz W)': 'jump here at the next bar (key W)',
+    'ZWROTKA 2': 'VERSE 2',
+    'część 1': 'section 1',
+    '▾ hi-haty': '▾ hi-hats',
+    '12 · 3 gra tutaj': '12 · 3 play here',
+    'samouczek · krok 3 z 16': 'tutorial · step 3 of 16',
+    'takt 2': 'bar 2',
+    'wycisz ·': 'mute ·',
+  };
+  for (const [pl, en] of Object.entries(cases)) assert.equal(english(pl), en);
+});
+
+test('Tytułów i nieznanych tekstów nie rusza', () => {
+  assert.equal(english('Lustro i golenie twarzy'), 'Lustro i golenie twarzy');
+  assert.equal(english('Ciszej-czuc'), 'Ciszej-czuc');
+  assert.equal(english('0:42'), '0:42');
+});

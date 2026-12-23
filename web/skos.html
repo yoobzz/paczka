@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Paczka — Na skos</title>
+    <script type="module" src="/web/jezyk.js" blocking="render"></script>
     <style>
       * {
         box-sizing: border-box;
@@ -1369,6 +1370,7 @@
           ><span class="mode">Na skos</span>
         </div>
         <div class="flex">
+          <button class="clear" data-jezyk title="English version">EN</button>
           <button id="keys" disabled aria-pressed="false">Klawisze</button>
           <button id="help" class="clear" aria-label="Jak grać?"><span class="wide">Jak grać?</span></button
           ><button id="wav" disabled aria-label="Zapisz WAV">
@@ -1384,7 +1386,7 @@
               <div class="art" aria-hidden="true"></div>
               <div class="identity">
                 <div class="origin"><b>1</b><span class="stats"></span></div>
-                <h1 class="song"></h1>
+                <h1 class="song" translate="no"></h1>
               </div>
               <select id="primary" aria-label="Pierwsza piosenka"></select>
             </div>
@@ -1393,7 +1395,7 @@
               <div class="art" aria-hidden="true"></div>
               <div class="identity">
                 <div class="origin"><b>2</b><span class="stats"></span></div>
-                <h2 class="song"></h2>
+                <h2 class="song" translate="no"></h2>
               </div>
               <select id="other" aria-label="Połącz z drugą paczką"></select>
             </div>
@@ -1484,8 +1486,8 @@
       </p>
       <p>
         <b>Rolka.</b> Pograj, a potem kliknij „Zrób rolkę”. Dostaniesz pionowe wideo na TikToka, Reelsy albo
-        Shorts: ostatnie 30 sekund z padami, które świecą tak, jak grałeś. Zaczyna się i kończy równo z
-        taktem.
+        Shorts: ostatnie 30 sekund z padami, które świecą dokładnie wtedy, kiedy grały. Zaczyna się i
+        kończy równo z taktem.
       </p>
       <p>
         <b>DNA</b> zmienia kolejność cięć i dodaje powtórki oraz odwrócone dźwięki. Kłódka chroni wybór padu.
