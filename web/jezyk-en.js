@@ -66,6 +66,7 @@ const SLANT = {
   'Paczka — Na skos': 'Paczka — Slant',
   '$1 — Na skos': '$1 — Slant',
   Paczki: 'Packs',
+  Więcej: 'More',
   'Jak grać?': 'How to play',
   Zapisz: 'Save',
   'Zapisz WAV': 'Save WAV',
@@ -89,13 +90,8 @@ const SLANT = {
   // pady
   Graj: 'Play',
   Stop: 'Stop',
-  Pętla: 'Loop',
-  Pętle: 'Loops',
-  Loop: 'Loop',
-  Fragment: 'Moment',
   'Wybór fragmentów': 'Clips',
   Efekty: 'Effects',
-  trzymaj: 'hold',
   'Od tyłu': 'Backwards',
   Taśma: 'Tape stop',
   Odlot: 'Lift-off',
@@ -109,24 +105,16 @@ const SLANT = {
   'Wycisz {1}': 'Mute {1}',
   'Odblokuj ścieżkę, żeby zmienić jej fragment.': 'Unlock the track to change its clip.',
   'Odblokuj {1}': 'Unlock {1}',
+  'Wszystkie ścieżki są wyciszone.': 'Every track is muted.',
   'Zablokuj {1}': 'Lock {1}',
-  '{1}. Kliknij kłódkę, żeby zachować ten fragment.': '{1}. Click the lock to keep this clip.',
-  'Wszystkie ścieżki są wyciszone. Kliknij nazwę, żeby ją włączyć.': 'Every track is muted. Click a name to unmute it.',
   'wyciszono.': 'muted.',
   'włączono.': 'unmuted.',
   'fragment zablokowany.': 'clip locked.',
   'możesz znów zmieniać fragment.': 'you can change the clip again.',
   'Fragment od @1 z zachowaniem blokad.': 'Playing from @1. Locked tracks stayed as they were.',
-  'Fragment od @1. Przeciągnij po skosie, żeby zrobić własną wersję.':
-    'Playing from @1. Drag diagonally across the pads to make your own version.',
-  'Graj na padach lub klawiaturze. Trzymaj strzałki, żeby dodać efekt. Shift + klawisz albo Shift + klik wycisza i włącza ścieżkę.':
-    'Play the pads or your keyboard. Hold the arrow keys to add an effect. Shift + key or Shift + click mutes and unmutes a track.',
-  'Shift + klawisz albo Shift + klik wycisza i włącza ścieżkę.':
-    'Shift + key or Shift + click mutes and unmutes a track.',
+  'Fragment od @1.': 'Playing from @1.',
 
   // miks
-  Wersja: 'Version',
-  'Wersja $1. Zmiany dotyczą tylko tej wersji.': 'Version $1. Changes only affect this version.',
   'Wersja $1': 'Version $1',
   Oryginał: 'Original',
   Powtórki: 'Repeats',
@@ -134,23 +122,21 @@ const SLANT = {
   Wstecz: 'Reverse',
   Rozsypka: 'Scatter',
   Auto: 'Auto',
-  'Automatycznie zmieniaj pady w rytmie': 'Change pads automatically, in time',
   'Auto gra w rytmie. Zagraj pad, żeby przejąć rząd na dwa takty, albo zablokuj go kłódką.':
     'Auto is playing in time. Play a pad to take over its row for two bars, or lock the row.',
   'Auto wyłączone. Miks gra dalej.': 'Auto is off. The mix keeps playing.',
   'Auto wyłączone.': 'Auto is off.',
   Cofnij: 'Undo',
   Pomieszaj: 'Shuffle',
-  'Nowy miks. Kliknij „Cofnij”, żeby wrócić do poprzedniego.': 'New mix. Click “Undo” to go back to the last one.',
+  'Nowy miks.': 'New mix.',
   'Przywrócono poprzedni miks.': 'Back to the previous mix.',
   'Brak miejsca na zapis w przeglądarce. Pobierz WAV przed wyjściem.':
     'This browser is out of storage. Download the WAV before you leave.',
 
   // nagrywanie pętli
-  'Nagraj sekwencję': 'Record a sequence',
-  'zagraj pierwszy pad w tym rzędzie. Masz dwa takty.': 'play the first pad in this row. You have two bars.',
-  'nagrywam (#1). Kliknij „Zapisz” lub graj do końca dwóch taktów.':
-    'recording (#1). Click “Save” or play on until the two bars end.',
+  'Nagraj pętlę': 'Record a loop',
+  'zagraj w tym rzędzie': 'play this row',
+  'nagrywam (#1)': 'recording (#1)',
   Czekam: 'Waiting',
   Anuluj: 'Cancel',
   'Nagranie anulowane.': 'Recording cancelled.',
@@ -165,30 +151,21 @@ const SLANT = {
   // skróty klawiszowe
   Domyślne: 'Defaults',
   Gotowe: 'Done',
-  'Kliknij przycisk i naciśnij klawisz. Backspace usuwa skrót.':
-    'Click a button, then press a key. Backspace removes its shortcut.',
-  'wybierz klawisz lub naciśnij Backspace.': 'press a key, or Backspace to remove the shortcut.',
-  'Usunięto skrót. Wybierz kolejny przycisk lub kliknij „Gotowe”.':
-    'Shortcut removed. Pick another button or click “Done”.',
-  'Przeniesiono klawisz $1. Wybierz kolejny przycisk lub kliknij „Gotowe”.':
-    'Key $1 moved here. Pick another button or click “Done”.',
-  'Przypisano klawisz $1. Wybierz kolejny przycisk lub kliknij „Gotowe”.':
-    'Key $1 assigned. Pick another button or click “Done”.',
+  'Kliknij przycisk, potem naciśnij klawisz.': 'Click a button, then press a key.',
+  'naciśnij klawisz': 'press a key',
+  'Usunięto skrót.': 'Shortcut removed.',
+  'Przeniesiono klawisz $1.': 'Key $1 moved here.',
+  'Przypisano klawisz $1.': 'Key $1 assigned.',
   'Przywrócono domyślne klawisze.': 'Default keys restored.',
 
   // zapis i rolka
-  Biblioteka: 'Library',
-  'Edytor GRAJ ↗': 'Arrange editor ↗',
-  '↶ Ostatnie 30 s': '↶ Last 30 s',
-  'Pobierz ostatnie 30 sekund gry jako WAV': 'Download your last 30 seconds as WAV',
-  'na żywo': 'live',
+  'Edytor GRAJ': 'Arrange editor',
+  'Ostatnie 30 s': 'Last 30 s',
   'Najpierw zagraj kilka dźwięków.': 'Play a few sounds first.',
   'Ta przeglądarka nie obsługuje magnetofonu.': 'This browser can’t record what you play.',
   'Zapisano ostatni fragment gry.': 'Saved what you just played.',
   'Zagraj przez chwilę i spróbuj ponownie.': 'Play for a moment and try again.',
   'Zrób rolkę': 'Make a reel',
-  'Pionowe wideo z ostatnich 30 sekund gry: TikTok, Reels, Shorts':
-    'A vertical video of your last 30 seconds: TikTok, Reels, Shorts',
   'Pograj chociaż 3 sekundy, a zrobię z tego rolkę.': 'Play for at least 3 seconds and I’ll turn it into a reel.',
   'Robię rolkę z ostatnich sekund. Możesz grać dalej.': 'Making a reel of what you just played. You can keep playing.',
   'Rolka #1%': 'Reel #1%',
@@ -199,34 +176,22 @@ const SLANT = {
 
 // Okno „Jak grać?”
 const HELP = {
-  'Każda kolumna to dwa takty z innego miejsca w utworze. Kliknij czas, żeby zagrać wszystkie niezablokowane ścieżki z tego miejsca.':
-    'Each column is two bars from a different spot in the song. Click a time to play every unlocked track from that spot.',
-  'Narysuj swój miks.': 'Draw your mix.',
-  'Przeciągnij po padach od góry do dołu. Każdy rząd gra jeden fragment. Nazwa instrumentu wycisza go, a kłódka chroni Twój wybór podczas mieszania.':
-    'Drag across the pads from top to bottom. Each row plays one clip. Click an instrument’s name to mute it. The lock keeps your pick when you shuffle.',
-  'Klawisze.': 'Keys.',
-  'Shift + klawisz padu lub pętli wycisza cały rząd. Powtórz, żeby go włączyć. Tak samo działa Shift + klik. Żeby zmienić skrót, włącz „Klawisze”, kliknij pad albo przycisk i naciśnij wybrany klawisz. Zajęty klawisz trafi do nowego przycisku. Backspace usuwa przypisanie. Wybierz „Gotowe”, żeby znów grać.':
-    'Shift + the key of a pad or loop mutes its whole row. Do it again to unmute. Shift + click works the same way. To change a shortcut, turn on “Keys”, click a pad or button and press the key you want. A key that is already taken moves to the new button. Backspace removes a shortcut. Choose “Done” to play again.',
-  'Efekty.': 'Effects.',
-  'Działają, dopóki trzymasz przycisk pod padami albo strzałkę. ← puszcza muzykę od tyłu, ↓ zatrzymuje ją jak taśmę, ↑ zabiera bas i dodaje echo, a → powtarza kawałek coraz szybciej. Gdy puścisz, muzyka wraca równo w rytmie. ↑ możesz łączyć z każdą inną strzałką.':
-    'They work while you hold a button under the pads or an arrow key. ← plays the music backwards, ↓ stops it like a tape, ↑ takes the bass away and adds echo, and → repeats a slice faster and faster. Let go and the music comes back right on the beat. You can combine ↑ with any other arrow.',
-  'Auto.': 'Auto.',
-  'Zmienia po jednym padzie w rytmie utworu. Łączy dłuższe frazy z szybkimi przejściami między wokalem i gitarą. Pomija wyciszone i zablokowane rzędy. Zagraj pad, żeby przejąć rząd na dwa takty. Kliknij Auto ponownie, żeby zostawić bieżący miks.':
-    'Changes one pad at a time, in time with the song. It mixes longer phrases with quick switches between vocals and guitar, and skips muted and locked rows. Play a pad to take over its row for two bars. Click Auto again to keep the current mix.',
-  'Loop.': 'Loop.',
-  'Kliknij Loop w wybranym rzędzie. Pierwsze uderzenie w pad rozpoczyna nagrywanie. Każde kolejne gra fragment od początku. Po dwóch taktach lub po kliknięciu „Zapisz” sekwencja pojawi się w tym rzędzie. Przy wcześniejszym zapisie ostatni pad dogra do końca dwóch taktów. Esc anuluje nagranie. Przycisk Loop i każda nowa pętla dostają wolny klawisz. Pętle są wspólne dla A i B.':
-    'Click Loop in a row. Your first pad hit starts the recording, and every hit after that plays its clip from the start. After two bars, or when you click “Save”, the sequence appears in that row. If you save early, the last pad plays on until the two bars end. Esc cancels. The Loop button and every new loop get a free key. A and B share the same loops.',
-  'A i B': 'A and B',
-  'to dwa niezależne miksy. Przełączaj je w trakcie gry. Spacja uruchamia i zatrzymuje pętlę. Miksy zapamiętuję w tej przeglądarce. „Zapisz WAV” pobiera dwa takty, a „Ostatnie 30 s” zachowuje Twoją grę na żywo.':
-    'are two separate mixes. Switch between them while you play. Space starts and stops the loop. This browser remembers your mixes. “Save WAV” downloads two bars, and “Last 30 s” keeps what you just played live.',
-  'Rolka.': 'Reel.',
-  'Pograj, a potem kliknij „Zrób rolkę”. Dostaniesz pionowe wideo na TikToka, Reelsy albo Shorts: ostatnie 30 sekund z padami, które świecą dokładnie wtedy, kiedy grały. Zaczyna się i kończy równo z taktem.':
-    'Play for a bit, then click “Make a reel”. You get a vertical video for TikTok, Reels or Shorts: your last 30 seconds, with the pads lighting up exactly when they played. It starts and ends on the bar.',
-  'zmienia kolejność cięć i dodaje powtórki oraz odwrócone dźwięki. Kłódka chroni wybór padu. Puste pola oznaczają brak wyraźnego dźwięku.':
-    'reorders the cuts and adds repeats and reversed sounds. The lock keeps the pad you picked. Empty spaces mean there was no clear sound there.',
-  'Zmiana piosenki.': 'Changing songs.',
-  'Kliknij tytuł lub okładkę. Numery nad kolumnami wskazują źródło. Druga piosenka gra w tempie pierwszej. Podczas wczytywania nadal gra poprzedni miks, a magnetofon zachowuje ostatnie 30 sekund.':
-    'Click a title or a cover. The numbers above the columns show which song they come from. The second song plays at the tempo of the first. While a new song loads, the old mix keeps playing and your last 30 seconds stay on tape.',
+  'Rząd to instrument, kolumna to miejsce w piosence. Przeciągaj na skos.':
+    'Rows are instruments, columns are spots in the song. Drag across.',
+  'Spacja gra i zatrzymuje.': 'Space plays and stops.',
+  'Cały ten moment piosenki.': 'That whole moment of the song.',
+  'Wycisza rząd. Szybciej: Shift + klawisz.': 'Mutes the row. Quicker: Shift + key.',
+  'Zostaje przy mieszaniu.': 'Stays put when you shuffle.',
+  'Nagrywa pętlę: graj w tym rzędzie przez dwa takty. Klik zapisuje wcześniej, Esc anuluje.':
+    'Records a loop: play that row for two bars. A click saves early, Esc cancels.',
+  'Trzymaj: ← od tyłu, ↓ taśma, ↑ odlot, → zacinka.': 'Hold: ← backwards, ↓ tape stop, ↑ lift-off, → stutter.',
+  'Dwa osobne miksy.': 'Two separate mixes.',
+  'Tnie i przestawia dźwięki.': 'Cuts and rearranges the sounds.',
+  'Gra samo. Twój pad przejmuje rząd na dwa takty.': 'Plays by itself. Your pad takes over its row for two bars.',
+  'Zmienia piosenkę albo dokłada drugą.': 'Changes the song or adds a second one.',
+  'Ostatnie 30 sekund jako rolka albo dźwięk.': 'Your last 30 seconds as a reel or as audio.',
+  'Zmienia skróty: kliknij przycisk, naciśnij klawisz. Backspace usuwa.':
+    'Changes shortcuts: click a button, press a key. Backspace removes.',
   'Wracam do gry': 'Back to playing',
 };
 

@@ -44,24 +44,28 @@ export function valid(mix, rows) {
   );
 }
 
-// 16 ósemek w dwóch taktach. Te same cięcia dla lewego i prawego kanału.
+// DNA: która ósemka gra na miejscu której. Dwa takty to 16 ósemek.
+const CUTS = [
+  null,
+  [0, 1, 2, 3, 4, 5, 4, 5, 8, 9, 10, 11, 12, 13, 12, 13],
+  [0, 1, 6, 7, 4, 5, 2, 3, 8, 9, 14, 15, 12, 13, 10, 11],
+  [0, 0, 6, 7, 4, 5, 3, 3, 8, 8, 10, 6, 12, 1, 15, 15],
+  [0, 4, 4, 3, 10, 14, 1, 1, 8, 6, 5, 15, 2, 2, 7, 7],
+];
 // Wyższe poziomy przestawiają, odwracają i powtarzają coraz krótsze fragmenty.
+// `half`: ósemka gra dwa razy swoją pierwszą połowę, `reverse`: od tyłu.
+export const cuts = (level) =>
+  CUTS[level].map((part, i) => ({ part, half: level === 4 && i % 2 === 1, reverse: level >= 3 && i % 3 === 1 }));
+
+// Te same cięcia dla lewego i prawego kanału.
 export function mutate(input, level) {
   if (!level) return input;
-  const patterns = [
-    null,
-    [0, 1, 2, 3, 4, 5, 4, 5, 8, 9, 10, 11, 12, 13, 12, 13],
-    [0, 1, 6, 7, 4, 5, 2, 3, 8, 9, 14, 15, 12, 13, 10, 11],
-    [0, 0, 6, 7, 4, 5, 3, 3, 8, 8, 10, 6, 12, 1, 15, 15],
-    [0, 4, 4, 3, 10, 14, 1, 1, 8, 6, 5, 15, 2, 2, 7, 7],
-  ];
   const out = new Float32Array(input.length);
   const at = (i) => Math.round((i * input.length) / 16);
-  patterns[level].forEach((part, i) => {
+  cuts(level).forEach(({ part, half, reverse }, i) => {
     const size = at(i + 1) - at(i),
       start = at(i);
-    const n = level === 4 && i % 2 ? Math.ceil(size / 2) : size;
-    const reverse = level >= 3 && i % 3 === 1;
+    const n = half ? Math.ceil(size / 2) : size;
     const origin = at(part);
     for (let j = 0; j < size; j++) {
       const k = j % n;

@@ -2,1616 +2,1340 @@
 <html lang="pl">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#ffffff" />
     <title>Paczka — Na skos</title>
     <script type="module" src="/web/jezyk.js" blocking="render"></script>
     <style>
+      /* Biało, bez ramek, cieni i gradientów. Kolor ma tylko to, co gra. */
+      :root {
+        color-scheme: light;
+        --ink: #17151c;
+        --soft: #f4f2f8;
+        --quiet: #a5a1b0;
+        --faint: #d6d3df;
+        --lav: #b79cff;
+        --deep: #6f4fb0;
+        --red: #ff3b5c;
+        --bounce: cubic-bezier(0.3, 1.9, 0.5, 1);
+        --edge: 26px;
+        --gap: 10px;
+        --track: 92px;
+        --rec: 44px;
+        --bank: 0px;
+        --disc: 54px;
+      }
       * {
         box-sizing: border-box;
+        -webkit-tap-highlight-color: transparent;
       }
-      :root {
-        color-scheme: dark;
-        --bg: #15151a;
-        --panel: #232329;
-        --dim: #b3b1be;
-        --lav: #c1afff;
-        --fg: #faf9f5;
-        --line: #39393f;
+      [hidden] {
+        display: none !important;
       }
       body {
         margin: 0;
-        background: var(--bg);
-        color: var(--fg);
+        background: #fff;
+        color: var(--ink);
         font:
           500 15px/1.35 'Helvetica Neue',
           Arial,
           sans-serif;
-        letter-spacing: -0.018em;
+        letter-spacing: -0.012em;
+        overscroll-behavior: none;
       }
       main {
-        width: min(1120px, 93%);
+        min-height: 100dvh;
+        max-width: 1760px;
         margin: auto;
-        padding-bottom: 24px;
+        padding: 14px var(--edge) 18px;
+        overflow: clip; /* płótno z falami wystaje poza pady */
       }
-      header,
-      .flex,
-      button,
-      .brand,
-      .transport,
-      .actions,
-      .track,
-      .version,
-      .meta,
-      .info,
-      footer {
-        display: flex;
-        align-items: center;
-      }
-      header,
-      .info,
-      .actions,
-      footer {
-        justify-content: space-between;
-      }
-      header {
-        height: 74px;
-        border-bottom: 1px solid var(--line);
-      }
-      .brand {
-        font-size: 36px;
-        font-weight: 800;
-        letter-spacing: -0.064em;
-        line-height: 1;
+      #studio {
+        height: calc(100dvh - 32px);
+        min-height: 430px;
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr) auto;
         gap: 8px;
-        padding-bottom: 5px;
       }
-      .brand svg {
-        height: 32px;
-        width: 34px;
-        margin-top: 8px;
-      }
-      .mode {
-        font-size: 17px;
-        font-weight: 600;
-        letter-spacing: -0.03em;
-        color: var(--lav);
-        margin: 7px 0 0 12px;
-        border-left: 1px solid #49484d;
-        padding-left: 17px;
-      }
-      .flex {
-        gap: 12px;
+      button,
+      a {
+        color: inherit;
+        text-decoration: none;
       }
       button {
-        color: inherit;
-        background: #303036;
-        cursor: pointer;
-        min-height: 42px;
-        padding: 0 16px;
+        display: grid;
+        place-items: center;
+        position: relative;
+        padding: 0;
         border: 0;
-        border-radius: 12px;
-        gap: 8px;
+        background: none;
+        border-radius: 14px;
         font: inherit;
-        font-weight: 600;
-        letter-spacing: -0.018em;
-        justify-content: center;
-        transition:
-          background 0.12s,
-          transform 0.12s;
+        cursor: pointer;
         touch-action: manipulation;
-      }
-      button:hover:enabled {
-        filter: brightness(1.17);
-      }
-      button:active:enabled {
-        transform: translateY(1px);
-      }
-      button:focus-visible {
-        outline: 3px solid white;
-        outline-offset: 3px;
+        user-select: none;
+        -webkit-user-select: none;
       }
       button:disabled {
-        opacity: 0.42;
         cursor: default;
+        opacity: 0.25;
       }
-      button svg {
-        width: 20px;
-        height: 20px;
+      :focus-visible {
+        outline: 3px solid var(--ink);
+        outline-offset: 2px;
+      }
+      svg {
+        display: block;
+        width: 26px;
+        height: 26px;
         fill: none;
         stroke: currentColor;
         stroke-width: 1.9;
         stroke-linecap: round;
         stroke-linejoin: round;
-        flex: none;
-      }
-      .clear {
-        background: none;
-        color: var(--dim);
-        padding: 0 8px;
-      }
-      .info {
-        padding: clamp(18px, 3.8vh, 42px) 0;
-        gap: 15px;
-      }
-      .art {
-        width: clamp(76px, 11.8vh, 111px);
-        aspect-ratio: 1;
-        border-radius: 7px;
-        box-shadow: 0 4px 12px #0706084a;
-        margin-right: 8px;
-        overflow: hidden;
-      }
-      .art svg {
-        display: block;
-        width: 100%;
-      }
-
-      .meta {
-        color: #c1bfca;
-        gap: 12px;
-        font-size: 15px;
-      }
-
-      .transport {
-        gap: 22px;
-      }
-      #play {
-        background: var(--lav);
-        color: #1c1530;
-        height: 60px;
-        font-size: 22px;
-        min-width: 145px;
-        border-radius: 18px;
-        gap: 11px;
-        box-shadow:
-          inset 0 1px 0 #ffffff66,
-          0 3px 0 #665889;
-      }
-      #play svg {
-        width: 24px;
-        height: 24px;
-        fill: currentColor;
-      }
-      #beats {
-        display: flex;
-        gap: 4px;
-        margin-top: 8px;
-      }
-      #beats i {
-        height: 7px;
-        background: #515059;
-        width: 10px;
-        border-radius: 2px;
-      }
-      #beats i:nth-child(5) {
-        margin-left: 4px;
-      }
-      #beats .lit {
-        background: var(--lav);
-      }
-      .meter {
-        text-align: right;
-        font-size: 14px;
-        color: var(--dim);
-      }
-      .deck {
-        padding: 12px 18px 19px;
-        background: var(--panel);
-        border-radius: 24px;
-        box-shadow:
-          inset 0 1px 0 #ffffff16,
-          0 5px 14px #0002;
-      }
-      #matrix {
-        display: grid;
-        grid-template-columns: 154px repeat(5, minmax(0, 1fr));
-        gap: 10px;
-        user-select: none;
-        -webkit-user-select: none;
-      }
-      .head {
-        font-variant-numeric: tabular-nums;
-        background: none;
-        min-height: 34px;
-        border-radius: 8px;
-        color: #cccbd4;
-        font-size: 14px;
-        padding: 0 4px;
-        gap: 6px;
-      }
-      .head:hover {
-        background: #3a3941;
-      }
-      .head svg {
-        width: 15px;
-        height: 15px;
-      }
-      .label {
-        display: flex;
-        align-items: center;
-        padding-left: 10px;
-        color: var(--dim);
-        font-size: 13px;
-      }
-      .track {
-        justify-content: space-between;
-        gap: 2px;
-      }
-      .track button {
-        padding: 0 7px;
-        background: none;
-        color: #b5b4bf;
-      }
-      .track .mute {
-        padding-left: 9px;
-        color: var(--c);
-        font-size: 17px;
-        gap: 10px;
-      }
-      .track .mute[aria-pressed='true'] {
-        color: #a4a2af;
-        text-decoration: line-through;
-      }
-      .track .lock[aria-pressed='true'] {
-        background: #494850;
-        color: white;
-      }
-      .track .lock svg {
-        width: 17px;
-      }
-      .track button:hover {
-        background: #393940;
-      }
-      .pad {
-        height: clamp(65px, 10.6vh, 113px);
-        position: relative;
-        background: color-mix(in srgb, var(--c) 6%, #303037);
-        border-radius: 12px;
-        color: var(--c);
-        padding: 0 8%;
-        box-shadow:
-          0 3px #151519,
-          inset 0 1px #ffffff12;
-        overflow: hidden;
-        touch-action: none;
-      }
-      .pad svg {
-        width: 100%;
-        height: 65%;
-        opacity: 0.59;
-        stroke: none;
-        fill: currentColor;
-      }
-      .pad[aria-pressed='true'] {
-        background: var(--c);
-        color: #19171d;
-        box-shadow:
-          inset 0 1px #fff8,
-          0 3px color-mix(in srgb, var(--c) 55%, #111);
-      }
-      .pad[aria-pressed='true'] svg {
-        opacity: 0.9;
-      }
-      .pad[aria-pressed='true']:after {
-        content: '';
-        position: absolute;
-        top: 8px;
-        left: 8px;
-        width: 6px;
-        height: 6px;
-        border-radius: 50%;
-        background: currentColor;
-      }
-      .pad.off {
-        opacity: 0.38;
-      }
-      .pad.frozen:not([aria-pressed='true']) {
-        opacity: 0.34;
-        cursor: default;
-      }
-      .pad[aria-pressed='true']:before {
-        content: '';
-        position: absolute;
-        inset: 0 auto 0 0;
-        width: var(--pos, 0%);
-        border-right: var(--tick, 0px) solid #fff;
-        background: #fff3;
         pointer-events: none;
       }
-      .actions {
-        gap: 16px;
-        margin: 22px 0;
-      }
-      .version {
-        gap: 10px;
-        color: var(--dim);
-      }
-      .version > div {
-        display: flex;
-        background: #28282f;
-        padding: 4px;
-        border-radius: 13px;
-        gap: 2px;
-      }
-      .version button {
-        background: none;
-        min-width: 48px;
-        min-height: 36px;
-        border-radius: 9px;
-      }
-      .version [aria-pressed='true'] {
-        color: #19191d;
-        background: var(--fg);
-      }
-      #shuffle {
-        background: var(--fg);
-        color: #19191e;
-        min-height: 47px;
-        font-size: 16px;
-        padding: 0 20px;
-      }
-      footer {
-        gap: 12px;
-        color: var(--dim);
-        font-size: 14px;
-      }
-      footer p {
-        margin: 0;
-      }
-      footer small {
-        color: #a7a5b2;
-        text-align: right;
-      }
-      dialog {
-        background: var(--panel);
-        color: var(--fg);
-        width: min(420px, 93vw);
-        padding: 26px;
-        border: 1px solid #48474d;
-        border-radius: 22px;
-        line-height: 1.52;
-      }
-      dialog::backdrop {
-        background: #08080bba;
-      }
-      h2 {
-        font-size: 28px;
-        letter-spacing: -0.04em;
-        margin: 0;
-      }
-      dialog p {
-        color: #cdccd4;
-      }
-      dialog b {
-        color: var(--fg);
-      }
-      dialog button {
-        width: 100%;
-        background: var(--lav);
-        color: #1a1523;
-      }
-      @media (max-width: 850px) {
-        #matrix {
-          grid-template-columns: 125px repeat(5, minmax(0, 1fr));
-          gap: 7px;
-        }
-        .track .mute {
-          padding-left: 0;
-          gap: 6px;
-          font-size: 15px;
-        }
-        .deck {
-          padding: 10px 12px 14px;
-        }
-        .transport {
-          gap: 12px;
-        }
-        .meter {
-          display: none;
-        }
-        .pad {
-          border-radius: 9px;
-        }
-        .track button {
-          padding: 0 4px;
-        }
-      }
-      @media (max-width: 650px) {
-        header {
-          height: 64px;
-        }
-        .brand {
-          font-size: 28px;
-          gap: 5px;
-        }
-        .brand svg {
-          width: 25px;
-          height: 26px;
-        }
-        .mode {
-          font-size: 14px;
-          margin-left: 4px;
-          padding-left: 9px;
-        }
-        .flex {
-          gap: 7px;
-        }
-        .wide {
-          display: none;
-        }
-        header button {
-          padding: 0 10px;
-          font-size: 14px;
-        }
-        .info {
-          flex-wrap: wrap;
-          gap: 17px;
-          padding: 20px 0;
-        }
-        .art {
-          width: 67px;
-          margin-right: 4px;
-        }
-        .meta {
-          font-size: 13px;
-          gap: 9px;
-        }
-
-        .meter {
-          display: block;
-          font-size: 13px;
-        }
-        .transport {
-          width: 100%;
-          justify-content: space-between;
-          flex-direction: row-reverse;
-        }
-        #play {
-          height: 45px;
-          font-size: 17px;
-          min-width: 135px;
-          border-radius: 12px;
-        }
-        #matrix {
-          grid-template-columns: 72px repeat(5, minmax(0, 1fr));
-          gap: 6px;
-        }
-        .deck {
-          padding: 6px 8px 11px;
-          border-radius: 15px;
-        }
-        .track {
-          flex-direction: column;
-          justify-content: center;
-          align-items: flex-start;
-        }
-        .track .mute {
-          font-size: 13px;
-          gap: 4px;
-        }
-        .track button {
-          min-height: 32px;
-        }
-        .track button svg,
-        .track .lock svg {
-          width: 15px;
-        }
-        .track .lock {
-          min-width: 38px;
-          border-radius: 6px;
-        }
-        .head {
-          font-size: 12px;
-          gap: 0;
-          flex-direction: column;
-          line-height: 1.1;
-        }
-        .head svg {
-          height: 12px;
-        }
-        .label {
-          padding-left: 0;
-          font-size: 11px;
-        }
-        .pad {
-          height: clamp(65px, 9vh, 90px);
-          border-radius: 6px;
-        }
-        .pad[aria-pressed='true']:after {
-          top: 5px;
-          left: 5px;
-          width: 4px;
-          height: 4px;
-        }
-        .pad svg {
-          height: 54%;
-        }
-        .actions {
-          gap: 6px;
-          margin: 17px 0;
-        }
-        .version button {
-          min-width: 37px;
-          padding: 0 10px;
-        }
-        #shuffle {
-          font-size: 14px;
-          padding: 0 12px;
-          min-height: 43px;
-        }
-        footer {
-          align-items: flex-start;
-          flex-direction: column;
-          font-size: 13px;
-        }
-        footer small {
-          text-align: left;
-        }
-      }
-      @media (min-width: 651px) and (max-height: 780px) {
-        header {
-          height: 64px;
-        }
-        .info {
-          padding: 21px 0;
-        }
-        .actions {
-          margin: 18px 0 15px;
-        }
-        .pad {
-          height: clamp(60px, 10vh, 78px);
-        }
-      }
-      @media (prefers-reduced-motion: reduce) {
-        * {
-          transition: none !important;
-        }
-        .pad[aria-pressed='true']:before {
-          display: none;
-        }
-      }
-      [hidden] {
-        display: none !important;
-      }
-      a {
-        color: inherit;
-        text-decoration: none;
-      }
-      a:hover {
-        color: var(--lav);
-      }
-      #loading {
-        margin: 60px auto;
-        text-align: center;
-        color: var(--dim);
-      }
-      #matrix {
-        grid-template-columns: 154px repeat(var(--cols), minmax(0, 1fr));
-      }
-      .art,
-      .transport {
-        flex-shrink: 0;
-      }
-
-      .meta {
-        flex-wrap: wrap;
-        gap: 7px;
-      }
-
-      .meta a {
-        font-size: 14px;
-        color: var(--lav);
-        margin-left: 5px;
-      }
-      .pad:disabled {
-        opacity: 0.22;
-      }
-
-      select {
-        max-width: 230px;
-        padding: 8px 10px;
-        background: #28282f;
-        border: 1px solid #44434b;
-        border-radius: 10px;
-        font: inherit;
-        color: var(--fg);
-      }
-      .tools {
-        display: flex;
-        align-items: center;
-        gap: 16px;
-        flex-wrap: wrap;
-      }
-      .dna {
-        display: flex;
-        gap: 10px;
-        align-items: center;
-        font-size: 14px;
-      }
-      input[type='range'] {
-        accent-color: var(--lav);
-        width: 116px;
-        cursor: pointer;
-      }
-      output {
-        color: var(--lav);
-        min-width: 74px;
-      }
-      #hint {
-        margin: 0 0 8px;
-        font-size: 14px;
-        color: var(--dim);
-      }
-      #note {
-        font-size: 13px;
-        color: var(--dim);
-        margin: 8px 0;
-      }
-      #saveLive,
-      #reel {
-        font-size: 14px;
+      .sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        overflow: hidden;
+        clip-path: inset(50%);
         white-space: nowrap;
       }
-      #reel {
-        background: #383345;
-        color: var(--lav);
-        font-variant-numeric: tabular-nums;
-      }
-      .pad[aria-pressed='true'].off:before {
-        display: none;
-      }
-      @media (max-width: 850px) {
-        #matrix {
-          grid-template-columns: 125px repeat(var(--cols), minmax(0, 1fr));
-        }
-      }
-      @media (max-width: 720px) {
-        .actions {
-          flex-wrap: wrap;
-        }
-        .tools {
-          order: 3;
-          flex: 1 0 100%;
-          justify-content: space-between;
-          gap: 7px;
-        }
 
-        .meta a {
-          font-size: 12px;
-        }
-        .meta {
-          gap: 4px;
-        }
-        #matrix {
-          grid-template-columns: 73px repeat(var(--cols), minmax(0, 1fr));
-        }
-
-        .track .mute {
-          font-size: 12px;
-        }
-        .actions {
-          margin-bottom: 10px;
-        }
-
-        .dna {
-          justify-content: space-between;
-          width: 100%;
-        }
-        .dna input {
-          flex: 1;
-        }
-        .pad {
-          height: 67px;
-        }
-        #saveLive,
-        #reel {
-          font-size: 12px;
-          padding: 0 10px;
-        }
-        .version button {
-          min-width: 31px;
-          padding: 0 7px;
+      /* --- góra: płyty, jedno miejsce na słowa i menu --- */
+      header {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        position: relative;
+        z-index: 3;
+        min-height: var(--disc);
+      }
+      .logo svg {
+        width: 30px;
+        height: 30px;
+        fill: currentColor;
+        stroke: none;
+        transition: transform 0.35s var(--bounce);
+      }
+      .logo:hover svg {
+        transform: translateY(-3px);
+      }
+      .source {
+        position: relative;
+        width: var(--disc);
+        height: var(--disc);
+        border-radius: 50%;
+        transition: transform 0.35s var(--bounce);
+      }
+      .source:hover {
+        transform: scale(1.08);
+      }
+      .source:active {
+        transform: scale(0.92);
+      }
+      .source:focus-within:has(:focus-visible) {
+        outline: 3px solid var(--ink);
+        outline-offset: 2px;
+      }
+      .sources {
+        display: flex;
+        gap: 8px;
+      }
+      .art {
+        width: 100%;
+        height: 100%;
+        border-radius: 50%;
+        overflow: hidden;
+        display: grid;
+        place-items: center;
+        will-change: transform;
+      }
+      .art svg {
+        width: 100%;
+        height: 100%;
+        stroke: none;
+      }
+      /* Kropka na etykiecie: po niej widać, że płyta się kręci. */
+      .source:not(.empty) .art::after {
+        content: '';
+        position: absolute;
+        width: 11%;
+        height: 11%;
+        left: 60%;
+        top: 40%;
+        border-radius: 50%;
+        background: #fff;
+      }
+      .empty .art {
+        background: var(--soft);
+        color: var(--deep);
+      }
+      .empty .art svg {
+        width: 24px;
+        height: 24px;
+        stroke: currentColor;
+      }
+      .source select {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        opacity: 0;
+        cursor: pointer;
+        font: inherit;
+      }
+      .source[aria-busy='true'] {
+        animation: waiting 0.6s ease-in-out infinite alternate;
+      }
+      @keyframes waiting {
+        to {
+          transform: scale(0.72);
+          opacity: 0.55;
         }
       }
-      @media (min-width: 851px) {
-        .pad {
-          height: clamp(44px, calc((100vh - 466px) / var(--rows) - 10px), 113px);
-        }
-        #matrix {
-          row-gap: 8px;
-        }
-        footer {
-          align-items: flex-start;
-        }
-        footer > div {
-          min-width: 0;
-        }
-        #note {
-          overflow-wrap: anywhere;
-          margin: 0;
-        }
-        .saves {
-          flex-shrink: 0;
+      #spot {
+        flex: 1;
+        min-width: 0;
+        display: grid;
+        place-items: center;
+      }
+      #spot > * {
+        grid-area: 1 / 1;
+        max-width: 100%;
+        margin: 0;
+      }
+      #name {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        font-weight: 600;
+        opacity: 0;
+        transform: translateY(5px);
+        transition:
+          opacity 0.12s,
+          transform 0.25s var(--bounce);
+        pointer-events: none;
+        overflow: hidden;
+        white-space: nowrap;
+      }
+      #name span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      #name.on {
+        opacity: 1;
+        transform: none;
+      }
+      kbd {
+        font:
+          700 12px/20px 'Helvetica Neue',
+          Arial,
+          sans-serif;
+        min-width: 20px;
+        padding: 0 5px;
+        text-align: center;
+        border-radius: 6px;
+        background: var(--soft);
+        color: var(--ink);
+      }
+      #hint,
+      .pill {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-height: 40px;
+        padding: 7px 18px;
+        border-radius: 20px;
+        background: var(--ink);
+        color: #fff;
+        font-weight: 600;
+        transform-origin: top;
+      }
+      #hint {
+        transition:
+          opacity 0.14s,
+          transform 0.3s var(--bounce);
+      }
+      #hint:not(.loud) {
+        position: absolute; /* cichy komunikat nie może rozpychać ekranu */
+        max-height: 40px;
+        overflow: hidden;
+        opacity: 0;
+        transform: translateY(-14px) scale(0.9);
+        pointer-events: none;
+      }
+      #hint.loud {
+        z-index: 2;
+      }
+      .pill button {
+        width: 34px;
+        height: 34px;
+        margin: -4px -12px -4px 0;
+      }
+      .pill button + button {
+        margin-left: -8px;
+      }
+      .pill svg {
+        width: 20px;
+        height: 20px;
+        stroke-width: 2.3;
+      }
+      .pill i {
+        width: 11px;
+        height: 11px;
+        border-radius: 50%;
+        background: var(--red);
+        animation: blink 0.7s ease-in-out infinite alternate;
+      }
+      @keyframes blink {
+        to {
+          transform: scale(0.45);
         }
       }
-      /* Własne nagrania są częścią tego samego rzędu co źródłowe pady. */
+      #more {
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+      }
+      #more path {
+        stroke-width: 3.4;
+      }
+      #more:hover,
+      #more[aria-expanded='true'] {
+        background: var(--soft);
+      }
+      /* Pasek postępu rolki obiega menu. */
+      #more::before {
+        content: '';
+        position: absolute;
+        left: 8px;
+        right: 8px;
+        bottom: 6px;
+        height: 4px;
+        border-radius: 2px;
+        background: var(--lav);
+        transform: scaleX(var(--done, 0));
+        transform-origin: left;
+        transition: transform 0.2s;
+      }
+      #menu {
+        position: absolute;
+        right: 0;
+        top: calc(100% + 6px);
+        width: 236px;
+        padding: 8px;
+        border-radius: 22px;
+        background: var(--soft);
+        animation: unfold 0.28s var(--bounce);
+        transform-origin: top right;
+      }
+      @keyframes unfold {
+        from {
+          transform: scale(0.8);
+          opacity: 0;
+        }
+      }
+      #menu > * {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        width: 100%;
+        min-height: 46px;
+        padding: 0 13px;
+        border-radius: 15px;
+        font-weight: 600;
+        text-align: left;
+      }
+      #menu > :hover:not(:disabled) {
+        background: #fff;
+      }
+      #menu svg {
+        width: 22px;
+        height: 22px;
+        color: var(--deep);
+      }
+
+      /* --- środek: pady --- */
       .deck {
-        --track-width: 154px;
-        --loop-width: 86px;
+        position: relative;
+        display: grid;
+        grid-template-rows: minmax(0, 1fr) auto;
+        gap: var(--gap);
+        min-height: 0;
+      }
+      #field {
+        position: absolute;
+        left: -28px;
+        top: -28px;
+        width: calc(100% + 56px);
+        height: calc(100% + 56px);
+        pointer-events: none;
       }
       #matrix {
-        --bank-width: 0px;
-        grid-template-columns: var(--track-width) repeat(var(--cols), minmax(0, 1fr)) var(--loop-width);
+        position: relative;
+        min-height: 0;
+        display: grid;
+        grid-template-columns: var(--track) repeat(var(--cols), minmax(0, 1fr)) var(--rec);
+        grid-template-rows: 24px repeat(var(--rows), minmax(44px, 190px));
+        align-content: center;
+        gap: var(--gap);
       }
       #matrix.has-loops {
-        grid-template-columns: var(--track-width) repeat(var(--cols), minmax(0, 1fr)) var(--bank-width) var(
-            --loop-width
-          );
+        grid-template-columns: var(--track) repeat(var(--cols), minmax(0, 1fr)) var(--bank) var(--rec);
       }
       .bank,
       .bank-label {
         display: none;
       }
-      .has-loops .bank,
-      .has-loops .bank-label {
+      .has-loops .bank {
         display: flex;
       }
-      .bank-label {
+      .has-loops .bank-label {
+        display: block;
+      }
+      .pad {
+        width: 100%;
+        height: 100%;
+        border-radius: 18px;
+        touch-action: none;
+      }
+      .pad:disabled {
+        opacity: 1;
+      }
+      /* Kolumna: kreska to cała piosenka, a ciemniejszy kawałek to miejsce, z którego jest fragment. */
+      .head {
+        gap: 7px;
+        grid-auto-flow: column;
+        grid-template-columns: 1fr;
+        border-radius: 8px;
+      }
+      .head:has(.mini) {
+        grid-template-columns: auto 1fr;
+      }
+      .head i {
+        position: relative;
+        width: 100%;
+        height: 6px;
+        border-radius: 3px;
+        background: #eeecf3;
+        overflow: hidden;
+        transition: height 0.25s var(--bounce);
+      }
+      .head i::after {
+        content: '';
+        position: absolute;
+        inset: 0 auto 0 var(--from);
+        width: max(8px, var(--size));
+        border-radius: 3px;
+        background: #b9b5c6;
+        transition: background 0.12s;
+      }
+      .head:hover:enabled i,
+      .head:focus-visible i {
+        height: 12px;
+        border-radius: 6px;
+      }
+      .head:hover:enabled i::after,
+      .head.whole i::after {
+        background: var(--ink);
+      }
+      .mini,
+      .mini svg {
+        width: 17px;
+        height: 17px;
+        border-radius: 50%;
+        overflow: hidden;
+        stroke: none;
+      }
+      .track {
+        display: flex;
         align-items: center;
-        justify-content: center;
-        color: var(--lav);
-        font-size: 13px;
-        font-weight: 600;
+        gap: 2px;
+      }
+      .mute {
+        width: 54px;
+        height: min(54px, 100%);
+        color: color-mix(in oklab, var(--c) 72%, #000);
+        border-radius: 50%;
+        transition: color 0.15s;
+      }
+      .mute svg {
+        width: 32px;
+        height: 32px;
+        transition: transform 0.3s var(--bounce);
+      }
+      .mute:hover svg {
+        transform: scale(1.14);
+      }
+      /* Wyciszony: przekreślony na skos. */
+      .mute::before {
+        content: '';
+        position: absolute;
+        width: 42px;
+        height: 3px;
+        border-radius: 2px;
+        background: var(--ink);
+        transform: rotate(-45deg) scaleX(0);
+        transition: transform 0.25s var(--bounce);
+      }
+      .mute[aria-pressed='true'] {
+        color: var(--faint);
+      }
+      .mute[aria-pressed='true']::before {
+        transform: rotate(-45deg);
+      }
+      .lock {
+        width: 34px;
+        height: min(44px, 100%);
+        color: var(--faint);
+      }
+      .lock svg {
+        width: 18px;
+        height: 18px;
+        stroke-width: 2.3;
+      }
+      .lock .shut,
+      .lock[aria-pressed='true'] .loose {
+        display: none;
+      }
+      .lock[aria-pressed='true'] .shut {
+        display: block;
+      }
+      .lock:hover,
+      .lock[aria-pressed='true'] {
+        color: var(--ink);
+      }
+      /* Kłódka pokazuje się dopiero w rzędzie pod kursorem. Na dotyku widać ją zawsze. */
+      @media (hover: hover) {
+        .lock:not([aria-pressed='true'], :focus-visible) {
+          opacity: 0;
+          transition: opacity 0.15s;
+        }
+        .near .lock:not([aria-pressed='true']),
+        .mapping .lock:not([aria-pressed='true']) {
+          opacity: 1;
+        }
+      }
+      /* Nagrywanie pętli: kropka, potem kółko, które się domyka. */
+      .record i {
+        width: 15px;
+        height: 15px;
+        border-radius: 50%;
+        background: #ffc3cd;
+        transition:
+          transform 0.3s var(--bounce),
+          background 0.12s,
+          border-radius 0.2s;
+      }
+      .record:hover:enabled i {
+        background: var(--red);
+        transform: scale(1.35);
+      }
+      .record svg {
+        position: absolute;
+        width: 38px;
+        height: 38px;
+        color: var(--red);
+        transform: rotate(-90deg);
+        opacity: 0;
+      }
+      .record circle {
+        stroke-width: 2.4;
+        stroke-dasharray: 100;
+        stroke-dashoffset: calc(100 - var(--progress, 0));
+      }
+      .record.active i {
+        background: var(--red);
+        animation: blink 0.7s ease-in-out infinite alternate;
+      }
+      .record.active svg {
+        opacity: 1;
+      }
+      .record.taking i {
+        border-radius: 4px;
+        animation: none;
       }
       .bank {
-        position: relative;
         gap: 6px;
         min-width: 0;
-        align-items: stretch;
         overflow-x: auto;
         scroll-snap-type: x proximity;
-        scrollbar-width: thin;
+        scrollbar-width: none;
       }
       .take {
         position: relative;
-        min-width: 0;
         flex: 1 0 calc((100% - 6px) / 2);
+        min-width: 0;
         scroll-snap-align: start;
       }
       .take .pad {
         touch-action: pan-x;
-        height: 100%;
-        width: 100%;
-        box-shadow: inset 0 0 0 1px var(--c);
-        padding: 0 6%;
-        gap: 0;
-        flex-direction: column;
+        border-radius: 99px;
       }
-      .take .pad svg {
-        height: 42%;
-        margin-top: 13px;
-      }
-      .take .pad span {
+      .remove {
         position: absolute;
-        top: 3px;
-        left: 5px;
-        font-size: 11px;
-      }
-      button.remove {
-        position: absolute;
-        right: 0;
-        top: 0;
-        padding: 0;
-        width: 23px;
-        min-height: 22px;
-        border-radius: 6px;
-        font-size: 16px;
-        background: #1a1922bd;
-        color: white;
-      }
-      .remove:hover {
-        background: #9e3653;
-      }
-      .record {
-        position: relative;
-        align-self: stretch;
-        background: transparent;
-        color: var(--fg);
-        border: 1px solid #52525d;
-        gap: 7px;
-        font-size: 14px;
-        padding: 0 6px;
-        overflow: hidden;
-      }
-      .record::before {
-        content: '';
-        width: 8px;
-        height: 8px;
+        right: 2px;
+        top: 2px;
+        width: 26px;
+        height: 26px;
         border-radius: 50%;
-        background: #ff808f;
+        background: #fff;
+        transform: scale(0);
+        transition: transform 0.2s var(--bounce);
       }
-      .record.active {
-        color: white;
-        background: linear-gradient(to right, #a53652 var(--progress, 0%), #522638 var(--progress, 0%));
-        border-color: #ff8a9a;
+      .remove svg {
+        width: 14px;
+        height: 14px;
+        stroke-width: 2.8;
       }
-      .record.active::before {
-        background: #ffebed;
-        border-radius: 2px;
-      }
-      .pad svg {
-        height: 55%;
-      }
-      .pad[aria-pressed='true']:after {
-        display: none;
-      }
-      button[data-binding] {
-        position: relative;
-      }
-      button[data-shortcut]::after,
-      .pad[aria-pressed='true'][data-shortcut]::after {
-        content: attr(data-shortcut);
-        display: grid;
-        place-items: center;
-        position: absolute;
-        top: 4px;
-        left: 5px;
-        min-width: 17px;
-        width: auto;
-        height: 16px;
-        padding: 0 3px;
-        border-radius: 4px;
-        font:
-          700 11px/1 system-ui,
-          sans-serif;
-        letter-spacing: 0;
-        background: #111119b3;
-        color: var(--fg);
-      }
-      .pad[data-shortcut] svg {
-        transform: translateY(5px);
-      }
-      .take .pad[data-shortcut] span {
-        left: 30px;
-      }
-      .take .pad[data-shortcut] svg {
+      .take:hover .remove,
+      .remove:focus-visible {
         transform: none;
       }
-      button:not(.pad)[data-shortcut]::after {
-        top: -2px;
-        left: -3px;
-        font-size: 10px;
-        min-width: 14px;
-        height: 14px;
+      .remove:hover {
+        background: var(--red);
+        color: #fff;
       }
-      .record[data-shortcut]::after {
-        top: 2px !important;
-        left: 2px !important;
+      #effects {
+        position: relative;
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: var(--gap);
+        margin: 0 calc(var(--rec) + var(--gap)) 0 calc(var(--track) + var(--gap));
       }
-      #keys[aria-pressed='true'] {
-        color: #1d1930;
+      #effects button {
+        height: 54px;
+        border-radius: 17px;
+        background: #f3eeff;
+        color: var(--deep);
+        -webkit-touch-callout: none;
+        touch-action: none;
+        transition: transform 0.3s var(--bounce);
+      }
+      #effects button:hover:enabled {
+        background: #e9e0ff;
+      }
+      #effects button[aria-pressed='true'] {
         background: var(--lav);
+        color: var(--ink);
+        transform: scale(0.95, 0.86);
+        transition-duration: 0.06s;
       }
-      #keybar {
+
+      /* --- dół: miksy, DNA, granie --- */
+      .bar {
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        align-items: center;
+        min-height: 92px;
+      }
+      .left,
+      .right {
         display: flex;
         align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-        padding: 10px 14px;
-        margin-bottom: 12px;
-        border-radius: 12px;
-        background: #363046;
-        color: #eee9ff;
-        font-size: 14px;
+        gap: 8px;
       }
-      #keybar button {
-        min-height: 34px;
-        background: #514568;
-        font-size: 13px;
+      .right {
+        justify-content: flex-end;
       }
-      .mapping button[data-binding]:enabled {
-        outline: 1px dashed #c1afff99;
-        outline-offset: -1px;
+      .map {
+        width: 62px;
+        height: 54px;
+        border-radius: 16px;
+        filter: grayscale(1);
+        opacity: 0.5;
+        transition:
+          opacity 0.15s,
+          filter 0.15s;
+      }
+      .map:hover:enabled {
+        opacity: 0.8;
+      }
+      .map[aria-pressed='true'] {
+        background: var(--soft);
+        filter: none;
+        opacity: 1;
+      }
+      .map svg {
+        width: 40px;
+        height: 36px;
+        stroke: none;
+      }
+      .map circle {
+        fill: #d9d6e2;
+        transition: transform 0.35s var(--bounce);
+      }
+      .map .pick {
+        fill: var(--c);
+      }
+      .dna {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-left: 14px;
+        color: var(--deep);
+      }
+      .steps {
+        position: relative;
+        width: 148px;
+        height: 44px;
+      }
+      .steps::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+      }
+      .steps i {
+        position: absolute;
+        top: 50%;
+        left: calc(12px + (100% - 24px) * var(--i) / 4);
+        width: calc(5px + 2.2px * var(--i));
+        height: calc(5px + 2.2px * var(--i));
+        border-radius: 50%;
+        background: var(--faint);
+        transform: translate(-50%, -50%);
+      }
+      input[type='range'] {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        appearance: none;
+        -webkit-appearance: none;
+        background: none;
+        cursor: pointer;
+      }
+      input[type='range']::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background: var(--ink);
+        transition: transform 0.2s var(--bounce);
+      }
+      input[type='range']::-moz-range-thumb {
+        width: 24px;
+        height: 24px;
+        border: 0;
+        border-radius: 50%;
+        background: var(--ink);
+      }
+      input[type='range']:active::-webkit-slider-thumb {
+        transform: scale(1.35);
+      }
+      .transport {
+        position: relative;
+        display: grid;
+        place-items: center;
+        width: 116px;
+        height: 92px;
+      }
+      #play {
+        width: 72px;
+        height: 72px;
+        border-radius: 50%;
+        background: var(--ink);
+        color: #fff;
+      }
+      #play svg {
+        width: 32px;
+        height: 32px;
+        fill: currentColor;
+      }
+      #play .halt,
+      #play.on .go {
+        display: none;
+      }
+      #play.on .halt {
+        display: block;
+      }
+      /* Osiem beatów dookoła przycisku. */
+      #beats {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+      }
+      #beats i {
+        position: absolute;
+        left: calc(50% - 3.5px);
+        top: calc(50% - 3.5px);
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--faint);
+        transform: rotate(calc(var(--i) * 45deg)) translateY(-45px);
+      }
+      #beats .lit {
+        background: var(--ink);
+        transform: rotate(calc(var(--i) * 45deg)) translateY(-46px) scale(1.7);
+      }
+      .right button {
+        width: 54px;
+        height: 54px;
+        border-radius: 50%;
+      }
+      .right button:hover:enabled {
+        background: var(--soft);
+      }
+      #auto[aria-pressed='true'] {
+        background: var(--lav);
+      }
+      #auto[aria-pressed='true'] path {
+        stroke-dasharray: 9 3.2;
+        animation: run 0.7s linear infinite;
+      }
+      @keyframes run {
+        to {
+          stroke-dashoffset: -12.2;
+        }
+      }
+      #shuffle {
+        width: 66px;
+        height: 66px;
+        background: var(--soft);
+      }
+      #shuffle:hover:enabled {
+        background: #e9e0ff;
+      }
+      #shuffle svg {
+        width: 31px;
+        height: 31px;
+      }
+
+      /* --- litery klawiszy: tylko gdy grasz z klawiatury albo zmieniasz skróty --- */
+      [data-shortcut]::after {
+        content: attr(data-shortcut);
+        position: absolute;
+        top: 7px;
+        left: 10px;
+        font:
+          700 13px/1 'Helvetica Neue',
+          Arial,
+          sans-serif;
+        color: var(--ink);
+        opacity: 0;
+        transform: translateY(4px);
+        transition:
+          opacity 0.12s,
+          transform 0.25s var(--bounce);
+        pointer-events: none;
+      }
+      .letters [data-shortcut]::after {
+        opacity: 0.6;
+        transform: none;
+      }
+      :is(.head, .mute, .lock)[data-shortcut]::after {
+        top: 0;
+        left: 2px;
+        font-size: 11px;
+      }
+      .record[data-shortcut]::after {
+        inset: auto auto calc(50% + 13px);
+        font-size: 11px;
+      }
+      .right [data-shortcut]::after,
+      #play::after {
+        top: -2px;
+        left: 2px;
+      }
+      #menu [data-shortcut]::after {
+        position: static;
+        margin-left: auto;
+      }
+      .mapping [data-binding] {
         cursor: crosshair;
       }
-      .mapping button[data-binding].target {
-        outline: 3px solid white;
-        outline-offset: 1px;
+      .mapping [data-binding]:hover {
+        background: #f3eeff;
+      }
+      .mapping [data-binding].target {
+        background: var(--ink);
+        color: #fff;
         opacity: 1;
+      }
+      .target[data-shortcut]::after {
+        color: inherit;
       }
       .mapping .remove {
         display: none;
       }
-      .pad.armed:enabled:not([aria-pressed='true']) {
-        box-shadow: inset 0 0 0 1px #ff808f;
+
+      /* --- wczytywanie: puste pady falują na skos --- */
+      #loading {
+        height: calc(100dvh - 32px);
+        display: grid;
+        grid-template: repeat(5, minmax(0, 150px)) / repeat(5, 1fr);
+        align-content: center;
+        gap: var(--gap);
+        margin: 0;
+        padding: 0 calc(var(--rec) + var(--gap)) 0 calc(var(--track) + var(--gap));
       }
-      #recStatus {
-        color: #ffd2dd;
-        font-size: 14px;
+      #loading i {
+        border-radius: 18px;
+        background: var(--soft);
+        animation: sweep 1.1s ease-in-out calc(var(--n) * 90ms) infinite;
+      }
+      @keyframes sweep {
+        40% {
+          background: #dccfff;
+          transform: scale(0.94);
+        }
+        80% {
+          background: var(--soft);
+          transform: none;
+        }
+      }
+      #failed {
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 18px;
+        height: calc(100dvh - 32px);
+        font-size: 19px;
         font-weight: 600;
-        display: flex;
+        text-align: center;
+        text-wrap: balance;
+      }
+      #failed a {
+        padding: 12px 22px;
+        border-radius: 22px;
+        background: var(--ink);
+        color: #fff;
+        font-size: 16px;
+      }
+
+      /* --- pomoc --- */
+      dialog {
+        width: min(560px, 94vw);
+        max-height: 92dvh;
+        padding: 26px 28px;
+        border: 0;
+        border-radius: 28px;
+        color: var(--ink);
+        background: #fff;
+      }
+      dialog::backdrop {
+        background: #17151c66;
+      }
+      dialog p {
+        display: grid;
+        grid-template-columns: 30px 1fr;
+        gap: 16px;
         align-items: center;
-        justify-content: space-between;
-        gap: 6px;
-        margin-top: 10px;
+        margin: 0 0 13px;
       }
-      #cancel {
-        min-height: 30px;
-        font-size: 13px;
+      dialog p svg {
+        color: var(--deep);
       }
-      @media (max-width: 950px) {
-        .deck {
-          --track-width: 125px;
-          --loop-width: 64px;
+      dialog form button {
+        width: 100%;
+        height: 50px;
+        margin-top: 20px;
+        border-radius: 25px;
+        background: var(--ink);
+        color: #fff;
+      }
+      [data-icon='pads'] path,
+      [data-icon='maps'] path {
+        stroke-width: 4.6;
+      }
+      [data-icon='dot'] i {
+        width: 15px;
+        height: 15px;
+        margin: auto;
+        border-radius: 50%;
+        background: var(--red);
+      }
+      [data-icon='line'] i {
+        height: 6px;
+        border-radius: 3px;
+        background: var(--ink);
+      }
+
+      /* --- tablet i wąskie okno --- */
+      @media (max-width: 1000px) {
+        :root {
+          --edge: 16px;
+          --gap: 8px;
+          --track: 82px;
+          --rec: 36px;
         }
-        #matrix {
-          gap: 7px;
+        .mute {
+          width: 48px;
         }
-        .record {
-          gap: 4px;
-          font-size: 13px;
+        .steps {
+          width: 112px;
         }
-        .take .pad span {
-          font-size: 10px;
+        .dna {
+          margin-left: 6px;
         }
       }
-      @media (max-width: 720px) {
-        .deck {
-          --track-width: 73px;
-          --loop-width: 45px;
-        }
-        #matrix {
-          gap: 5px;
-        }
-        .record {
-          flex-direction: column;
-          font-size: 12px;
-        }
-        .pad[data-shortcut] svg {
-          height: 45%;
-        }
-        .take .pad span {
-          left: 4px;
-          top: 3px;
-        }
-        .take .pad[data-shortcut] span {
-          left: 4px;
-          top: auto;
-          bottom: 1px;
-        }
-        .take .pad[data-shortcut] svg {
-          margin-top: 5px;
-          height: 34%;
-        }
-        button.remove {
-          width: 20px;
-          min-height: 20px;
-        }
-        .record.active {
-          font-size: 11px;
-          padding: 0 1px;
-        }
-        #cancel {
-          white-space: nowrap;
-          padding: 0 8px;
-        }
-        #keys {
-          padding: 0 8px;
-          font-size: 12px;
-        }
-        #keybar {
-          flex-wrap: wrap;
-        }
-        #keybar button {
-          padding: 0 8px;
-        }
-        .brand .mode {
-          display: none;
-        }
-        .deck {
-          padding: 6px 6px 10px;
-        }
-        .bank-label {
-          font-size: 10px;
-        }
-        button[data-shortcut]::after,
-        .pad[aria-pressed='true'][data-shortcut]::after {
-          font-size: 10px;
-          padding: 0 1px;
-          min-width: 12px;
-          left: 2px;
-        }
-        .take .pad svg {
-          height: 38%;
+      @media (max-width: 760px) {
+        :root {
+          --edge: 10px;
+          --gap: 6px;
+          --track: 42px;
+          --rec: 26px;
+          --disc: 46px;
         }
         .track {
           flex-direction: column;
-          align-items: flex-start;
           justify-content: center;
+          gap: 0;
         }
-        .track button {
-          min-height: 30px;
+        .mute {
+          width: 42px;
+          height: 42px;
+          flex: 0 1 auto;
         }
-        .track .mute {
-          gap: 2px;
+        .mute svg {
+          width: 27px;
+          height: 27px;
         }
-        .track button svg {
-          width: 14px;
+        .mute::before {
+          width: 34px;
+        }
+        .lock {
+          width: 42px;
+          height: 30px;
+          flex: 0 1 auto;
+        }
+        .record svg {
+          width: 28px;
+          height: 28px;
+        }
+        .record i {
+          width: 13px;
+          height: 13px;
+        }
+        .pad {
+          border-radius: 12px;
+        }
+        header {
+          gap: 10px;
+        }
+        #hint.loud,
+        .pill {
+          position: absolute;
+          inset: 0;
+          justify-content: center;
+          border-radius: 23px;
+          text-align: center;
+        }
+        #keybar {
+          right: 54px;
+        }
+        header:has(#hint.loud, .pill:not([hidden])) > :is(.logo, .sources) {
+          visibility: hidden;
+        }
+        #effects {
+          margin: 0;
+        }
+        .bar {
+          grid-template-columns: auto 1fr auto;
+          grid-template-areas: 'maps play tools' 'dna dna dna';
+          row-gap: 0;
+        }
+        .left {
+          display: contents;
+        }
+        .maps {
+          grid-area: maps;
+        }
+        .transport {
+          grid-area: play;
+          justify-self: center;
+          width: 100px;
+        }
+        .right {
+          grid-area: tools;
+          gap: 0;
+        }
+        .dna {
+          grid-area: dna;
+          margin: 0 6px;
+        }
+        .steps {
+          flex: 1;
+          width: auto;
+        }
+        .map {
+          width: 48px;
+          height: 46px;
+        }
+        .map svg {
+          width: 34px;
+          height: 30px;
+        }
+        .right button {
+          width: 42px;
+          height: 46px;
+        }
+        #shuffle {
+          width: 50px;
+          height: 50px;
+        }
+        #shuffle svg {
+          width: 27px;
+          height: 27px;
         }
       }
-      @media (max-width: 450px) {
+      .maps {
+        display: flex;
+        gap: 4px;
+      }
+      /* Telefon poziomo: góra i dół idą na boki, a pady dostają całą wysokość. */
+      @media (max-height: 520px) and (min-width: 560px) {
+        :root {
+          --gap: 6px;
+          --track: 74px;
+          --rec: 34px;
+          --disc: 44px;
+          --edge: 12px;
+        }
         main {
-          width: 97%;
+          padding-block: 8px;
         }
-        .deck {
-          --track-width: 54px;
-          --loop-width: 40px;
+        #studio {
+          height: calc(100dvh - 16px);
+          min-height: 300px;
+          grid-template: minmax(0, 1fr) / auto minmax(0, 1fr) auto;
+          gap: 10px;
         }
-        #matrix {
-          gap: 3px;
+        header {
+          flex-direction: column;
+          gap: 8px;
         }
-        .track .mute svg,
-        .head svg {
+        .sources {
+          flex-direction: column;
+        }
+        #spot {
+          position: fixed;
+          top: 8px;
+          left: 50%;
+          transform: translateX(-50%);
+          max-width: 70vw;
+          flex: none;
+        }
+        #name {
           display: none;
         }
-        .head {
-          padding: 0;
-          font-size: 10px;
+        #more {
+          margin-top: auto;
+          order: 3;
         }
-        .track .mute {
-          padding: 0;
-          font-size: 11px;
-        }
-        .label {
-          font-size: 10px;
-        }
-        .deck {
-          padding: 5px 4px 9px;
-        }
-        .brand {
-          font-size: 24px;
-          gap: 3px;
-        }
-        header .flex {
-          gap: 4px;
-        }
-        .record.active {
-          font-size: 10px;
-        }
-      }
-      @media (max-width: 365px) {
-        .deck {
-          overflow-x: auto;
+        #menu {
+          left: calc(100% + 8px);
+          right: auto;
+          top: auto;
+          bottom: 0;
+          transform-origin: bottom left;
+          max-height: calc(100dvh - 16px);
+          overflow: auto;
         }
         #matrix {
-          min-width: 340px;
+          grid-template-rows: 14px repeat(var(--rows), minmax(30px, 190px));
         }
-        .brand svg {
+        .mute {
+          width: 40px;
+        }
+        .mute svg {
+          width: 25px;
+          height: 25px;
+        }
+        .mute::before {
+          width: 32px;
+        }
+        .lock {
+          width: 30px;
+        }
+        #effects button {
+          height: 40px;
+        }
+        .bar {
+          grid-template: none;
+          grid-auto-flow: row;
+          align-content: space-between;
+          justify-items: center;
+          width: 76px;
+          min-height: 0;
+        }
+        .left {
+          display: contents;
+        }
+        .right {
+          display: contents;
+        }
+        .transport {
+          order: -1;
+          width: 76px;
+          height: 76px;
+        }
+        #play {
+          width: 54px;
+          height: 54px;
+        }
+        #beats i {
+          transform: rotate(calc(var(--i) * 45deg)) translateY(-34px);
+        }
+        #beats .lit {
+          transform: rotate(calc(var(--i) * 45deg)) translateY(-35px) scale(1.7);
+        }
+        .right button,
+        #shuffle {
+          width: 44px;
+          height: 40px;
+        }
+        .map {
+          width: 38px;
+          height: 34px;
+          border-radius: 10px;
+        }
+        .map svg {
+          width: 28px;
+          height: 24px;
+        }
+        .maps {
+          gap: 0;
+        }
+        .dna {
+          margin: 0;
+        }
+        .dna > svg {
           display: none;
         }
+        .steps {
+          width: 76px;
+          height: 30px;
+        }
+        .steps i {
+          width: calc(4px + var(--i) * 1px);
+          height: calc(4px + var(--i) * 1px);
+        }
+        input[type='range']::-webkit-slider-thumb {
+          width: 18px;
+          height: 18px;
+        }
+        #loading {
+          height: calc(100dvh - 16px);
+        }
       }
-      /* Te same oznaczenia źródła na okładce i nad padami. */
-      .first {
-        --ink: #93e5d1;
-      }
-      .second {
-        --ink: var(--lav);
-      }
-      .sources {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-        align-items: center;
-        gap: 12px;
-        flex: 1;
-        min-width: 0;
-      }
-      .source {
-        position: relative;
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        min-width: 0;
-        padding: 6px 25px 6px 0;
-        border-radius: 10px;
-      }
-      .source:focus-within {
-        outline: 2px solid var(--ink);
-        outline-offset: 3px;
-      }
-      .source:hover {
-        background: #ffffff08;
-      }
-      .source::after {
-        content: '';
-        position: absolute;
-        right: 9px;
-        top: 44%;
-        width: 7px;
-        height: 7px;
-        border: solid var(--ink);
-        border-width: 0 2px 2px 0;
-        transform: rotate(45deg);
-        pointer-events: none;
-      }
-      .source select {
-        position: absolute;
-        inset: 0;
-        max-width: none;
-        width: 100%;
-        height: 100%;
-        opacity: 0;
-        cursor: pointer;
-      }
-      .source select:disabled {
-        cursor: default;
-      }
-      .source .art {
-        width: clamp(55px, 6vw, 78px);
-        margin: 0;
-        display: grid;
-        place-items: center;
-      }
-      .empty .art {
-        background: #282434;
-        color: var(--lav);
-        font-size: 30px;
-        border: 1px dashed #7e719f;
-        box-shadow: none;
-      }
-      .empty .song {
-        color: var(--lav);
-      }
-      .identity {
-        min-width: 0;
-      }
-      .origin {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        font-size: 13px;
-        font-weight: 600;
-        color: var(--ink);
-        margin-bottom: 5px;
-      }
-      .origin b,
-      .head b {
-        display: grid;
-        place-items: center;
-        min-width: 20px;
-        height: 20px;
-        background: var(--ink);
-        color: var(--bg);
-        border-radius: 5px;
-        font-size: 12px;
-      }
-      .song {
-        font-size: clamp(18px, 1.8vw, 23px);
-        line-height: 1.13;
-        letter-spacing: -0.035em;
-        margin: 0;
-        white-space: normal;
-        overflow-wrap: anywhere;
-        display: -webkit-box;
-        -webkit-box-orient: vertical;
-        -webkit-line-clamp: 3;
-        overflow: hidden;
-      }
-      .join {
-        color: var(--dim);
-        font-size: 26px;
-      }
-      .info {
-        padding: 16px 0;
-        gap: 22px;
-      }
-      .head:is(.first, .second) {
-        color: var(--ink);
-        background: color-mix(in srgb, var(--ink) 13%, var(--panel));
-        gap: 7px;
-      }
-      .head:is(.first, .second):hover {
-        background: color-mix(in srgb, var(--ink) 24%, var(--panel));
-      }
-      .meta a {
-        margin: 0 12px 0 0;
-        font-size: 13px;
-      }
-      #transition:not(:empty) + #hint {
-        display: none;
-      }
-      .source:has(select:enabled):hover .song {
-        text-decoration: underline;
-        text-underline-offset: 3px;
-      }
-      .source[aria-busy='true']::after {
-        width: 12px;
-        height: 12px;
-        border: 2px solid var(--ink);
-        border-left-color: transparent;
-        border-radius: 50%;
-        animation: waiting 0.8s linear infinite;
-      }
-      @keyframes waiting {
-        to {
-          transform: rotate(405deg);
+      /* Dotyk nie zna najechania, więc usuwanie pętli widać od razu. */
+      @media (hover: none) {
+        .remove {
+          transform: none;
+          color: var(--quiet);
         }
       }
       @media (prefers-reduced-motion: reduce) {
-        .source[aria-busy='true']::after {
-          animation: none;
-        }
-      }
-      #transition:not(:empty) {
-        font-size: 14px;
-        color: var(--lav);
-        margin: 0 0 12px;
-        overflow-wrap: anywhere;
-      }
-      #auto {
-        background: #383345;
-        color: var(--lav);
-        gap: 7px;
-      }
-      #auto::before {
-        content: '';
-        width: 8px;
-        height: 8px;
-        border-radius: 50%;
-        border: 1px solid currentColor;
-      }
-      #auto[aria-pressed='true'] {
-        background: var(--lav);
-        color: #211833;
-      }
-      #auto[aria-pressed='true']::before {
-        background: currentColor;
-      }
-      @media (max-width: 1000px) {
-        .sources,
-        .source {
-          gap: 7px;
-        }
-        .source .art {
-          width: 50px;
-        }
-        .info {
-          gap: 12px;
-        }
-        .song {
-          font-size: 17px;
-        }
-        .origin {
-          font-size: 12px;
-        }
-        .actions {
-          gap: 8px;
-        }
-        .actions button {
-          padding-inline: 10px;
-        }
-      }
-      @media (max-width: 850px) {
-        .info {
-          flex-wrap: wrap;
-        }
-        .sources {
-          flex-basis: 100%;
-        }
-        .transport {
-          width: 100%;
-          justify-content: space-between;
-          flex-direction: row-reverse;
-        }
-        .meter {
-          display: block;
-        }
-        #play {
-          min-width: 120px;
-          height: 43px;
-          font-size: 18px;
-          border-radius: 12px;
-        }
-        .head:is(.first, .second) {
-          flex-direction: column;
-          gap: 3px;
-          padding: 4px 0;
-        }
-        .head b {
-          font-size: 10px;
-          min-width: 16px;
-          height: 15px;
-        }
-        .source .art {
-          width: 47px;
-        }
-      }
-      @media (max-width: 620px) {
-        .sources {
-          grid-template-columns: 1fr;
-          gap: 4px;
-        }
-        .source {
-          padding: 3px 25px 3px 0;
-          gap: 10px;
-        }
-        .join {
-          display: none;
-        }
-        .song {
-          font-size: 16px;
-        }
-        .origin {
-          margin-bottom: 2px;
-          font-size: 11px;
-        }
-        .origin b {
-          height: 16px;
-          min-width: 16px;
-          font-size: 10px;
-        }
-        .source .art {
-          width: 43px;
-        }
-        .info {
-          padding: 10px 0;
-        }
-        .actions button {
-          padding-inline: 7px;
-          font-size: 13px;
-        }
-        #auto {
-          gap: 4px;
-        }
-      }
-      /* Efekty: trzymasz = działa. */
-      #effects {
-        display: grid;
-        grid-template-columns: var(--track-width) repeat(4, minmax(0, 1fr));
-        gap: 10px;
-        margin-top: 13px;
-      }
-      #effects .label {
-        gap: 7px;
-        color: var(--lav);
-        font-size: 17px;
-        font-weight: 600;
-      }
-      #effects small {
-        color: var(--dim);
-        font-size: 13px;
-        font-weight: 500;
-        margin-top: 3px;
-      }
-      #effects button {
-        display: flex;
-        align-items: center;
-        min-height: 46px;
-        padding: 0 8px;
-        gap: 10px;
-        background: #383345;
-        color: var(--lav);
-        font-size: 16px;
-        user-select: none;
-        -webkit-user-select: none;
-        -webkit-touch-callout: none;
-        touch-action: none;
-      }
-      #effects button[aria-pressed='true'] {
-        background: var(--lav);
-        color: #211833;
-        transform: translateY(1px);
-      }
-      #effects button[data-shortcut]::after {
-        top: 4px;
-        left: 5px;
-        font-size: 12px;
-        min-width: 17px;
-        height: 16px;
-      }
-      @media (max-width: 950px) {
-        #effects {
-          gap: 7px;
-        }
-        #effects .label {
-          padding-left: 0;
-          font-size: 15px;
-        }
-      }
-      @media (max-width: 720px) {
-        #effects {
-          gap: 5px;
-          margin-top: 10px;
-        }
-        #effects .label {
-          flex-direction: column;
-          align-items: flex-start;
-          justify-content: center;
-          gap: 0;
-          font-size: 12px;
-        }
-        #effects small {
-          font-size: 11px;
-          margin: 0;
-        }
-        #effects button {
-          flex-direction: column;
-          min-height: 56px;
-          padding: 0 2px;
-          gap: 3px;
-          font-size: 13px;
-        }
-        #effects button[data-shortcut]::after {
-          left: 2px;
-          font-size: 10px;
-          min-width: 12px;
-          height: 14px;
-        }
-      }
-      @media (max-width: 450px) {
-        #effects {
-          gap: 4px;
-        }
-        #effects .label {
-          font-size: 11px;
-        }
-        #effects small {
-          font-size: 10px;
+        *,
+        ::before,
+        ::after {
+          animation: none !important;
+          transition: none !important;
         }
       }
     </style>
   </head>
   <body>
     <main>
-      <header>
-        <div class="brand">
-          <a href="/" aria-label="Paczki"
-            ><svg viewBox="0 0 34 33" aria-hidden="true">
-              <path fill="#c1afff" d="M0 8 17 0l17 8-17 8zM0 12l17 8 17-8v6l-17 8L0 18z" />
-              <path fill="#c1afff" d="M0 22l17 8 17-8v3l-17 8L0 25z" />
-            </svg>
-            paczka</a
-          ><span class="mode">Na skos</span>
-        </div>
-        <div class="flex">
-          <button class="clear" data-jezyk title="English version">EN</button>
-          <button id="keys" disabled aria-pressed="false">Klawisze</button>
-          <button id="help" class="clear" aria-label="Jak grać?"><span class="wide">Jak grać?</span></button
-          ><button id="wav" disabled aria-label="Zapisz WAV">
-            <span><span class="wide">Zapisz </span>WAV</span>
-          </button>
-        </div>
-      </header>
-      <p id="loading" role="status">Szukam fragmentów, które zagrają razem…</p>
+      <div id="loading">
+        <span class="sr" role="status">Szukam fragmentów, które zagrają razem…</span>
+      </div>
+      <div id="failed" role="alert" hidden></div>
       <div id="studio" hidden>
-        <section class="info">
+        <header>
+          <a class="logo" href="/" aria-label="Paczki"
+            ><svg viewBox="0 0 34 33" aria-hidden="true">
+              <path d="M0 8 17 0l17 8-17 8zM0 12l17 8 17-8v6l-17 8L0 18zM0 22l17 8 17-8v3l-17 8L0 25z" /></svg
+          ></a>
           <div class="sources">
-            <div class="source first">
+            <div class="source">
               <div class="art" aria-hidden="true"></div>
-              <div class="identity">
-                <div class="origin"><b>1</b><span class="stats"></span></div>
-                <h1 class="song" translate="no"></h1>
-              </div>
+              <h1 class="song sr" translate="no"></h1>
+              <span class="stats sr"></span>
               <select id="primary" aria-label="Pierwsza piosenka"></select>
             </div>
-            <span class="join" aria-hidden="true">×</span>
-            <div class="source second">
+            <div class="source">
               <div class="art" aria-hidden="true"></div>
-              <div class="identity">
-                <div class="origin"><b>2</b><span class="stats"></span></div>
-                <h2 class="song" translate="no"></h2>
-              </div>
+              <h2 class="song sr" translate="no"></h2>
+              <span class="stats sr"></span>
               <select id="other" aria-label="Połącz z drugą paczką"></select>
             </div>
           </div>
-          <div class="transport">
-            <div class="meter">
-              Pętla · 2 takty
-              <div id="beats" aria-hidden="true"></div>
+          <div id="spot">
+            <div id="name" aria-hidden="true"></div>
+            <p id="hint" role="status"></p>
+            <div id="recStatus" class="pill" hidden>
+              <i></i><span role="status" id="recText"></span><button id="cancel" aria-label="Anuluj"></button>
             </div>
-            <button id="play">Graj</button>
+            <div id="keybar" class="pill" hidden>
+              <span id="keyStatus" role="status"></span>
+              <button id="resetKeys" aria-label="Domyślne"></button><button id="doneKeys" aria-label="Gotowe"></button>
+            </div>
           </div>
-        </section>
-        <div id="keybar" hidden>
-          <span id="keyStatus" role="status"></span>
-          <div class="flex">
-            <button id="resetKeys">Domyślne</button><button id="doneKeys">Gotowe</button>
+          <button id="more" aria-label="Więcej" aria-expanded="false" aria-controls="menu"></button>
+          <div id="menu" hidden>
+            <button id="reel"><span>Zrób rolkę</span></button>
+            <button id="saveLive"><span>Ostatnie 30 s</span></button>
+            <button id="wav"><span>Zapisz WAV</span></button>
+            <button id="keys" aria-pressed="false"><span>Klawisze</span></button>
+            <button id="help"><span>Jak grać?</span></button>
+            <a id="editor"><span>Edytor GRAJ</span></a>
+            <button id="language" data-jezyk><span>English version</span></button>
           </div>
-        </div>
+        </header>
         <div class="deck">
+          <canvas id="field" aria-hidden="true"></canvas>
           <div id="matrix" role="group" aria-label="Wybór fragmentów"></div>
-          <div id="effects" role="group" aria-label="Efekty">
-            <div class="label">Efekty<small>trzymaj</small></div>
-          </div>
+          <div id="effects" role="group" aria-label="Efekty"></div>
         </div>
-        <div id="recStatus" hidden>
-          <span role="status" id="recText"></span><button id="cancel">Anuluj · Esc</button>
-        </div>
-        <div class="actions">
-          <div class="version">
-            <span class="wide">Wersja</span>
-            <div>
-              <button id="a" aria-label="Wersja A">A</button><button id="b" aria-label="Wersja B">B</button>
+        <div class="bar">
+          <div class="left">
+            <div class="maps">
+              <button id="a" class="map" aria-label="Wersja A"></button>
+              <button id="b" class="map" aria-label="Wersja B"></button>
+            </div>
+            <div class="dna">
+              <div class="steps">
+                <i style="--i: 0"></i><i style="--i: 1"></i><i style="--i: 2"></i><i style="--i: 3"></i
+                ><i style="--i: 4"></i>
+                <input type="range" min="0" max="4" value="0" id="dna" aria-label="DNA" />
+              </div>
             </div>
           </div>
-          <div class="tools">
-            <label class="dna"
-              >DNA <input type="range" min="0" max="4" value="0" id="dna" /><output for="dna"></output
-            ></label>
+          <div class="transport">
+            <div id="beats" aria-hidden="true"></div>
+            <button id="play" aria-label="Graj"></button>
           </div>
-          <div class="flex">
-            <button id="auto" aria-pressed="false" title="Automatycznie zmieniaj pady w rytmie">Auto</button>
-            <button id="undo" class="clear" aria-label="Cofnij"><span class="wide">Cofnij</span></button
-            ><button id="shuffle">Pomieszaj</button>
+          <div class="right">
+            <button id="auto" aria-label="Auto" aria-pressed="false"></button>
+            <button id="undo" aria-label="Cofnij"></button>
+            <button id="shuffle" aria-label="Pomieszaj"></button>
           </div>
         </div>
-        <footer>
-          <div>
-            <div id="transition" role="status"></div>
-            <p id="hint" role="status">
-              Graj na padach lub klawiaturze. Trzymaj strzałki, żeby dodać efekt. Shift + klawisz albo Shift +
-              klik wycisza i włącza ścieżkę.
-            </p>
-            <p id="note"></p>
-            <div class="meta"><a href="/">Biblioteka</a><a id="editor">Edytor GRAJ ↗</a></div>
-          </div>
-          <div class="flex saves">
-            <button id="reel" title="Pionowe wideo z ostatnich 30 sekund gry: TikTok, Reels, Shorts">Zrób rolkę</button>
-            <button id="saveLive" title="Pobierz ostatnie 30 sekund gry jako WAV">↶ Ostatnie 30 s</button>
-          </div>
-        </footer>
       </div>
     </main>
-    <dialog>
-      <h2>Na skos</h2>
-      <p>
-        Każda kolumna to dwa takty z innego miejsca w utworze. Kliknij czas, żeby zagrać wszystkie
-        niezablokowane ścieżki z tego miejsca.
-      </p>
-      <p>
-        <b>Narysuj swój miks.</b> Przeciągnij po padach od góry do dołu. Każdy rząd gra jeden fragment. Nazwa
-        instrumentu wycisza go, a kłódka chroni Twój wybór podczas mieszania.
-      </p>
-      <p>
-        <b>Klawisze.</b> Shift + klawisz padu lub pętli wycisza cały rząd. Powtórz, żeby go włączyć. Tak samo
-        działa Shift + klik. Żeby zmienić skrót, włącz „Klawisze”, kliknij pad albo przycisk i naciśnij
-        wybrany klawisz. Zajęty klawisz trafi do nowego przycisku. Backspace usuwa przypisanie. Wybierz
-        „Gotowe”, żeby znów grać.
-      </p>
-      <p>
-        <b>Efekty.</b> Działają, dopóki trzymasz przycisk pod padami albo strzałkę. ← puszcza muzykę od tyłu,
-        ↓ zatrzymuje ją jak taśmę, ↑ zabiera bas i dodaje echo, a → powtarza kawałek coraz szybciej. Gdy
-        puścisz, muzyka wraca równo w rytmie. ↑ możesz łączyć z każdą inną strzałką.
-      </p>
-      <p>
-        <b>Auto.</b> Zmienia po jednym padzie w rytmie utworu. Łączy dłuższe frazy z szybkimi przejściami
-        między wokalem i gitarą. Pomija wyciszone i zablokowane rzędy. Zagraj pad, żeby przejąć rząd na dwa
-        takty. Kliknij Auto ponownie, żeby zostawić bieżący miks.
-      </p>
-      <p>
-        <b>Loop.</b> Kliknij Loop w wybranym rzędzie. Pierwsze uderzenie w pad rozpoczyna nagrywanie. Każde
-        kolejne gra fragment od początku. Po dwóch taktach lub po kliknięciu „Zapisz” sekwencja pojawi się w
-        tym rzędzie. Przy wcześniejszym zapisie ostatni pad dogra do końca dwóch taktów. Esc anuluje nagranie.
-        Przycisk Loop i każda nowa pętla dostają wolny klawisz. Pętle są wspólne dla A i B.
-      </p>
-      <p>
-        <b>A i B</b> to dwa niezależne miksy. Przełączaj je w trakcie gry. Spacja uruchamia i zatrzymuje
-        pętlę. Miksy zapamiętuję w tej przeglądarce. „Zapisz WAV” pobiera dwa takty, a „Ostatnie 30 s”
-        zachowuje Twoją grę na żywo.
-      </p>
-      <p>
-        <b>Rolka.</b> Pograj, a potem kliknij „Zrób rolkę”. Dostaniesz pionowe wideo na TikToka, Reelsy albo
-        Shorts: ostatnie 30 sekund z padami, które świecą dokładnie wtedy, kiedy grały. Zaczyna się i
-        kończy równo z taktem.
-      </p>
-      <p>
-        <b>DNA</b> zmienia kolejność cięć i dodaje powtórki oraz odwrócone dźwięki. Kłódka chroni wybór padu.
-        Puste pola oznaczają brak wyraźnego dźwięku.
-      </p>
-      <p>
-        <b>Zmiana piosenki.</b> Kliknij tytuł lub okładkę. Numery nad kolumnami wskazują źródło. Druga
-        piosenka gra w tempie pierwszej. Podczas wczytywania nadal gra poprzedni miks, a magnetofon zachowuje
-        ostatnie 30 sekund.
-      </p>
+    <dialog aria-label="Jak grać?">
+      <p data-icon="pads">Rząd to instrument, kolumna to miejsce w piosence. Przeciągaj na skos.</p>
+      <p data-icon="play">Spacja gra i zatrzymuje.</p>
+      <p data-icon="line">Cały ten moment piosenki.</p>
+      <p data-icon="Drums">Wycisza rząd. Szybciej: Shift + klawisz.</p>
+      <p data-icon="lock">Zostaje przy mieszaniu.</p>
+      <p data-icon="dot">Nagrywa pętlę: graj w tym rzędzie przez dwa takty. Klik zapisuje wcześniej, Esc anuluje.</p>
+      <p data-icon="arrows">Trzymaj: ← od tyłu, ↓ taśma, ↑ odlot, → zacinka.</p>
+      <p data-icon="maps">Dwa osobne miksy.</p>
+      <p data-icon="dna">Tnie i przestawia dźwięki.</p>
+      <p data-icon="auto">Gra samo. Twój pad przejmuje rząd na dwa takty.</p>
+      <p data-icon="disc">Zmienia piosenkę albo dokłada drugą.</p>
+      <p data-icon="reel">Ostatnie 30 sekund jako rolka albo dźwięk.</p>
+      <p data-icon="keys">Zmienia skróty: kliknij przycisk, naciśnij klawisz. Backspace usuwa.</p>
       <form method="dialog"><button>Wracam do gry</button></form>
     </dialog>
     <script type="module" src="/web/skos.js"></script>

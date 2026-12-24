@@ -59,6 +59,12 @@ test('Nazwa i opis każdego efektu mają tłumaczenie', () => {
   assert.notEqual(english('Od tyłu'), english('Wstecz'), 'efekt i poziom DNA muszą się różnić');
 });
 
+test('Każdy komunikat ekranu Na skos ma tłumaczenie', () => {
+  const said = [...read('web/skos.js').matchAll(/(?:say|flash)\(\s*'([^']+)'(?:, true)?\)/g)].map((m) => m[1]);
+  assert.ok(said.length > 10, 'znalezione komunikaty: ' + said.length);
+  assert.deepEqual(missing(said), []);
+});
+
 test('Każdy krok samouczka ma tłumaczenie całego akapitu', () => {
   const source = read('web/graj-samouczek.js');
   const steps = [...source.matchAll(/say: (['`])(.+?)\1,\n/g)].map((m) => m[2].replace(/\$\{name\(\w\)\}/g, 'BAS'));
@@ -92,8 +98,9 @@ test('Teksty z liczbami, nazwami i tytułami', () => {
     'Usuń pętlę 2 · Wokal': 'Delete loop 2 · Vocals',
     'Usunąć pętlę 2 z rzędu „Wokal” z obu wersji?': 'Delete loop 2 from the “Vocals” row in both versions?',
     'Bas · pętla 1 · klawisz 7. Shift + 7 wycisza ścieżkę.': 'Bass · loop 1 · key 7. Shift + 7 mutes the track.',
-    'Bas · nagrywam (3). Kliknij „Zapisz” lub graj do końca dwóch taktów.':
-      'Bass · recording (3). Click “Save” or play on until the two bars end.',
+    'Bas · nagrywam (3)': 'Bass · recording (3)',
+    'Nagraj pętlę · Bębny': 'Record a loop · Drums',
+    'Wycisz Bębny · naciśnij klawisz': 'Mute Drums · press a key',
     'Bas · wyciszono.': 'Bass · muted.',
     'Wczytuję Moja piosenka × Druga…': 'Loading Moja piosenka × Druga…',
     'Rolka 42%': 'Reel 42%',

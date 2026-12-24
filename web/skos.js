@@ -22,34 +22,34 @@ import {
 import { EFFECTS, heard, place, speed } from './efekty-logika.js';
 import { Effects, dress } from './efekty.js';
 import { cover } from './okladka.js';
+import { icon } from './ikony.js';
 import { tr } from './jezyk.js';
 import { connectTape, downloadFile, downloadWav } from './magnetofon.js';
 import { Dziennik } from './rolka-logika.js';
 import { longEnough, makeReel } from './rolka.js';
+import { loopBars, mod, scramble } from './pole-logika.js';
+import { Field, barsOf, listen } from './pole.js';
+import {
+  bindMenu,
+  drawIcons,
+  drawMap,
+  flash,
+  hideLetters,
+  moveMap,
+  say,
+  shake,
+  showLetters,
+  showNames,
+  tap,
+} from './skos-ekran.js';
 
 const $ = (s) => document.querySelector(s),
   matrix = $('#matrix'),
   play = $('#play'),
-  hint = $('#hint');
-const glyphs = {
-  help: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M9 9a3 3 0 1 1 5 2q-2 1-2 3M12 17v.1',
-  wav: 'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
-  play: 'M6 4v16l13-8z',
-  stop: 'M5 5h14v14H5z',
-  undo: 'M9 4 3 10l6 6M3 10h11q7 0 7 6v3',
-  shuffle: 'M3 6h3c6 0 6 12 12 12h3m-3-3 3 3-3 3M3 18h3q2 0 4-3m4-6q2-3 4-3h3m-3-3 3 3-3 3',
-  time: 'M12 3v17m-6-6 6 6 6-6',
-  mute: 'M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6m3-9q5 6 0 12',
-  off: 'M3 9h4l5-4v14l-5-4H3zM16 9l6 6m-6 0 6-6',
-  lock: 'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3',
-  open: 'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0M12 14v3',
-  reel: 'M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2M10 9v6l5-3z',
-};
-function icon(name) {
-  return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + glyphs[name] + '"/></svg>';
-}
-for (const id of ['help', 'wav', 'undo', 'shuffle', 'play', 'reel'])
-  $('#' + id).insertAdjacentHTML('afterbegin', icon(id));
+  calm = matchMedia('(prefers-reduced-motion: reduce)');
+drawIcons();
+showNames();
+bindMenu();
 
 let jid = location.pathname.split('/').pop();
 let other = new URLSearchParams(location.search).get('other') || '';
@@ -65,8 +65,7 @@ const labels = {
 };
 const dnaLabels = ['Oryginał', 'Powtórki', 'Zamiana', 'Wstecz', 'Rozsypka'];
 const beat = $('#beats');
-beat.innerHTML = '<i></i>'.repeat(8);
-let rows, names, pack, mixes, key, frames, rate, count;
+let rows, names, times, shapes, pack, mixes, key, frames, rate, count;
 let recording = null,
   mapping = false,
   target = null,
@@ -76,7 +75,6 @@ let side = 0,
   running = false,
   started = 0,
   master,
-  raf,
   gesture,
   tape,
   recorder, // ta sama taśma, gdy jest już gotowa
@@ -90,7 +88,8 @@ const pads = [],
   tracks = [];
 let effect = null, // efekt zmieniający czas, który teraz słychać
   switched = 0, // kiedy ostatnio przełączył głosy
-  clicked = null; // co ostatnio kliknięto
+  clicked = null, // co ostatnio kliknięto
+  drawn = null; // poziom DNA, dla którego narysowano fale
 // Najbliższa chwila, w której można przełączyć dźwięk.
 const soon = () => Math.max(started, switched, ctx.currentTime + 0.008);
 const effects = new Effects($('#effects'), {
@@ -99,8 +98,9 @@ const effects = new Effects($('#effects'), {
   change: switchEffect,
   play: start,
   note: noteEffects,
-  hint: (text) => (hint.textContent = text),
+  hint: say,
 });
+const field = new Field($('#field'), $('.deck'), wake);
 
 function unpack(info, bytes) {
   const pcm = new Int16Array(bytes);
@@ -136,79 +136,43 @@ function drawMatrix({ parts, columns }) {
   pads.length = tracks.length = 0;
   gesture = null;
   names = parts.map((p) => labels[p]);
-  matrix.style.setProperty('--rows', Math.max(4, parts.length));
-  const times = columns.map((col) => fmtTime(col.at));
+  times = columns.map((col) => fmtTime(col.at));
+  matrix.style.setProperty('--rows', parts.length);
   matrix.style.setProperty('--cols', count);
-  matrix.innerHTML =
-    '<div class="label">Fragment</div>' +
-    times
-      .map(
-        (t, c) =>
-          '<button class="head ' +
-          (other ? (columns[c].source ? 'second' : 'first') : '') +
-          '" data-col="' +
-          c +
-          '" title="Zagraj fragment od ' +
-          t +
-          '">' +
-          (other ? '<b aria-hidden="true">' + (columns[c].source + 1) + '</b>' : icon('time')) +
-          t +
-          '</button>',
-      )
-      .join('') +
-    '<div class="bank-label">Pętle</div><div></div>' +
-    rows
-      .map((row, r) => {
-        const color = partInfo(partOf(parts[r])).color;
-        return (
-          '<div class="track" style="--c:' +
-          color +
-          '"><button class="mute"></button><button class="lock"></button></div>' +
-          row
-            .map(
-              (clip, c) =>
-                '<button class="pad" aria-label="' +
-                names[r] +
-                ' ' +
-                times[c] +
-                '" data-r="' +
-                r +
-                '" data-c="' +
-                c +
-                '" style="--c:' +
-                color +
-                '"' +
-                (clip ? '' : ' disabled') +
-                '>' +
-                (clip ? wave(scene.rows[r].peaks[c]) : '–') +
-                '</button>',
-            )
-            .join('') +
-          '<div class="bank" style="--c:' +
-          color +
-          '"></div>' +
-          '<button class="record" aria-label="Loop · ' +
-          names[r] +
-          '" title="Nagraj sekwencję · ' +
-          names[r] +
-          '">Loop</button>'
-        );
-      })
-      .join('');
-  if (other) {
-    for (const el of matrix.querySelectorAll('[data-col],.pad')) {
-      const col = columns[+(el.dataset.col ?? el.dataset.c)];
-      const title = songs.get(col.source ? other : jid).title;
-      const label = el.getAttribute('aria-label') || el.title;
-      el.title = label + ' · ' + title;
-      el.setAttribute('aria-label', el.title);
-    }
+  const songOf = (c) => songs.get(columns[c].source ? other : jid);
+  const head = (at, c) => {
+    const { duration = columns.at(-1).at + (2 * frames) / rate } = songOf(c);
+    const [from, size] = [at, frames / rate].map((x) => ((100 * x) / duration).toFixed(1) + '%');
+    return `<button class="head" data-col="${c}" style="--from: ${from}; --size: ${size}">${
+      other ? `<span class="mini">${cover(songOf(c))}</span>` : ''
+    }<i></i></button>`;
+  };
+  const pad = (clip, r, c) =>
+    `<button class="pad${clip ? '' : ' empty'}" data-r="${r}" data-c="${c}"${clip ? '' : ' disabled'}></button>`;
+  const line = (row, r) => `
+    <div class="track" style="--c: ${colorOf(parts[r])}">
+      <button class="mute">${icon(parts[r])}</button>
+      <button class="lock">${icon('open', 'loose')}${icon('lock', 'shut')}</button>
+    </div>
+    ${row.map((clip, c) => pad(clip, r, c)).join('')}
+    <div class="bank"></div>
+    <button class="record"><i></i>${ring}</button>`;
+  const heads = columns.map((col, c) => head(col.at, c)).join('');
+  matrix.innerHTML = '<div></div>' + heads + '<div class="bank-label"></div><div></div>' + rows.map(line).join('');
+  for (const el of matrix.querySelectorAll('.head, .pad')) {
+    const c = +(el.dataset.col ?? el.dataset.c);
+    const label = el.dataset.col ? 'Zagraj fragment od ' + times[c] : names[el.dataset.r] + ' ' + times[c];
+    el.setAttribute('aria-label', label + (other ? ' · ' + songOf(c).title : ''));
   }
   pads.push(...matrix.querySelectorAll('.pad'));
   tracks.push(...matrix.querySelectorAll('.track'));
+  for (const id of ['a', 'b']) drawMap($('#' + id), parts.map(colorOf), count);
 }
+const colorOf = (part) => partInfo(partOf(part)).color;
+const ring =
+  '<svg viewBox="0 0 38 38" aria-hidden="true"><circle cx="19" cy="19" r="16" pathLength="100"/></svg>';
 
-// Kształt fali: 76 słupków 0..1, wspólny dla padów na ekranie i w rolce.
+// Kształt fali w rolce: 76 słupków 0..1.
 function peaksOf(clip) {
   const peaks = [],
     left = clip.getChannelData(0),
@@ -223,17 +187,10 @@ function peaksOf(clip) {
   return peaks.map((v) => (v / max) ** 0.75);
 }
 
-function wave(peaks) {
-  return (
-    '<svg viewBox="0 0 228 60" preserveAspectRatio="none" aria-hidden="true">' +
-    peaks
-      .map((v, i) => {
-        const h = 1 + 28 * v;
-        return '<rect x="' + 3 * i + '" y="' + (30 - h) + '" width="2.15" height="' + 2 * h + '" rx="1"/>';
-      })
-      .join('') +
-    '</svg>'
-  );
+// Słupki fragmentu albo nagranej pętli na ekranie, już po zmianie DNA.
+function barsAt(r, c) {
+  const clip = (col) => scramble(shapes[r][col], state().dna);
+  return c < count ? clip(c) : loopBars(rows[r][c], frames, clip);
 }
 
 function restoreTools(saved) {
@@ -285,10 +242,9 @@ function drawLoops() {
       p.dataset.binding = 'pad-' + r + '-' + c;
       const number = c - count + 1;
       p.setAttribute('aria-label', names[r] + ' · Pętla ' + number);
-      p.innerHTML = '<span>↻' + number + '</span>' + wave(peaksOf(loopBuffer(r, loop, 0)));
       const remove = document.createElement('button');
       remove.className = 'remove';
-      remove.textContent = '×';
+      remove.innerHTML = icon('close');
       remove.setAttribute('aria-label', 'Usuń pętlę ' + number + ' · ' + names[r]);
       remove.onclick = () => removeLoop(r, c);
       tile.append(p, remove);
@@ -297,8 +253,9 @@ function drawLoops() {
     max = Math.max(max, bank.childElementCount);
   });
   matrix.classList.toggle('has-loops', max > 0);
-  matrix.style.setProperty('--bank-width', max > 1 ? 'clamp(90px,22vw,210px)' : 'clamp(48px,11vw,137px)');
+  matrix.style.setProperty('--bank', max > 1 ? 'clamp(84px, 21vw, 260px)' : 'clamp(44px, 11vw, 150px)');
   pads.splice(0, pads.length, ...matrix.querySelectorAll('.pad'));
+  field.setPads(pads);
 }
 function removeLoop(r, c) {
   if (
@@ -320,7 +277,7 @@ function removeLoop(r, c) {
   drawLoops();
   showKeys();
   update();
-  hint.textContent = 'Usunięto pętlę. Oryginalne fragmenty są nadal dostępne.';
+  say('Usunięto pętlę. Oryginalne fragmenty są nadal dostępne.');
 }
 
 function showKeys() {
@@ -343,7 +300,9 @@ function setMapping(on) {
   document.body.classList.toggle('mapping', on);
   $('#keys').setAttribute('aria-pressed', on);
   $('#keybar').hidden = !on;
-  $('#keyStatus').textContent = 'Kliknij przycisk i naciśnij klawisz. Backspace usuwa skrót.';
+  $('#keyStatus').textContent = 'Kliknij przycisk, potem naciśnij klawisz.';
+  if (on) showLetters(true);
+  else hideLetters();
   showKeys();
   update();
 }
@@ -371,9 +330,9 @@ function editKeys(e) {
     const clear = ['Backspace', 'Delete'].includes(e.key);
     const moved = !clear && bindings[letter] && bindings[letter] !== target.dataset.binding;
     bindings = assignKey(bindings, target.dataset.binding, clear ? null : letter);
-    $('#keyStatus').textContent =
-      (clear ? 'Usunięto skrót.' : (moved ? 'Przeniesiono klawisz ' : 'Przypisano klawisz ') + letter + '.') +
-      ' Wybierz kolejny przycisk lub kliknij „Gotowe”.';
+    $('#keyStatus').textContent = clear
+      ? 'Usunięto skrót.'
+      : (moved ? 'Przeniesiono klawisz ' : 'Przypisano klawisz ') + letter + '.';
     target = null;
     showKeys();
     save();
@@ -381,12 +340,13 @@ function editKeys(e) {
   }
   if (e.code === 'Space' && !e.target.matches('button,a')) {
     e.preventDefault();
-    if (!e.repeat) play.click();
+    if (!e.repeat) react(play), play.click();
     return;
   }
   if (!letter || !Object.hasOwn(bindings, letter)) return;
   e.preventDefault();
   if (e.repeat) return;
+  showLetters();
   const b = document.querySelector('[data-binding="' + bindings[letter] + '"]');
   if (!b) return;
   if (e.shiftKey && b.dataset.r !== undefined) {
@@ -394,8 +354,9 @@ function editKeys(e) {
     return;
   }
   if (b.disabled) return;
+  if (b.classList.contains('pad')) return choose(b);
+  react(b);
   if (b.dataset.fx) effects.press(e.code, b.dataset.fx);
-  else if (b.classList.contains('pad')) choose(b);
   else b.click();
 }
 function bindKeys() {
@@ -420,8 +381,7 @@ function bindKeys() {
       target = button;
       showKeys();
       $('#keyStatus').textContent =
-        (button.getAttribute('aria-label') || button.textContent.trim()) +
-        ' · wybierz klawisz lub naciśnij Backspace.';
+        (button.getAttribute('aria-label') || button.textContent.trim()) + ' · naciśnij klawisz';
     },
     true,
   );
@@ -445,51 +405,29 @@ function save() {
   try {
     localStorage.setItem(key, JSON.stringify({ mixes, side, loops, bindings, autoLoopKeys: true, effectKeys: true }));
   } catch {
-    $('#note').textContent = 'Brak miejsca na zapis w przeglądarce. Pobierz WAV przed wyjściem.';
+    say('Brak miejsca na zapis w przeglądarce. Pobierz WAV przed wyjściem.', true);
   }
 }
 
 function update(previousDuration) {
   const s = state();
+  const take = recording?.r ?? null;
+  const played = recording?.hits.at(-1)?.[1]; // pad uderzony w trakcie nagrywania pętli
+  const shown = {
+    picks: s.picks.map((c, r) => (r === take ? (played ?? c) : c)),
+    muted: s.muted.map((off, r) => off && !(r === take && played !== undefined)),
+    locks: s.locks,
+  };
   for (const p of pads) {
     const r = +p.dataset.r,
       c = +p.dataset.c;
-    const live = recording?.r === r && recording.hits.length;
-    const picked = live ? recording.hits.at(-1)[1] : s.picks[r];
-    if (c >= count && picked === c && p.getAttribute('aria-pressed') !== 'true') {
-      const tile = p.parentElement,
-        bank = tile.parentElement;
-      const left = tile.offsetLeft,
-        right = left + tile.offsetWidth;
-      if (left < bank.scrollLeft) bank.scrollLeft = left;
-      else if (right > bank.scrollLeft + bank.clientWidth) bank.scrollLeft = right - bank.clientWidth;
-    }
-    p.setAttribute('aria-pressed', picked === c);
-    p.classList.toggle('armed', recording?.r === r && c < count);
-    if (c >= count) p.disabled = !!recording && recording.r === r;
-    p.classList.toggle('off', !live && s.muted[r]);
-    p.classList.toggle('frozen', s.locks[r]);
+    const picked = shown.picks[r] === c;
+    if (c >= count && picked && p.getAttribute('aria-pressed') !== 'true') reveal(p.parentElement);
+    p.setAttribute('aria-pressed', picked);
+    if (c >= count) p.disabled = r === take;
     p.setAttribute('aria-disabled', (!mapping && s.locks[r]) || p.disabled);
   }
-  tracks.forEach((track, r) => {
-    const [m, l] = track.children;
-    m.disabled = l.disabled = recording?.r === r;
-    const rec = matrix.querySelectorAll('.record')[r];
-    const active = recording?.r === r;
-    rec.disabled = !!pending || (!mapping && (s.locks[r] || (!!recording && !active)));
-    rec.classList.toggle('active', active);
-    rec.setAttribute('aria-pressed', active);
-    rec.textContent = active ? (recording.hits.length ? 'Zapisz' : 'Czekam') : 'Loop';
-    rec.setAttribute('aria-label', rec.textContent + ' · ' + names[r]);
-    m.innerHTML = icon(s.muted[r] ? 'off' : 'mute') + names[r];
-    l.innerHTML = icon(s.locks[r] ? 'lock' : 'open');
-    m.setAttribute('aria-pressed', s.muted[r]);
-    l.setAttribute('aria-pressed', s.locks[r]);
-    m.title = (s.muted[r] ? 'Włącz ' : 'Wycisz ') + names[r];
-    l.title = (s.locks[r] ? 'Odblokuj ' : 'Zablokuj ') + names[r];
-    m.setAttribute('aria-label', m.title);
-    l.setAttribute('aria-label', l.title);
-  });
+  tracks.forEach((track, r) => updateTrack(track, r));
   $('#a').setAttribute('aria-pressed', side === 0);
   $('#b').setAttribute('aria-pressed', side === 1);
   $('#undo').disabled = !mapping && (!!recording || !undo[side].length);
@@ -505,12 +443,42 @@ function update(previousDuration) {
     (!!recording || rows.every((row, i) => s.muted[i] || s.locks[i] || row.filter(Boolean).length < 2));
   $('#wav').disabled = !mapping && (!!recording || s.muted.every(Boolean));
   $('#dna').value = s.dna;
-  $('output').textContent = dnaLabels[s.dna];
-  document
-    .querySelectorAll('.head')
-    .forEach((el) => (el.disabled = !mapping && (!!recording || s.locks.every(Boolean))));
+  $('#dna').setAttribute('aria-valuetext', tr(dnaLabels[s.dna]));
+  for (const el of matrix.querySelectorAll('.head')) {
+    el.disabled = !mapping && (!!recording || s.locks.every(Boolean));
+    el.classList.toggle('whole', shown.picks.every((c, r) => shown.muted[r] || c === +el.dataset.col));
+  }
+  if (drawn !== s.dna) field.reshape();
+  drawn = s.dna;
+  field.follow(shown, take);
+  mixes.forEach((mix, i) => moveMap($(i ? '#b' : '#a'), mix, count));
   save();
   if (running) sync(previousDuration);
+}
+// Przewiń nagrane pętle tak, żeby było widać tę, która gra.
+function reveal(tile) {
+  const bank = tile.parentElement;
+  const left = tile.offsetLeft,
+    right = left + tile.offsetWidth;
+  if (left < bank.scrollLeft) bank.scrollLeft = left;
+  else if (right > bank.scrollLeft + bank.clientWidth) bank.scrollLeft = right - bank.clientWidth;
+}
+function updateTrack(track, r) {
+  const { muted, locks } = state();
+  const [m, l] = track.children;
+  const rec = matrix.querySelectorAll('.record')[r];
+  const active = recording?.r === r;
+  const taking = active && recording.hits.length > 0;
+  m.disabled = l.disabled = active;
+  m.setAttribute('aria-pressed', muted[r]);
+  l.setAttribute('aria-pressed', locks[r]);
+  m.setAttribute('aria-label', (muted[r] ? 'Włącz ' : 'Wycisz ') + names[r]);
+  l.setAttribute('aria-label', (locks[r] ? 'Odblokuj ' : 'Zablokuj ') + names[r]);
+  rec.disabled = !!pending || (!mapping && (locks[r] || (!!recording && !active)));
+  rec.classList.toggle('active', active);
+  rec.classList.toggle('taking', taking);
+  rec.setAttribute('aria-pressed', active);
+  rec.setAttribute('aria-label', (taking ? 'Zapisz' : active ? 'Czekam' : 'Nagraj pętlę') + ' · ' + names[r]);
 }
 
 function loopBuffer(i, loop, dna) {
@@ -546,7 +514,7 @@ function toggleRecord(r) {
   effects.clear(); // pętla zapamiętuje same uderzenia
   recording = { r, hits: [], start: null, phase: 0 };
   $('#recStatus').hidden = false;
-  $('#recText').textContent = names[r] + ' · zagraj pierwszy pad w tym rzędzie. Masz dwa takty.';
+  $('#recText').textContent = names[r] + ' · zagraj w tym rzędzie';
   update();
 }
 function strike(c) {
@@ -571,11 +539,7 @@ function strike(c) {
     return;
   }
   addHit(take.hits, at, c);
-  $('#recText').textContent =
-    names[take.r] +
-    ' · nagrywam (' +
-    take.hits.length +
-    '). Kliknij „Zapisz” lub graj do końca dwóch taktów.';
+  $('#recText').textContent = names[take.r] + ' · nagrywam (' + take.hits.length + ')';
   replaceVoice(take.r, 'hit', soundAt(take.r, c), when, 0, 0.005, c);
   update();
 }
@@ -589,7 +553,7 @@ function finishRecording(cancel) {
   const { r, hits, phase } = take;
   matrix.querySelectorAll('.record')[r].style.removeProperty('--progress');
   if (cancel || !hits.length) {
-    hint.textContent = 'Nagranie anulowane.';
+    say('Nagranie anulowane.');
   } else {
     remember();
     const c = rows[r].push({ phase, hits }) - 1;
@@ -600,13 +564,15 @@ function finishRecording(cancel) {
     state().muted[r] = false;
     drawLoops();
     showKeys();
-    hint.textContent =
+    say(
       names[r] +
-      ' · pętla ' +
-      (c - count + 1) +
-      (letter
-        ? ' · klawisz ' + letter + '. Shift + ' + letter + ' wycisza ścieżkę.'
-        : ' · brak wolnych klawiszy. Zmień przypisania w „Klawiszach”.');
+        ' · pętla ' +
+        (c - count + 1) +
+        (letter
+          ? ' · klawisz ' + letter + '. Shift + ' + letter + ' wycisza ścieżkę.'
+          : ' · brak wolnych klawiszy. Zmień przypisania w „Klawiszach”.'),
+    );
+    field.hit(r, c);
   }
   update();
 }
@@ -687,7 +653,7 @@ function replaceVoice(i, id, buffer, time, offset, fade = 0.005, c = state().pic
     }
     src.connect(gain).connect(master);
     src.start(time, at.offset);
-    voices[i] = { id, src, gain, buffer, c };
+    voices[i] = { id, src, gain, buffer, c, start: time - offset };
   }
 }
 let auto = false,
@@ -719,11 +685,10 @@ function toggleAuto() {
     remember();
     if (running) resetAuto();
     else start();
-    hint.textContent =
-      'Auto gra w rytmie. Zagraj pad, żeby przejąć rząd na dwa takty, albo zablokuj go kłódką.';
+    say('Auto gra w rytmie. Zagraj pad, żeby przejąć rząd na dwa takty, albo zablokuj go kłódką.');
   } else {
     clearTimeout(autoTimer);
-    hint.textContent = running ? 'Auto wyłączone. Miks gra dalej.' : 'Auto wyłączone.';
+    say(running ? 'Auto wyłączone. Miks gra dalej.' : 'Auto wyłączone.');
   }
 }
 function advanceAuto(step) {
@@ -733,24 +698,77 @@ function advanceAuto(step) {
   const move = autoMove(step, names, rows, state(), memory);
   if (!move) return;
   state().picks[move.r] = move.c;
+  field.hit(move.r, move.c, 0.6);
   update();
 }
 
-function frame() {
-  if (!running) return;
-  const part = (time) => ((((time - started) * rate) / frames) % 1 + 1) % 1;
-  const now = Math.max(started, ctx.currentTime);
-  const fraction = part(now);
-  // Kreska pokazuje miejsce, które słychać, a kropki u góry prawdziwy beat.
-  matrix.style.setProperty('--pos', part(heard(effect, now)) * 100 + '%');
-  for (let i = 0; i < 8; i++) beat.children[i].classList.toggle('lit', i === Math.floor(fraction * 8));
-  if (recording?.hits.length) {
-    const progress = Math.max(0, ((ctx.currentTime - recording.start) * rate) / frames);
-    if (progress >= 1) finishRecording(false);
-    else
-      matrix.querySelectorAll('.record')[recording.r].style.setProperty('--progress', progress * 100 + '%');
-  }
-  raf = requestAnimationFrame(frame);
+// Co słychać w każdym rzędzie w tej chwili. Z tego rusza się obraz.
+function hearing() {
+  // Dźwięk dociera do uszu chwilę po zegarze, a w słuchawkach bezprzewodowych nawet 0,2 s.
+  const late = Math.min(0.3, ctx.outputLatency || 0);
+  const now = Math.max(started, ctx.currentTime - late);
+  const at = heard(effect, now);
+  const pace = effect?.id === 'tape' && now > effect.at ? speed(effect, now) : 1;
+  const whole = frames / rate;
+  return {
+    beat: Math.floor(mod((now - started) / whole, 1) * 8),
+    rows: rows.map((_, r) => {
+      const v = voices[r];
+      return v ? { ...listen(v.buffer), pos: mod((at - v.start) / whole, 1), power: pace } : null;
+    }),
+    speed: pace,
+    turn: effect?.id === 'back' ? -1 : pace,
+    kick: effect?.id === 'stutter' && now > effect.at ? Math.exp(-28 * (at - effect.from)) : 0,
+    lift: !!effects.lift,
+  };
+}
+
+let raf = 0,
+  seen = 0;
+const disc = { angle: 0, speed: 0 };
+// Obraz odświeża się tylko wtedy, gdy coś gra albo się rusza.
+function wake() {
+  raf ||= requestAnimationFrame(frame);
+}
+function frame(stamp) {
+  raf = 0;
+  const live = running ? hearing() : null;
+  const dt = Math.min(0.05, (stamp - seen) / 1000);
+  seen = stamp;
+  showBeat(live?.beat ?? -1);
+  if (recording?.hits.length) showTake();
+  const spinning = spin(dt, live);
+  const moving = field.draw(stamp / 1000, live);
+  field.rows.forEach(({ level }, r) => pulse(tracks[r].firstElementChild.firstElementChild, 0.26 * level));
+  if (running || spinning || moving) wake();
+}
+// Ikona instrumentu rośnie z głośnością swojego rzędu.
+function pulse(el, amount) {
+  const scale = amount > 0.004 ? (1 + amount).toFixed(3) : '';
+  if (el.style.scale !== scale) el.style.scale = scale;
+}
+
+function showBeat(i) {
+  const now = beat.querySelector('.lit');
+  if (now === (beat.children[i] ?? null)) return;
+  now?.classList.remove('lit');
+  beat.children[i]?.classList.add('lit');
+}
+function showTake() {
+  const progress = Math.max(0, ((ctx.currentTime - recording.start) * rate) / frames);
+  if (progress >= 1) finishRecording(false);
+  else matrix.querySelectorAll('.record')[recording.r].style.setProperty('--progress', progress * 100);
+}
+// Płyty kręcą się tak, jak gra muzyka: od tyłu w drugą stronę, a z taśmą zwalniają i stają.
+function spin(dt, live) {
+  if (calm.matches) return false;
+  const goal = live?.turn ?? 0;
+  disc.speed += (goal - disc.speed) * (1 - Math.exp(-dt * 7));
+  if (Math.abs(goal - disc.speed) < 0.004) disc.speed = goal;
+  disc.angle = mod(disc.angle + 200 * disc.speed * dt, 360);
+  const angle = disc.angle - 24 * (live?.kick ?? 0);
+  for (const art of document.querySelectorAll('.source:not(.empty) .art')) art.style.transform = `rotate(${angle}deg)`;
+  return disc.speed !== 0;
 }
 
 function start() {
@@ -769,9 +787,9 @@ function start() {
   running = true;
   if (auto) resetAuto();
   sync();
-  play.innerHTML = icon('stop') + 'Stop';
-  matrix.style.setProperty('--tick', '2px');
-  frame();
+  play.classList.add('on');
+  play.setAttribute('aria-label', 'Stop');
+  wake();
 }
 function stop() {
   running = false;
@@ -780,17 +798,15 @@ function stop() {
   effects.stop();
   effect = null;
   log.silence(ctx.currentTime);
-  cancelAnimationFrame(raf);
   for (const v of voices)
     if (v) {
       v.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.005);
       v.src.stop(ctx.currentTime + 0.04);
     }
   voices.length = 0;
-  matrix.style.removeProperty('--pos');
-  matrix.style.removeProperty('--tick');
-  for (const b of beat.children) b.classList.remove('lit');
-  play.innerHTML = icon('play') + 'Graj';
+  play.classList.remove('on');
+  play.setAttribute('aria-label', 'Graj');
+  wake();
 }
 play.onclick = () => (running ? stop() : start());
 function choose(p) {
@@ -799,9 +815,12 @@ function choose(p) {
     c = +p.dataset.c,
     s = state();
   if (s.locks[r]) {
-    hint.textContent = 'Odblokuj ścieżkę, żeby zmienić jej fragment.';
+    field.refuse(r);
+    shake(tracks[r].querySelector('.lock'));
+    say('Odblokuj ścieżkę, żeby zmienić jej fragment.');
     return;
   }
+  field.hit(r, c);
   if (recording?.r === r) {
     if (c < count) strike(c);
     return;
@@ -814,16 +833,41 @@ function choose(p) {
     s.muted[r] = false;
     update();
   }
-  hint.textContent = p.getAttribute('aria-label') + '. Kliknij kłódkę, żeby zachować ten fragment.';
+  say(p.getAttribute('aria-label'));
   start();
 }
 function toggleMute(r) {
   if (recording?.r === r) finishRecording(!recording.hits.length);
   tracks[r].querySelector('.mute').click();
 }
+// Rząd pod kursorem pokazuje swoją kłódkę.
+const approach = (r) => tracks.forEach((track, i) => track.classList.toggle('near', i === r));
+
+// Wciśnięty przycisk się ugina, a od tych, które zmieniają muzykę, idzie fala.
+const waves = { play: 1, shuffle: 1.2, auto: 0.8, undo: 0.6, a: 0.6, b: 0.6 };
+function react(b) {
+  if (mapping || b.disabled) return;
+  tap(b);
+  const power = waves[b.id] ?? (b.matches('.head, [data-fx]') ? 0.9 : 0);
+  if (power) field.splashFrom(b, power);
+}
 function bind() {
   bindKeys();
   $('#cancel').onclick = () => finishRecording(true);
+  document.addEventListener('pointerdown', (e) => {
+    const b = e.target.closest('button');
+    if (b && e.button === 0 && !b.matches('.pad')) react(b);
+  });
+  const deck = $('.deck');
+  deck.addEventListener('pointermove', (e) => field.point(e.clientX, e.clientY));
+  deck.addEventListener('pointerover', ({ target: el }) =>
+    approach(+(el.dataset.r ?? tracks.indexOf(el.closest('.track')))),
+  );
+  deck.addEventListener('pointerleave', () => {
+    field.leave();
+    approach(-1);
+  });
+  matrix.addEventListener('scroll', () => field.measure(), true);
   matrix.onpointerdown = (e) => {
     const p = e.target.closest('.pad');
     // Kolejny palec gra, gdy pierwszy trzyma efekt, ale nie wtedy, gdy inny już gra na padach.
@@ -859,16 +903,17 @@ function bindMatrix() {
       remember();
       state().muted[r] = !state().muted[r];
       update();
-      hint.textContent = state().muted.every(Boolean)
-        ? 'Wszystkie ścieżki są wyciszone. Kliknij nazwę, żeby ją włączyć.'
-        : names[r] + (state().muted[r] ? ' · wyciszono.' : ' · włączono.');
+      say(
+        state().muted.every(Boolean)
+          ? 'Wszystkie ścieżki są wyciszone.'
+          : names[r] + (state().muted[r] ? ' · wyciszono.' : ' · włączono.'),
+      );
     };
     l.onclick = () => {
       remember();
       state().locks[r] = !state().locks[r];
       update();
-      hint.textContent =
-        names[r] + (state().locks[r] ? ' · fragment zablokowany.' : ' · możesz znów zmieniać fragment.');
+      say(names[r] + (state().locks[r] ? ' · fragment zablokowany.' : ' · możesz znów zmieniać fragment.'));
     };
   });
 
@@ -877,14 +922,10 @@ function bindMatrix() {
       (el.onclick = () => {
         remember();
         selectColumn(state(), rows, c);
+        rows.forEach((_, r) => state().locks[r] || field.press(r));
         update();
         start();
-        hint.textContent =
-          'Fragment od ' +
-          el.lastChild.textContent +
-          (state().locks.some(Boolean)
-            ? ' z zachowaniem blokad.'
-            : '. Przeciągnij po skosie, żeby zrobić własną wersję.');
+        say('Fragment od ' + times[c] + (state().locks.some(Boolean) ? ' z zachowaniem blokad.' : '.'));
       }),
   );
 }
@@ -895,11 +936,12 @@ function bindControls() {
     shuffle(state(), rows);
     update();
     start();
-    hint.textContent = 'Nowy miks. Kliknij „Cofnij”, żeby wrócić do poprzedniego.';
+    say('Nowy miks.');
   };
   $('#dna').oninput = (e) => {
     remember();
     state().dna = +e.target.value;
+    flash(dnaLabels[state().dna]);
     update();
     start();
   };
@@ -908,7 +950,7 @@ function bindControls() {
       if (auto) toggleAuto();
       mixes[side] = JSON.parse(undo[side].pop());
       update();
-      hint.textContent = 'Przywrócono poprzedni miks.';
+      say('Przywrócono poprzedni miks.');
     }
   };
   ['a', 'b'].forEach(
@@ -916,7 +958,7 @@ function bindControls() {
       ($('#' + id).onclick = () => {
         side = i;
         update();
-        hint.textContent = 'Wersja ' + id.toUpperCase() + '. Zmiany dotyczą tylko tej wersji.';
+        say('Wersja ' + id.toUpperCase());
       }),
   );
 
@@ -940,15 +982,16 @@ function bindControls() {
   };
   $('#saveLive').onclick = async () => {
     if (!tape) {
-      hint.textContent = 'Najpierw zagraj kilka dźwięków.';
+      say('Najpierw zagraj kilka dźwięków.', true);
       return;
     }
     const rec = await tape;
-    hint.textContent = !rec
+    const answer = !rec
       ? 'Ta przeglądarka nie obsługuje magnetofonu.'
       : rec.save(pack.title)
         ? 'Zapisano ostatni fragment gry.'
         : 'Zagraj przez chwilę i spróbuj ponownie.';
+    say(answer, true);
   };
   $('#reel').onclick = saveReel;
 }
@@ -957,26 +1000,28 @@ function bindControls() {
 async function saveReel() {
   const take = (await tape)?.take();
   if (!take || !longEnough(take)) {
-    hint.textContent = 'Pograj chociaż 3 sekundy, a zrobię z tego rolkę.';
+    say('Pograj chociaż 3 sekundy, a zrobię z tego rolkę.', true);
     return;
   }
   const file = pack.title + ' - ' + tr('Na skos') + '.mp4'; // w trakcie można zmienić piosenkę
   const button = $('#reel'),
-    label = button.lastChild,
+    label = button.querySelector('span'),
     name = label.textContent;
   button.disabled = true;
-  hint.textContent = 'Robię rolkę z ostatnich sekund. Możesz grać dalej.';
+  say('Robię rolkę z ostatnich sekund. Możesz grać dalej.', true);
   try {
     const video = await makeReel(take, log.copy(), (part) => {
       label.textContent = 'Rolka ' + Math.round(100 * part) + '%';
+      $('#more').style.setProperty('--done', part);
     });
     downloadFile(video, file);
-    hint.textContent = 'Rolka gotowa. Jest w Pobranych.';
+    say('Rolka gotowa. Jest w Pobranych.', true);
   } catch (error) {
-    hint.textContent = 'Nie udało się zrobić rolki. ' + error.message;
+    say('Nie udało się zrobić rolki. ' + error.message, true);
   }
   label.textContent = name;
   button.disabled = false;
+  $('#more').style.removeProperty('--done');
 }
 
 $('#help').onclick = () => {
@@ -998,9 +1043,8 @@ function showSongs(second, shift) {
   for (const [i, song] of [pack, second].entries()) {
     const source = document.querySelectorAll('.source')[i];
     const title = song?.title ?? tr(songs.size > 1 ? 'Dodaj drugą piosenkę' : 'Brak drugiej paczki');
-    source.title = title;
     source.querySelector('.song').textContent = title;
-    source.querySelector('.art').innerHTML = song ? cover(song) : '+';
+    source.querySelector('.art').innerHTML = song ? cover(song) : icon('plus');
     source.classList.toggle('empty', !song);
     const tuning = i === 1 && shift ? ' · ' + (shift > 0 ? '+' : '') + shift + ' półt.' : '';
     source.querySelector('.stats').textContent = song
@@ -1011,10 +1055,8 @@ function showSongs(second, shift) {
         tuning
       : '';
   }
-  $('#note').textContent =
-    pack.steady === false || second?.steady === false
-      ? 'Zmienne tempo. Niektóre uderzenia mogą się rozchodzić.'
-      : '';
+  if (pack.steady === false || second?.steady === false)
+    say('Zmienne tempo. Niektóre uderzenia mogą się rozchodzić.', true);
 }
 
 async function loadAudio(first, second, signal) {
@@ -1053,10 +1095,17 @@ function install(first, guest, data) {
       art: cover(song),
     })),
   };
+  shapes = rows.map((row) => row.map((clip) => clip && barsOf(clip)));
   drawMatrix(data);
   showSongs(second, data.shift);
   key = 'skos1:' + JSON.stringify([pack.folder, second?.folder, data.columns]);
   mixes = [makeMix(rows), makeMix(rows, Math.floor(count / 2))];
+  drawn = null;
+  field.setRows(
+    data.parts.map((part) => ({ color: colorOf(part), beat: part === 'Drums' })),
+    pads,
+    barsAt,
+  );
   let saved = null;
   try {
     saved = JSON.parse(localStorage.getItem(key));
@@ -1081,10 +1130,9 @@ async function changeSongs(event) {
   const first = $('#primary').value;
   let guest = $('#other').value;
   if (first === guest) guest = jid;
-  const status = $('#transition');
   for (const item of document.querySelectorAll('.source')) item.removeAttribute('aria-busy');
   if (first === jid && guest === other) {
-    status.textContent = '';
+    say('');
     update();
     return;
   }
@@ -1093,7 +1141,7 @@ async function changeSongs(event) {
   const source = event.target.closest('.source');
   source.setAttribute('aria-busy', 'true');
   const title = [songs.get(first).title, songs.get(guest)?.title].filter(Boolean).join(' × ');
-  status.textContent = 'Wczytuję ' + title + '…';
+  say('Wczytuję ' + title + '…');
   update();
   let data;
   try {
@@ -1104,16 +1152,15 @@ async function changeSongs(event) {
     source.removeAttribute('aria-busy');
     $('#primary').value = jid;
     $('#other').value = other;
-    status.textContent = 'Nie udało się zmienić miksu. ' + error.message;
+    say('Nie udało się zmienić miksu. ' + error.message, true);
     update();
     return;
   }
   if (request.signal.aborted) return;
   pending = null;
   source.removeAttribute('aria-busy');
+  say('');
   install(first, guest, data);
-  status.textContent = '';
-  hint.textContent = 'Shift + klawisz albo Shift + klik wycisza i włącza ścieżkę.';
   const url = new URL(location.href);
   url.pathname = '/skos/' + jid;
   if (other) url.searchParams.set('other', other);
@@ -1136,10 +1183,10 @@ async function boot() {
   install(jid, other, data);
 }
 boot().catch((error) => {
-  const msg = $('#loading');
-  msg.textContent = error.message + ' ';
   const back = document.createElement('a');
   back.href = other ? '/skos/' + jid : '/';
   back.textContent = other ? 'Wróć do jednej paczki' : 'Wróć do biblioteki';
-  msg.append(back);
+  $('#failed').append(error.message, back);
+  $('#loading').hidden = true;
+  $('#failed').hidden = false;
 });

@@ -1,13 +1,7 @@
 // EFEKTY NA ŻYWO w Na skos: przyciski i dźwięk. Rytm efektów liczy efekty-logika.js.
 
 import { EFFECTS, Flow, Holds, mod, shape } from './efekty-logika.js';
-
-const glyphs = {
-  back: 'M11 6l-8 6 8 6zM21 6l-8 6 8 6z',
-  tape: 'M3 6v12M6 6v12M10 6v12M15 6v12M21 6v12',
-  lift: 'M4 20c8 0 12-5 12-15M11 9l5-5 5 5',
-  stutter: 'M3 6v12M9 6v12M14 6v12M18 6v12M21 6v12',
-};
+import { icon } from './ikony.js';
 
 // Przerobione pętle. Odwróconą liczymy raz, a z zacinki wystarczy ostatni kawałek.
 const ready = new WeakMap();
@@ -105,7 +99,7 @@ class Lift {
 }
 
 // Łączy przyciski, rytm i dźwięk. Ekran podaje w `studio`: soon(), grid() i change() jak w Flow,
-// play() – włącz granie, note(time) – zapisz w dzienniku rolki, hint(text) – podpowiedź pod padami.
+// play() – włącz granie, note(time) – zapisz w dzienniku rolki, hint(text) – opis dla czytnika ekranu.
 export class Effects {
   constructor(box, studio) {
     this.studio = studio;
@@ -122,9 +116,9 @@ export class Effects {
     box.insertAdjacentHTML(
       'beforeend',
       EFFECTS.map(
-        ({ id, name, tip }) =>
-          `<button data-fx="${id}" data-binding="fx-${id}" aria-pressed="false" title="${tip}">` +
-          `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${glyphs[id]}"/></svg>${name}</button>`,
+        ({ id, name }) =>
+          `<button data-fx="${id}" data-binding="fx-${id}" aria-pressed="false" aria-label="${name}">` +
+          `${icon(id)}</button>`,
       ).join(''),
     );
     this.buttons = [...box.querySelectorAll('[data-fx]')];

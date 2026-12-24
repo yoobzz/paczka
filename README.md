@@ -78,19 +78,19 @@ Język (polski albo angielski) PACZKA bierze z przeglądarki. Zmienisz go przyci
    (najdłużej trwa oddzielanie wokalu). W tym czasie nie zamykaj okna przeglądarki ani Maca.
 3. Gotowa paczka jest w **Pobrane > Sample packi > (tytuł) - Sample Pack**, a obok leży ten sam folder jako zip.
    Kliknij **Próbki** przy okładce, żeby odsłuchać dźwięki, otworzyć folder w Finderze lub pobrać ZIP.
-4. **Na skos**. Kliknij okładkę albo przycisk **Na skos**.
-   - Kliknij czas nad kolumną, żeby posłuchać dwóch taktów. Przeciągnij po padach, żeby każdy instrument grał z innego miejsca. Puste pole oznacza, że w tym fragmencie instrument jest za cichy albo go nie ma.
-   - Kliknij nazwę instrumentu, żeby go wyciszyć. Kłódka zachowuje wybór padu podczas mieszania. **Pomieszaj** zmienia pozostałe słyszalne ścieżki.
-   - Graj klawiszami widocznymi na padach. Pierwsze rzędy to `12345`, `QWERT`, `ASDFG` i `ZXCVB`. Żeby zmienić skrót, kliknij **Klawisze**, wybierz przycisk lub pad, wciśnij literę albo cyfrę i kliknij **Gotowe**. Zajęty klawisz przejdzie na nowy przycisk. Backspace usuwa przypisanie.
+4. **Na skos**. Kliknij okładkę albo przycisk **Na skos**. Na tym ekranie prawie nie ma napisów. Najedź na przycisk albo go dotknij, a jego nazwa i skrót pokażą się u góry.
+   - Rząd to instrument, a kolumna to inne miejsce piosenki. Przeciągnij po padach, żeby każdy instrument grał z innego miejsca. Kreska nad kolumną gra wszystkie instrumenty z tego miejsca. Mała kreseczka zamiast padu oznacza, że w tym fragmencie instrument jest za cichy albo go nie ma.
+   - Kliknij ikonę instrumentu, żeby go wyciszyć. Kłódka zachowuje wybór padu podczas mieszania. Pokazuje się, gdy najedziesz na rząd, a na telefonie widać ją zawsze. **Pomieszaj** (skrzyżowane strzałki) zmienia pozostałe słyszalne ścieżki.
+   - Graj klawiszami. Litery pokażą się na padach, gdy zaczniesz. Pierwsze rzędy to `12345`, `QWERT`, `ASDFG` i `ZXCVB`, a spacja gra i zatrzymuje. Żeby zmienić skrót, otwórz menu **•••**, wybierz **Klawisze**, kliknij przycisk lub pad i wciśnij literę albo cyfrę. Zajęty klawisz przejdzie na nowy przycisk. Backspace usuwa przypisanie.
    - **Efekty** działają, dopóki trzymasz przycisk pod padami albo strzałkę na klawiaturze. **←** puszcza muzykę od tyłu, **↓** zatrzymuje ją jak taśmę, **↑** zabiera bas i dodaje echo, a **→** powtarza kawałek coraz szybciej. Po puszczeniu muzyka wraca równo w rytmie. **↑** możesz łączyć z każdą inną strzałką. Efekty słychać w **Ostatnie 30 s** i w rolce, a **Zapisz WAV** pobiera pętlę bez nich. Podczas nagrywania pętli są wyłączone.
-   - Kliknij **Loop** przy wybranym instrumencie. Pierwsze uderzenie w pad w tym rzędzie rozpoczyna nagrywanie. Każde następne gra fragment od początku. Po dwóch taktach sekwencja pojawi się jako dodatkowy kafelek w tym samym rzędzie. **Zapisz** kończy nagrywanie wcześniej i pozwala ostatniemu padowi dograć do końca dwóch taktów. Esc anuluje nagranie.
-   - **Shift + klawisz** padu, pętli lub przycisku **Loop** wycisza cały rząd. Powtórz skrót, żeby włączyć go z tym samym wyborem. Tak samo działa **Shift + klik**.
-   - Możesz nagrać kilka pętli. Każda nowa pętla i każdy przycisk **Loop** dostają automatycznie wolny klawisz. Gdy zabraknie wolnych klawiszy, możesz przenieść wybrany skrót w trybie **Klawisze**. Pętle i skróty są wspólne dla A i B i zapisują się w tej przeglądarce dla wybranej paczki lub pary paczek. **×** usuwa nagranie z obu wersji.
-   - Suwak **DNA** przestawia, odwraca i powtarza kawałki całej pętli. **A** i **B** to dwa osobne miksy zapisywane lokalnie w przeglądarce.
-   - **Auto** zmienia po jednym padzie w rytmie, od spokojnych zmian co takt po szybkie przejścia między wokalem i gitarą. Zagraj własny pad, żeby przejąć ścieżkę na dwa takty. Auto pomija zablokowane i wyciszone rzędy. Podczas nagrywania pętli i przypisywania klawiszy wstrzymuje zmiany. Ponowne kliknięcie **Auto** pozostawia aktualny miks.
-   - Kliknij okładkę albo tytuł, żeby zmienić pierwszą lub drugą piosenkę. Numery i kolory nad kolumnami odpowiadają oznaczeniom piosenek. Wybierz **Bez drugiej piosenki**, żeby wrócić do jednej paczki. Podczas wczytywania nowej pary nadal gra poprzedni miks, a przejście zachowuje pozycję w dwóch taktach. Paczka dopasowuje tempo oraz przesuwa partie melodyczne o najkrótszy odstęp między wykrytymi tonacjami, uwzględniając równoległe dur i moll. Dopasowanie jest przybliżone. Przy zmiennym tempie lub różnych akordach słuchaj, które miejsca do siebie pasują.
-   - **Zapisz WAV** pobiera pętlę w stereo. **Ostatnie 30 s** zapisuje fragment gry na żywo z bieżącego ekranu. Działa również w GRAJ. Bufor działa również podczas zmian piosenek w trybie Na skos. Znika po odświeżeniu strony lub wyjściu z ekranu. Nagrywa tylko dźwięk aplikacji.
-   - **Zrób rolkę** zamienia ostatnie zagrane pętle (do 30 sekund) w film mp4 1080 × 1920, w którym pady świecą dokładnie wtedy, kiedy grały. Podczas robienia rolki możesz grać dalej.
+   - Czerwona kropka na końcu rzędu nagrywa pętlę. Pierwsze uderzenie w pad w tym rzędzie rozpoczyna nagrywanie. Każde następne gra fragment od początku. Po dwóch taktach pętla pojawi się jako dodatkowy, okrągły pad w tym samym rzędzie. Drugie kliknięcie kropki kończy nagrywanie wcześniej i pozwala ostatniemu padowi dograć do końca dwóch taktów. Esc albo **×** u góry anuluje nagranie.
+   - **Shift + klawisz** padu, pętli lub kropki wycisza cały rząd. Powtórz skrót, żeby włączyć go z tym samym wyborem. Tak samo działa **Shift + klik**.
+   - Możesz nagrać kilka pętli. Każda nowa pętla i każda kropka dostają automatycznie wolny klawisz. Gdy zabraknie wolnych klawiszy, możesz przenieść wybrany skrót. Pętle i skróty są wspólne dla obu miksów i zapisują się w tej przeglądarce dla wybranej paczki lub pary paczek. **×** na pętli usuwa ją z obu miksów.
+   - Dwie miniatury na dole to dwa osobne miksy, **A** i **B**. Suwak **DNA** obok nich przestawia, odwraca i powtarza kawałki całej pętli.
+   - **Auto** (ósemka) zmienia po jednym padzie w rytmie, od spokojnych zmian co takt po szybkie przejścia między wokalem i gitarą. Zagraj własny pad, żeby przejąć ścieżkę na dwa takty. Auto pomija zablokowane i wyciszone rzędy. Podczas nagrywania pętli i przypisywania klawiszy wstrzymuje zmiany. Ponowne kliknięcie pozostawia aktualny miks.
+   - Płyta u góry to piosenka. Kliknij ją, żeby zmienić piosenkę, albo kliknij plus, żeby dodać drugą. Małe płyty nad kolumnami pokazują, z której piosenki jest fragment. Wybierz **Bez drugiej piosenki**, żeby wrócić do jednej paczki. Podczas wczytywania nowej pary nadal gra poprzedni miks, a przejście zachowuje pozycję w dwóch taktach. Paczka dopasowuje tempo oraz przesuwa partie melodyczne o najkrótszy odstęp między wykrytymi tonacjami, uwzględniając równoległe dur i moll. Dopasowanie jest przybliżone. Przy zmiennym tempie lub różnych akordach słuchaj, które miejsca do siebie pasują.
+   - W menu **•••** są też zapisy. **Zapisz WAV** pobiera pętlę w stereo. **Ostatnie 30 s** zapisuje fragment gry na żywo z bieżącego ekranu. Działa również w GRAJ. Bufor działa również podczas zmian piosenek w trybie Na skos. Znika po odświeżeniu strony lub wyjściu z ekranu. Nagrywa tylko dźwięk aplikacji.
+   - **Zrób rolkę** (też w menu) zamienia ostatnie zagrane pętle (do 30 sekund) w film mp4 1080 × 1920, w którym pady świecą dokładnie wtedy, kiedy grały. Podczas robienia rolki możesz grać dalej.
 5. Otwórz **Graj**, żeby ułożyć cały utwór.
    - Na start kliknij duży przycisk **zrób za mnie** albo przejdź **samouczek** (przycisk na górze),
      który krok po kroku pokaże, jak zrobić bit.
@@ -156,9 +156,11 @@ Dotyczy to też rolek: Instagram i TikTok mogą wyciszyć rolkę zrobioną z cud
    Web Audio z bramkami na żywo w `graj-dzwiek.js`, taśma w `graj-tasma.js`. Zapis w localStorage przeglądarki.
 7. **Efekty w Na skos** (`web/efekty*.js`): od tyłu, taśma i zacinka zmieniają to, skąd każdy pad bierze dźwięk,
    więc wyciszanie i zmiana padów działają też w trakcie efektu. Rytm liczy `efekty-logika.js` bez przeglądarki.
-8. **Rolka** (`web/rolka*.js`, `paczka/rolka.py`): przeglądarka zapisuje, co i kiedy zagrało według zegara audio,
+8. **Fale w Na skos** (`web/pole*.js`): jedno płótno pod przyciskami. Rusza się według tego samego zegara i tych samych
+   dźwięków, które słychać, a w ciszy nie rysuje niczego. Ikony, nazwy i menu trzyma `web/skos-ekran.js`.
+9. **Rolka** (`web/rolka*.js`, `paczka/rolka.py`): przeglądarka zapisuje, co i kiedy zagrało według zegara audio,
    rysuje klatki w osobnych wątkach i wysyła je do lokalnego serwera, a ffmpeg skleja je z nagranym dźwiękiem.
-9. **Angielski** (`web/jezyk*.js`): kod jest po polsku, a słownik (`jezyk-en.js`, `jezyk-en-graj.js`)
+10. **Angielski** (`web/jezyk*.js`): kod jest po polsku, a słownik (`jezyk-en.js`, `jezyk-en-graj.js`)
    tłumaczy stronę, zanim się narysuje.
 
 Serwer: FastAPI na `127.0.0.1:8960` (inny port: zmienna `PACZKA_PORT`). Restart bez przerywania pracy:
