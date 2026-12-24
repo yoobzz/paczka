@@ -21,11 +21,10 @@ import {
 } from './skos-logika.js';
 import { icon } from './ikony.js';
 import { tr } from './jezyk.js';
-import { downloadFile, downloadWav } from './magnetofon.js';
+import { downloadWav } from './magnetofon.js';
 import { cover } from './okladka.js';
 import { Field } from './pole.js';
 import { loopBars, mod, scramble } from './pole-logika.js';
-import { longEnough, makeReel } from './rolka.js';
 import { Sound } from './skos-dzwiek.js';
 import {
   bindHelp,
@@ -40,6 +39,7 @@ import {
   tap,
 } from './skos-ekran.js';
 import { bindKeys, mapping, savedKeys, showKeys } from './skos-klawisze.js';
+import { bindTakes, pause, tick } from './skos-nagranie.js';
 import { drawSet, drawTakes, loadSong, makeDeck, paintRows, sceneOf } from './skos-piosenki.js';
 import { S, deckAt, isLoop, nameAt, state, two } from './skos-stan.js';
 
@@ -472,6 +472,7 @@ function frame(stamp) {
   seen = stamp;
   showBeat(live?.beat ?? -1);
   if (S.recording?.hits.length) showTake();
+  tick();
   const spinning = spin(dt, live);
   const moving = field.draw(stamp / 1000, live);
   field.rows.forEach(({ level }, r) => pulse(tracks[r]?.firstElementChild.firstElementChild, 0.26 * level));
@@ -511,6 +512,7 @@ function spin(dt, live) {
 
 function start() {
   if (!sound.start(S.recording ? 0.01 : 0.05)) return;
+  pause();
   if (auto) resetAuto();
   sound.sync();
   play.classList.add('on');
@@ -639,6 +641,7 @@ function bind() {
   matrix.addEventListener('scroll', () => field.measure(), true);
   bindPads();
   bindTools();
+  bindTakes({ sound, title: titles, stop: () => sound.running && stop() });
 }
 
 function bindPads() {
@@ -726,8 +729,6 @@ function bindTools() {
     if (e.detail && document.activeElement?.tagName === 'BUTTON') document.activeElement.blur();
   });
   $('#wav').onclick = saveLoop;
-  $('#saveLive').onclick = saveLive;
-  $('#reel').onclick = saveReel;
 }
 
 // --- pliki ------------------------------------------------------------------------------------------------
@@ -746,48 +747,6 @@ function saveLoop() {
     mixed.forEach((v, j) => (mixed[j] = soften(v)));
   }
   downloadWav(out, titles() + ' - ' + tr('Na skos') + ' ' + (S.side ? 'B' : 'A') + ' ' + S.grid.song.bpm + 'bpm');
-}
-
-async function saveLive() {
-  if (!sound.tape) {
-    say('Najpierw zagraj kilka dźwięków.', true);
-    return;
-  }
-  const tape = await sound.tape;
-  const answer = !tape
-    ? 'Ta przeglądarka nie obsługuje magnetofonu.'
-    : tape.save(titles())
-      ? 'Zapisano ostatni fragment gry.'
-      : 'Zagraj przez chwilę i spróbuj ponownie.';
-  say(answer, true);
-}
-
-// Pionowe wideo z tego, co przed chwilą było słychać. Muzyka może grać dalej.
-async function saveReel() {
-  const take = (await sound.tape)?.take();
-  if (!take || !longEnough(take)) {
-    say('Pograj chociaż 3 sekundy, a zrobię z tego rolkę.', true);
-    return;
-  }
-  const file = titles() + ' - ' + tr('Na skos') + '.mp4'; // w trakcie można zmienić piosenkę
-  const button = $('#reel'),
-    label = button.querySelector('span'),
-    name = label.textContent;
-  button.disabled = true;
-  say('Robię rolkę z ostatnich sekund. Możesz grać dalej.', true);
-  try {
-    const video = await makeReel(take, sound.log.copy(), (part) => {
-      label.textContent = 'Rolka ' + Math.round(100 * part) + '%';
-      button.style.setProperty('--done', part);
-    });
-    downloadFile(video, file);
-    say('Rolka gotowa. Jest w Pobranych.', true);
-  } catch (error) {
-    say('Nie udało się zrobić rolki. ' + error.message, true);
-  }
-  label.textContent = name;
-  button.disabled = false;
-  button.style.removeProperty('--done');
 }
 
 // --- wybór piosenek ------------------------------------------------------------------------------------------

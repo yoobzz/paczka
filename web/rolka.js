@@ -1,8 +1,8 @@
-// ROLKA: pionowe wideo z nagranego grania. Klatki rysują wątki w tle (rolka-rysuj.js),
+// WIDEO z nagranego grania. Klatki rysują i wysyłają wątki w tle (rolka-rysuj.js),
 // a serwer skleja je z dźwiękiem.
 
-import { encodeWav } from './graj-dzwiek.js';
-import { FPS, MIN_SECONDS, trim } from './rolka-logika.js';
+import { wavOf } from './magnetofon.js';
+import { FPS, MIN_SECONDS, PIECE, trim } from './rolka-logika.js';
 
 const ART = 300; // okładka w pikselach
 const THREADS = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 2));
@@ -18,67 +18,52 @@ async function loadArt(svg) {
   return createImageBitmap(canvas);
 }
 
-function sound(take, from, to) {
-  const length = to - from;
-  const fade = (i, n) => Math.min(1, i / n);
-  const channels = take.channels.map((data) =>
-    data.slice(from, to).map((v, i) => v * fade(i, take.rate * 0.004) * fade(length - 1 - i, take.rate * 0.015)),
-  );
-  return encodeWav({
-    length,
-    sampleRate: take.rate,
-    numberOfChannels: channels.length,
-    getChannelData: (c) => channels[c],
-  });
-}
-
-// Dzieli klatki po równo między wątki. Zwraca je po kolei jako jeden Blob.
-async function drawAll(job, total, progress) {
-  const done = Array(THREADS).fill(0);
-  const workers = done.map(() => new Worker('/web/rolka-rysuj.js', { type: 'module' }));
+// Każdy wolny wątek bierze następną porcję klatek.
+async function drawAll(start, pieces, progress) {
+  const workers = [];
+  let next = 0,
+    drawn = 0;
+  const run = () =>
+    new Promise((ok, no) => {
+      const worker = new Worker('/web/rolka-rysuj.js', { type: 'module' });
+      workers.push(worker);
+      const more = () => (next < pieces ? worker.postMessage({ piece: next++ }) : ok());
+      worker.onerror = () => no(Error('Ta przeglądarka nie umie narysować wideo.'));
+      worker.onmessage = ({ data }) => {
+        if (data.error) no(Error(data.error));
+        else if (data.drawn) progress((drawn += data.drawn) / start.total);
+        else more();
+      };
+      worker.postMessage({ start });
+      more();
+    });
   try {
-    const parts = await Promise.all(
-      workers.map(
-        (worker, i) =>
-          new Promise((ok, no) => {
-            worker.onerror = () => no(Error('Ta przeglądarka nie umie narysować wideo.'));
-            worker.onmessage = ({ data }) => {
-              if (data.error) no(Error(data.error));
-              else if (data.frames) ok(data.frames);
-              else {
-                done[i] = data.done;
-                progress(done.reduce((a, b) => a + b) / total);
-              }
-            };
-            const [first, last] = [i, i + 1].map((n) => Math.round((n * total) / THREADS));
-            worker.postMessage({ ...job, first, last });
-          }),
-      ),
-    );
-    return new Blob(parts);
+    await Promise.all(Array.from({ length: Math.min(THREADS, pieces) }, run));
   } finally {
     for (const worker of workers) worker.terminate();
   }
 }
 
-// Czy jest z czego robić rolkę.
+// Czy jest z czego robić wideo.
 export const longEnough = (take) => take.length >= MIN_SECONDS * take.rate;
 
-// take – kopia taśmy, log – dziennik padów, progress – 0..1. Zwraca mp4 jako Blob.
-export async function makeReel(take, log, progress = () => {}) {
+// take – nagranie, log – dziennik padów, format – 'tall' albo 'wide', progress – 0..1.
+// Zwraca mp4 jako Blob.
+export async function makeVideo(take, log, format, progress = () => {}) {
   const { from, to } = trim(take, log);
   const { rate, length, marks } = take;
-  const total = Math.floor(((to - from) / rate) * FPS);
+  const total = Math.max(1, Math.round(((to - from) / rate) * FPS));
+  const pieces = Math.ceil(total / PIECE);
   const scenes = [...new Set(log.list.map((state) => state.scene).filter(Boolean))];
   const art = await Promise.all(scenes.map(({ songs }) => Promise.all(songs.map((song) => loadArt(song.art)))));
-  const job = { list: log.list, scenes, art, marks, rate, length, from };
-  const frames = await drawAll(job, total, (part) => progress(0.85 * part));
+  const job = crypto.randomUUID().replaceAll('-', '');
+  const start = { job, format, list: log.list, scenes, art, marks, rate, length, from, total };
+  await drawAll(start, pieces, (part) => progress(0.95 * Math.min(1, part)));
 
   const body = new FormData();
-  body.append('klatki', frames, 'klatki.mjpeg');
-  body.append('dzwiek', sound(take, from, to), 'dzwiek.wav');
-  body.append('fps', FPS);
-  const res = await fetch('/api/rolka', { method: 'POST', body });
+  body.append('dzwiek', wavOf(take, { from, to }), 'dzwiek.wav');
+  body.append('porcje', pieces);
+  const res = await fetch('/api/rolka/' + job, { method: 'POST', body });
   if (!res.ok) throw Error((await res.json()).detail);
   progress(1);
   return res.blob();

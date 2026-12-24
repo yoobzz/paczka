@@ -60,12 +60,17 @@ test('Nazwa i opis każdego efektu mają tłumaczenie', () => {
 });
 
 test('Każdy komunikat ekranu Na skos ma tłumaczenie', () => {
-  const source = ['', '-ekran', '-klawisze', '-piosenki', '-dzwiek'].map((name) => read(`web/skos${name}.js`)).join('\n');
+  const source = ['', '-ekran', '-klawisze', '-piosenki', '-dzwiek', '-nagranie'].map((name) => read(`web/skos${name}.js`)).join('\n');
   const said = [...source.matchAll(/(?:say|flash)\(\s*'([^']+)'(?:, true)?\)/g)].map((m) => m[1]);
   assert.ok(said.length > 10, 'znalezione komunikaty: ' + said.length);
   const tips = [...source.matchAll(/data-tip="([^"]+)"/g)].map((m) => m[1]);
   assert.ok(tips.length > 3);
-  assert.deepEqual(missing([...said, ...tips]), []);
+  // Każde zdanie i każda nazwa w kodzie ekranu. Początki sklejanych zdań sprawdza test niżej.
+  const texts = [...source.matchAll(/'([A-ZĆŁŚŻŹ][^'\\\n]*)'/g)].map((m) => m[1]).filter((x) => /[ąćęłńóśźż]|[a-z] [a-z„]/.test(x) && !x.endsWith(' '));
+  assert.ok(texts.length > 35, 'znalezione teksty: ' + texts.length);
+  const labels = [...source.matchAll(/>([A-ZĆŁŚŻŹ][^<>$'"`]+)</g)].map((m) => m[1]);
+  assert.ok(labels.includes('Pętla'));
+  assert.deepEqual(missing([...said, ...tips, ...texts, ...labels]), []);
 });
 
 test('Każdy krok samouczka ma tłumaczenie całego akapitu', () => {
@@ -105,7 +110,6 @@ test('Teksty z liczbami, nazwami i tytułami', () => {
     'Włącz Bębny · naciśnij klawisz': 'Turn on Drums · press a key',
     'Bas · wyłączono.': 'Bass · off.',
     'Wczytuję Moja piosenka × Druga…': 'Loading Moja piosenka × Druga…',
-    'Rolka 42%': 'Reel 42%',
     '99 → 86 BPM · G#m · +2 półt.': '99 → 86 BPM · G#m · +2 st',
     'Moja piosenka × Druga — Na skos': 'Moja piosenka × Druga — Slant',
     'Nie udało się wczytać piosenki. Potrzebuję co najmniej dwóch pełnych taktów.':

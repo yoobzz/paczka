@@ -8,7 +8,7 @@ export const S = {
   side: 0,
   undo: [[], []],
   recording: null, // nagrywana pętla: { r, hits, start, phase }
-  scene: null, // ekran w postaci, której potrzebuje rolka
+  scene: null, // ekran w postaci, której potrzebuje wideo
 };
 
 export const state = () => S.mixes[S.side];

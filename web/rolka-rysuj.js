@@ -1,73 +1,43 @@
-// Rysuje klatki rolki w osobnym wątku: granie się nie zacina, a karta w tle nie zwalnia pracy.
+// Rysuje wideo w osobnym wątku: granie się nie zacina, a karta w tle nie zwalnia pracy.
+// Pady rysuje ten sam kod co ekran (pole-rysuj.js), tylko z dziennika zamiast na żywo.
 
 import { heard } from './efekty-logika.js';
-import { Dziennik, FPS, REEL, clockOf, layout, lit, sounded } from './rolka-logika.js';
+import { paths } from './ikony.js';
+import { blend, scramble } from './pole-logika.js';
+import { Paint } from './pole-rysuj.js';
+import { Dziennik, FORMATS, FPS, PIECE, clockOf, hearing, layout, lit, sounded } from './rolka-logika.js';
 
-const BG = '#15151a';
-const PAD = '#303037';
-const INK = '#19171d';
-const FG = '#faf9f5';
-const DIM = '#a9a7b5';
-const LAV = '#c1afff';
-const OFF = '#35343c';
-const LOGO = [
-  'M0 8 17 0l17 8-17 8zM0 12l17 8 17-8v6l-17 8L0 18z',
-  'M0 22l17 8 17-8v3l-17 8L0 25z',
-];
-const FLASH = 0.3; // sekundy błysku po uderzeniu w pad
-const GLOW = 0.12; // tyle gaśnie poprzedni pad
-const HEAD = 212; // góra tytułu
-const FOOT = 1500; // środek znaku na dole
+const ZOOM = 2; // pikseli na punkt
+const INK = '#17151c';
+const GREY = '#6f6a80';
+const FAINT = '#d6d3df';
+const PALE = '#f3eeff';
+const LAV = '#b79cff';
+const DEEP = '#6f4fb0';
+const LOGO = 'M0 8 17 0l17 8-17 8zM0 12l17 8 17-8v6l-17 8L0 18zM0 22l17 8 17-8v3l-17 8L0 25z';
 
 const font = (size, weight = 700) => `${weight} ${size}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
-const ease = (x) => 1 - (1 - x) ** 3;
 
-function mix(a, b, part) {
-  const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-  const [x, y] = [rgb(a), rgb(b)];
-  return 'rgb(' + x.map((v, i) => Math.round(v * part + y[i] * (1 - part))).join(',') + ')';
-}
+// --- napisy i ikony --------------------------------------------------------------------
 
-// --- gotowe obrazki padów -------------------------------------------------------
-
-function padImage({ w, h }, color, peaks, on) {
-  const canvas = new OffscreenCanvas(Math.round(w), Math.round(h));
-  const g = canvas.getContext('2d');
-  g.fillStyle = on ? color : mix(color, PAD, 0.06);
-  g.globalAlpha = peaks ? 1 : 0.35;
+function box(g, x, y, w, h, radius) {
   g.beginPath();
-  g.roundRect(0, 0, w, h, 20);
+  g.roundRect(x, y, w, h, radius);
   g.fill();
-  if (!peaks) return canvas;
-  g.fillStyle = on ? INK : color;
-  g.globalAlpha = on ? 0.9 : 0.55;
-  const side = w * 0.09;
-  const step = (w - 2 * side) / peaks.length;
-  peaks.forEach((v, i) => {
-    const half = 1.5 + h * 0.31 * v;
-    g.fillRect(side + i * step, h / 2 - half, step * 0.66, 2 * half);
-  });
-  return canvas;
 }
 
-// `rows` to rzędy, które w ogóle zagrały. Przy dwóch piosenkach wszystkie byłyby za małe.
-function prepare(scene, art, withEffects, rows) {
-  const box = layout(rows.length, scene.count, withEffects ? scene.effects.length : 0);
-  return {
-    ...box,
-    rows,
-    images: rows.map((r, k) =>
-      scene.rows[r].peaks.map((peaks, c) => ({
-        off: padImage(box.pads[k][c], scene.rows[r].color, peaks, false),
-        on: padImage(box.pads[k][c], scene.rows[r].color, peaks, true),
-      })),
-    ),
-    art,
-  };
+const drawn = new Map();
+function drawIcon(g, name, x, y, size, color) {
+  if (!drawn.has(name)) drawn.set(name, new Path2D(paths[name]));
+  g.save();
+  g.translate(x - size / 2, y - size / 2);
+  g.scale(size / 24, size / 24);
+  Object.assign(g, { strokeStyle: color, lineWidth: 1.9, lineCap: 'round', lineJoin: 'round' });
+  g.stroke(drawn.get(name));
+  g.restore();
 }
 
-// --- tytuł ------------------------------------------------------------------------
-
+// Dzieli tekst na najwyżej `limit` linii, a za długi kończy kropkami.
 function lines(g, text, width, limit) {
   const out = [];
   let rest = text.trim().split(/\s+/);
@@ -85,189 +55,235 @@ function lines(g, text, width, limit) {
   });
 }
 
-function drawTitle(g, { songs }, art) {
-  const size = songs.length > 1 ? 124 : 156;
-  songs.forEach((_, i) => {
-    g.save();
-    g.beginPath();
-    g.roundRect(60 + i * (size + 14), HEAD, size, size, 14);
-    g.clip();
-    g.drawImage(art[i], 60 + i * (size + 14), HEAD, size, size);
-    g.restore();
-  });
-  const x = 60 + songs.length * (size + 14) + 18;
-  const width = REEL.w - 60 - x;
+// Płyta, która kręci się tak, jak gra muzyka, a obok tytuł.
+function drawTitle(g, { x, y, w, h }, { title, info }, art, angle) {
+  g.save();
+  g.translate(x + h / 2, y + h / 2);
+  g.rotate((angle * Math.PI) / 180);
+  g.beginPath();
+  g.arc(0, 0, h / 2, 0, 7);
+  g.clip();
+  g.drawImage(art, -h / 2, -h / 2, h, h);
+  g.fillStyle = '#fff';
+  g.beginPath();
+  g.arc(0.155 * h, -0.045 * h, 0.055 * h, 0, 7);
+  g.fill();
+  g.restore();
+
+  const big = h > 60;
+  const [size, small, step] = big ? [23, 14.5, 26] : [17.5, 12.5, 21];
+  const left = x + h + (big ? 15 : 11);
   g.textBaseline = 'alphabetic';
   g.textAlign = 'left';
-  if (songs.length > 1) {
-    g.font = font(42);
-    songs.forEach((song, i) => {
-      g.fillStyle = i ? LAV : FG;
-      g.fillText((i ? '× ' : '') + lines(g, song.title, width - (i ? 40 : 0), 1)[0], x, HEAD + 52 + i * 56);
+  g.font = font(size);
+  const rows = lines(g, title, x + w - left, big ? 2 : 1);
+  const top = y + h / 2 - (rows.length * step + small + 2) / 2 + 0.82 * size;
+  g.fillStyle = INK;
+  rows.forEach((row, i) => g.fillText(row, left, top + i * step));
+  g.font = font(small, 500);
+  g.fillStyle = GREY;
+  g.fillText(info, left, top + rows.length * step - (big ? 4 : 3));
+}
+
+// Instrument świeci, gdy jego rząd gra, i rośnie z głośnością.
+function drawTile(g, { x, y, w, h }, { name, part, color, ink }, on, level) {
+  const size = Math.min(w, h);
+  const named = size >= 46;
+  const middle = [x + w / 2, y + h / 2];
+  if (on) {
+    g.fillStyle = color;
+    box(g, middle[0] - size / 2, middle[1] - size / 2, size, size, 0.31 * size);
+  }
+  const paint = on ? ink : blend(color, '#000000', 0.68);
+  drawIcon(g, part, middle[0], middle[1] - (named ? 0.13 * size : 0), (named ? 0.46 : 0.62) * size * (1 + 0.26 * level), paint);
+  if (!named) return;
+  g.font = font(Math.min(11.5, 0.205 * size), 600);
+  g.textAlign = 'center';
+  g.textBaseline = 'alphabetic';
+  g.fillStyle = paint;
+  g.fillText(name, middle[0], middle[1] + 0.33 * size);
+}
+
+function drawEffect(g, { x, y, w, h }, { id, name }, on) {
+  g.save();
+  g.translate(x + w / 2, y + h / 2);
+  if (on) g.scale(0.95, 0.86);
+  g.fillStyle = on ? LAV : PALE;
+  box(g, -w / 2, -h / 2, w, h, 14);
+  g.font = font(13, 600);
+  const color = on ? INK : DEEP;
+  const [label] = lines(g, name, w - 46, 1);
+  const wide = 22 + 7 + g.measureText(label).width;
+  drawIcon(g, id, -wide / 2 + 11, 0, 22, color);
+  g.textAlign = 'left';
+  g.textBaseline = 'middle';
+  g.fillStyle = color;
+  g.fillText(label, -wide / 2 + 29, 0.5);
+  g.restore();
+}
+
+function drawFoot(g, { beats, brand }, beat) {
+  for (let i = 0; i < 8; i++) {
+    g.fillStyle = i === beat ? INK : FAINT;
+    g.beginPath();
+    g.arc(beats.x + 6 + i * 17, beats.y, i === beat ? 5.6 : 3.4, 0, 7);
+    g.fill();
+  }
+  g.textAlign = 'right';
+  g.textBaseline = 'middle';
+  g.fillStyle = GREY;
+  g.font = font(12.5, 500);
+  const link = 'github.com/yoobzz/paczka';
+  g.fillText(link, brand.x, brand.y + 1);
+  const left = brand.x - g.measureText(link).width - 12;
+  g.fillStyle = INK;
+  g.font = font(21);
+  g.fillText('paczka', left, brand.y);
+  g.save();
+  g.translate(left - g.measureText('paczka').width - 28, brand.y - 10);
+  g.scale(0.62, 0.62);
+  g.fill(new Path2D(LOGO));
+  g.restore();
+}
+
+// --- kadr -------------------------------------------------------------------------------
+
+// Jeden zestaw piosenek na ekranie. Pokazuje tylko te rzędy, które w ogóle zagrały.
+class View {
+  constructor(g, scene, art, { list, format }) {
+    const played = sounded(list, scene);
+    const songs = scene.songs
+      .map((song, i) => ({ song, art: art[i], rows: played.filter((r) => scene.rows[r].song === i) }))
+      .filter(({ rows }) => rows.length);
+    const withEffects = list.some(({ fx }) => fx);
+    this.box = layout(format, songs.map(({ song, rows }) => ({ rows: rows.length, cols: song.count })), withEffects);
+    this.rows = songs.flatMap(({ rows }) => rows);
+    this.lines = this.box.songs.flatMap(({ rows }) => rows);
+    Object.assign(this, { g, scene, songs, dna: 0, picks: [], fx: null, beat: -1, paint: new Paint(g) });
+    const rows = this.rows.map((r, k) => ({ ...scene.rows[r], order: k, born: -9 }));
+    this.paint.exchange(0, 0, rows, (k, c) => scramble(scene.rows[this.rows[k]].shapes[c], this.dna));
+    this.paint.setPads(
+      this.lines.flatMap(({ pads }, k) =>
+        pads.map((pad, c) => ({ r: k, c, key: k + ' ' + c, empty: !rows[k].shapes[c], ...pad })),
+      ),
+    );
+    this.paint.reshape();
+    for (const { pads } of this.paint.rows) for (const pad of pads) if (pad.bars) pad.shown.set(pad.bars);
+  }
+
+  // Stan z chwili `t` zegara audio, a `time` to chwila wideo.
+  step(time, state, t) {
+    const { scene, rows, paint } = this;
+    if (state.dna !== this.dna) {
+      this.dna = state.dna;
+      paint.reshape();
+    }
+    const live = hearing(state, t);
+    const source = heard(state.fx?.time, t);
+    const pads = rows.map((r) => lit(state.voices[r], t, scene, source));
+    const before = this.picks;
+    this.picks = pads.map((pad, k) => ({ c: pad?.c ?? before[k]?.c, on: !!pad }));
+    paint.follow({ picks: this.picks.map(({ c }) => c), muted: pads.map((pad) => !pad), locks: [] });
+    this.picks.forEach(({ c, on }, k) => {
+      if (on && (c !== before[k]?.c || !before[k].on)) paint.hit(k, c, 0.8);
     });
+    this.press(state.fx, before.length > 0);
+    paint.step(time, { ...live, rows: rows.map((r, k) => live.rows[r] && { ...live.rows[r], head: pads[k].pos }) });
+    this.beat = state.playing ? live.beat : -1;
+  }
+
+  // Od wciśniętego efektu idzie fala.
+  press(fx, wave) {
+    const held = [fx?.time?.id, fx?.lift != null ? 'lift' : null].filter(Boolean);
+    this.box.effects.forEach(({ x, y, w, h }, i) => {
+      const { id } = this.scene.effects[i];
+      if (wave && held.includes(id) && !this.held.includes(id)) this.paint.splash(x + w / 2, y + h / 2, 0.9);
+    });
+    this.held = held;
+  }
+
+  draw(angle) {
+    const { g, box, songs } = this;
+    songs.forEach(({ song, art }, i) => drawTitle(g, box.songs[i].title, song, art, angle));
+    this.lines.forEach(({ tile }, k) =>
+      drawTile(g, tile, this.scene.rows[this.rows[k]], this.picks[k].on, this.paint.rows[k].level),
+    );
+    this.paint.paint();
+    box.effects.forEach((place, i) => {
+      const effect = this.scene.effects[i];
+      drawEffect(g, place, effect, this.held.includes(effect.id));
+    });
+    drawFoot(g, box, this.beat);
+  }
+}
+
+// --- film --------------------------------------------------------------------------------
+
+class Film {
+  constructor(data) {
+    Object.assign(this, data, { k: 0, angle: 0, speed: 0, views: new Map() });
+    this.log = new Dziennik(data.list);
+    this.clock = clockOf(data.marks);
+    const { w, h } = FORMATS[data.format];
+    this.canvas = new OffscreenCanvas(w * ZOOM, h * ZOOM);
+    this.g = this.canvas.getContext('2d', { alpha: false, willReadFrequently: true });
+  }
+
+  view(scene) {
+    if (!this.views.has(scene)) this.views.set(scene, new View(this.g, scene, this.art[this.scenes.indexOf(scene)], this));
+    return this.views.get(scene);
+  }
+
+  // Ruch zależy od tego, co było wcześniej, więc liczymy każdą klatkę, także tę, którą rysuje inny wątek.
+  step() {
+    const { from, rate, length, log } = this;
+    // Środek klatki: pad zapala się najwyżej pół klatki od swojego dźwięku.
+    const i = Math.round(from + ((this.k + 0.5) / FPS) * rate);
+    const t = this.clock(Math.min(length - 1, i)) / rate;
+    const state = log.at(t) ?? { ...log.list[0], voices: [], playing: false, fx: null };
+    this.now = this.view(state.scene);
+    this.now.step(this.k / FPS, state, t);
+    const goal = state.playing ? hearing(state, t).turn : 0;
+    this.speed += (goal - this.speed) * (1 - Math.exp(-7 / FPS));
+    this.angle = (this.angle + (200 * this.speed) / FPS) % 360;
+    this.k++;
+  }
+
+  draw() {
+    const { g, canvas } = this;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalAlpha = 1;
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, canvas.width, canvas.height);
+    g.scale(ZOOM, ZOOM);
+    this.now.draw(this.angle);
+  }
+
+  // Kolejne klatki `n`-tej porcji jako sklejone pliki JPEG.
+  async piece(n, progress) {
+    const first = n * PIECE;
+    const last = Math.min(this.total, first + PIECE);
+    while (this.k < first) this.step();
+    const frames = [];
+    while (this.k < last) {
+      this.step();
+      this.draw();
+      frames.push(await this.canvas.convertToBlob({ type: 'image/jpeg', quality: 0.92 }));
+      if (frames.length % 10 === 0) progress(10);
+    }
+    return new Blob(frames);
+  }
+}
+
+let film;
+async function work({ start, piece }) {
+  if (start) {
+    film = new Film(start);
     return;
   }
-  g.font = font(50);
-  const title = lines(g, songs[0].title, width, 2);
-  const top = HEAD + size / 2 - (title.length * 56 + 44) / 2 + 42;
-  g.fillStyle = FG;
-  title.forEach((line, i) => g.fillText(line, x, top + i * 56));
-  g.font = font(32, 500);
-  g.fillStyle = DIM;
-  g.fillText(songs[0].info, x, top + title.length * 56 - 6);
+  const frames = await film.piece(piece, (drawn) => postMessage({ drawn }));
+  const res = await fetch(`/api/rolka/${film.job}/${piece}?fps=${FPS}`, { method: 'POST', body: frames });
+  if (!res.ok) throw Error((await res.json()).detail);
+  postMessage({ sent: piece });
 }
-
-function drawBrand(g) {
-  g.save();
-  g.translate(60, FOOT - 27);
-  g.scale(1.6, 1.6);
-  g.fillStyle = LAV;
-  for (const path of LOGO) g.fill(new Path2D(path));
-  g.restore();
-  g.textBaseline = 'middle';
-  g.textAlign = 'left';
-  g.fillStyle = FG;
-  g.font = font(58);
-  g.fillText('paczka', 130, FOOT - 4);
-  g.textAlign = 'right';
-  g.fillStyle = DIM;
-  g.font = font(30, 500);
-  g.fillText('github.com/yoobzz/paczka', REEL.w - 60, FOOT + 2);
-}
-
-// --- jedna klatka ---------------------------------------------------------------------
-
-function drawLit(g, box, image, color, pad, level, strength = 1) {
-  const hit = Math.max(0, 1 - pad.since / FLASH);
-  const scale = 1 + 0.06 * hit * hit + 0.018 * level;
-  g.save();
-  g.translate(box.x + box.w / 2, box.y + box.h / 2);
-  if (hit > 0 && strength === 1) {
-    const grow = 20 * ease(1 - hit);
-    g.globalAlpha = 0.85 * hit;
-    g.strokeStyle = color;
-    g.lineWidth = 6;
-    g.beginPath();
-    g.roundRect(-box.w / 2 - grow, -box.h / 2 - grow, box.w + 2 * grow, box.h + 2 * grow, 20 + grow);
-    g.stroke();
-  }
-  g.globalAlpha = strength;
-  g.scale(scale, scale);
-  g.drawImage(image, -box.w / 2, -box.h / 2, box.w, box.h);
-  if (strength === 1) {
-    g.beginPath();
-    g.roundRect(-box.w / 2, -box.h / 2, box.w, box.h, 20);
-    g.clip();
-    g.fillStyle = 'rgba(255,255,255,.22)';
-    g.fillRect(-box.w / 2, -box.h / 2, pad.pos * box.w, box.h);
-    g.fillStyle = '#fff';
-    g.fillRect(-box.w / 2 + pad.pos * box.w - 2, -box.h / 2, 4, box.h);
-  }
-  g.restore();
-}
-
-// Strzałki pod padami: świeci ta, którą trzymasz.
-function drawEffects(g, boxes, effects, fx, t) {
-  boxes.forEach(({ x, y, w, h }, i) => {
-    const { id, key, name } = effects[i];
-    const since = id === 'lift' ? fx?.lift : fx?.time?.id === id ? fx.time.at : null;
-    const on = since != null;
-    const hit = on ? Math.max(0, 1 - (t - since) / FLASH) : 0;
-    g.save();
-    g.translate(x + w / 2, y + h / 2);
-    g.scale(1 + 0.06 * hit * hit, 1 + 0.06 * hit * hit);
-    g.fillStyle = on ? LAV : OFF;
-    g.beginPath();
-    g.roundRect(-w / 2, -h / 2, w, h, 20);
-    g.fill();
-    g.fillStyle = on ? INK : LAV;
-    g.textBaseline = 'middle';
-    g.textAlign = 'left';
-    g.font = font(38);
-    const arrow = g.measureText(key).width;
-    g.font = font(28, 600);
-    const [label] = lines(g, name, w - arrow - 44, 1);
-    const left = -(arrow + 12 + g.measureText(label).width) / 2;
-    g.fillText(label, left + arrow + 12, 2);
-    g.font = font(38);
-    g.fillText(key, left, 0);
-    g.restore();
-  });
-}
-
-function draw(g, log, t, ready) {
-  const state = log.at(t) ?? { ...log.list[0], voices: [], playing: false, fx: null };
-  const { scene } = state;
-  const { rows, pads, images, art, beats, effects } = ready.get(scene);
-  g.globalAlpha = 1;
-  g.fillStyle = BG;
-  g.fillRect(0, 0, REEL.w, REEL.h);
-  drawTitle(g, scene, art);
-
-  const before = log.at(t - GLOW);
-  rows.forEach((r, k) => {
-    const row = scene.rows[r];
-    const now = lit(state.voices[r], t, scene, heard(state.fx?.time, t));
-    const last =
-      before?.scene === scene
-        ? lit(before.voices[r], t - GLOW, scene, heard(before.fx?.time, t - GLOW))
-        : null;
-    g.textBaseline = 'alphabetic';
-    g.textAlign = 'left';
-    g.font = font(30);
-    g.globalAlpha = now ? 1 : 0.45;
-    g.fillStyle = row.color;
-    g.fillText(row.name, pads[k][0].x + 2, pads[k][0].y - 14);
-    g.globalAlpha = 1;
-    pads[k].forEach((box, c) => g.drawImage(images[k][c].off, box.x, box.y, box.w, box.h));
-    if (last && last.c !== now?.c)
-      drawLit(g, pads[k][last.c], images[k][last.c].on, row.color, { since: 9, pos: 0 }, 0, 0.45);
-    if (now) {
-      const peaks = row.peaks[now.c] ?? [0];
-      const level = peaks[Math.min(peaks.length - 1, Math.floor(now.pos * peaks.length))];
-      drawLit(g, pads[k][now.c], images[k][now.c].on, row.color, now, level);
-    }
-  });
-
-  drawEffects(g, effects, scene.effects, state.fx, t);
-
-  const length = scene.frames / scene.rate;
-  const phase = (((t - state.started) % length) + length) % length;
-  const each = (beats.w - 7 * 12) / 8;
-  for (let i = 0; i < 8; i++) {
-    g.fillStyle = state.playing && i === Math.floor((phase / length) * 8) ? LAV : OFF;
-    g.beginPath();
-    g.roundRect(beats.x + i * (each + 12), beats.y, each, beats.h, 6);
-    g.fill();
-  }
-  drawBrand(g);
-}
-
-// --- praca ------------------------------------------------------------------------------
-
-// Klatki od `first` do `last` rolki, która zaczyna się od ramki `from` nagrania.
-async function work({ list, scenes, art, marks, rate, length, from, first, last }) {
-  const log = new Dziennik(list);
-  const clock = clockOf(marks);
-  const withEffects = list.some(({ fx }) => fx);
-  const ready = new Map(
-    scenes.map((scene, i) => [scene, prepare(scene, art[i], withEffects, sounded(list, scene))]),
-  );
-  const canvas = new OffscreenCanvas(REEL.w, REEL.h);
-  const g = canvas.getContext('2d', { alpha: false, willReadFrequently: true });
-  const frames = [];
-  for (let k = first; k < last; k++) {
-    // Środek klatki: pad zapala się najwyżej pół klatki od swojego dźwięku.
-    const i = Math.round(from + ((k + 0.5) / FPS) * rate);
-    draw(g, log, clock(Math.min(length - 1, i)) / rate, ready);
-    frames.push(await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.92 }));
-    if (frames.length % 10 === 0) postMessage({ done: frames.length });
-  }
-  return new Blob(frames);
-}
-
-onmessage = ({ data }) =>
-  work(data).then(
-    (frames) => postMessage({ frames }),
-    (error) => postMessage({ error: String(error) }),
-  );
+onmessage = ({ data }) => work(data).catch((error) => postMessage({ error: error.message }));

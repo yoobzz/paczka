@@ -389,20 +389,6 @@
         background: var(--ink);
         color: #fff;
       }
-      /* Pasek postępu rolki. */
-      #reel::after {
-        content: '';
-        position: absolute;
-        left: 8px;
-        right: 8px;
-        bottom: 3px;
-        height: 4px;
-        border-radius: 2px;
-        background: var(--lav);
-        transform: scaleX(var(--done, 0));
-        transform-origin: left;
-        transition: transform 0.2s;
-      }
       @keyframes unfold {
         from {
           transform: scale(0.8);
@@ -730,8 +716,125 @@
         transition-duration: 0.06s;
       }
 
+      /* --- nagranie: jedna ciemna karta, dopóki jest co zapisać --- */
+      #card {
+        position: absolute;
+        z-index: 4;
+        inset: auto 0 0;
+        width: fit-content;
+        max-width: 100%;
+        margin: auto;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 9px;
+        border-radius: 25px;
+        background: var(--ink);
+        color: #fff;
+        animation: unfold 0.32s var(--bounce);
+      }
+      #listen {
+        flex: none;
+        width: 50px;
+        height: 50px;
+        border-radius: 50%;
+        background: #fff;
+        color: var(--ink);
+      }
+      #listen svg {
+        fill: currentColor;
+      }
+      #listen .halt,
+      #listen.on .go {
+        display: none;
+      }
+      #listen.on .halt {
+        display: block;
+      }
+      #shape {
+        position: relative;
+        width: 216px;
+        min-width: 60px;
+        height: 42px;
+        margin: 0 6px;
+        cursor: pointer;
+      }
+      #shape i {
+        position: absolute;
+        top: 50%;
+        width: 0.85%;
+        border-radius: 2px;
+        background: #fff;
+        opacity: 0.4;
+        transform: translateY(-50%);
+      }
+      #shape .gone {
+        background: var(--lav);
+        opacity: 1;
+      }
+      #card p {
+        display: grid;
+        margin: 0 10px 0 0;
+        font-size: 13px;
+        line-height: 1.3;
+        white-space: nowrap;
+      }
+      #cardTime {
+        font-size: 17px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+      }
+      .save {
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        height: 50px;
+        padding: 0 17px 0 13px;
+        border-radius: 17px;
+        background: #35313f;
+        font-size: 14px;
+        font-weight: 600;
+        white-space: nowrap;
+        overflow: hidden;
+      }
+      .save svg {
+        position: relative;
+        flex: none;
+        width: 23px;
+        height: 23px;
+      }
+      .save span {
+        position: relative;
+        font-variant-numeric: tabular-nums;
+      }
+      /* Postęp wypełnia cały przycisk. */
+      .save::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: var(--deep);
+        transform: scaleX(var(--done, 0));
+        transform-origin: left;
+        transition: transform 0.2s;
+      }
+      .save.busy:disabled {
+        opacity: 1;
+      }
+      #closeCard {
+        flex: none;
+        width: 40px;
+        height: 50px;
+      }
+      #closeCard svg {
+        width: 20px;
+        height: 20px;
+        stroke-width: 2.3;
+      }
+
       /* --- dół: miksy, DNA, granie --- */
       .bar {
+        position: relative;
         display: grid;
         grid-template-columns: 1fr auto 1fr;
         align-items: center;
@@ -882,6 +985,61 @@
       #beats .lit {
         background: var(--ink);
         transform: rotate(calc(var(--i) * 45deg)) translateY(-46px) scale(1.7);
+      }
+      /* Nagrywanie: czerwone kółko, a w trakcie cały przycisk z zegarem. */
+      #rec {
+        position: absolute;
+        left: calc(50% + 62px);
+        top: calc(50% - 27px);
+        min-width: 58px;
+        height: 54px;
+        border-radius: 27px;
+        color: var(--red);
+      }
+      #rec i {
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        background: currentColor;
+        outline: 2.5px solid currentColor;
+        outline-offset: 2.5px;
+        transition:
+          border-radius 0.2s,
+          transform 0.3s var(--bounce);
+      }
+      #rec[aria-pressed='true'] {
+        grid-auto-flow: column;
+        align-items: center;
+        gap: 9px;
+        padding: 0 18px 0 16px;
+        background: var(--red);
+        color: #fff;
+      }
+      #rec[aria-pressed='true'] i {
+        width: 15px;
+        height: 15px;
+        border-radius: 4px;
+        outline: 0;
+        animation: blink 0.8s ease-in-out infinite alternate;
+      }
+      #clock {
+        font-size: 18px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+      }
+      .help #rec:not([aria-pressed='true']) {
+        gap: 6px;
+        align-content: center;
+      }
+      .help #rec:not([aria-pressed='true']) i {
+        width: 16px;
+        height: 16px;
+      }
+      .help #rec::before {
+        color: var(--ink);
+      }
+      .help #rec[aria-pressed='true']::before {
+        display: none;
       }
       .right button {
         width: 54px;
@@ -1138,6 +1296,12 @@
         #shuffle:hover:enabled {
           background: #e9e0ff;
         }
+        #rec:hover:not([aria-pressed='true']) {
+          background: #ffe9ed;
+        }
+        .save:hover:enabled {
+          background: #474252;
+        }
         .map:hover:enabled:not([aria-pressed='true']) {
           opacity: 0.8;
         }
@@ -1343,7 +1507,7 @@
         }
         .bar {
           grid-template-columns: auto 1fr auto;
-          grid-template-areas: 'maps play tools' 'dna dna dna';
+          grid-template-areas: 'maps play tools' 'dna dna rec';
           row-gap: 0;
         }
         .left {
@@ -1364,6 +1528,36 @@
         .dna {
           grid-area: dna;
           margin: 0 6px;
+        }
+        #rec {
+          position: relative;
+          inset: auto;
+          grid-area: rec;
+          justify-self: end;
+          height: 46px;
+        }
+        /* Karta ma dwa rzędy: u góry nagranie, pod nim trzy sposoby zapisu. */
+        #card {
+          flex-wrap: wrap;
+          width: 100%;
+        }
+        #shape {
+          flex: 1 1 30%;
+        }
+        .save {
+          flex: 1 1 28%;
+          flex-direction: column;
+          justify-content: center;
+          gap: 3px;
+          height: 56px;
+          padding: 0;
+          font-size: 12.5px;
+        }
+        #closeCard {
+          order: -1;
+        }
+        #card :is(#listen, #shape, p) {
+          order: -2;
         }
         .steps {
           flex: 1;
@@ -1484,6 +1678,7 @@
         .eject {
           height: 26px;
         }
+        #lead,
         .two .lock {
           display: none;
         }
@@ -1558,6 +1753,29 @@
           order: -1;
           width: 76px;
           height: 76px;
+        }
+        #rec {
+          position: relative;
+          inset: auto;
+          order: -1;
+          min-width: 52px;
+          height: 36px;
+        }
+        #rec[aria-pressed='true'] {
+          gap: 5px;
+          padding: 0 9px;
+        }
+        #rec[aria-pressed='true'] i {
+          width: 11px;
+          height: 11px;
+        }
+        #clock {
+          font-size: 14px;
+        }
+        .save {
+          gap: 6px;
+          padding: 0 11px 0 9px;
+          font-size: 13px;
         }
         #play {
           width: 54px;
@@ -1674,8 +1892,7 @@
           </div>
           <button id="more" aria-label="Więcej" aria-expanded="false" aria-controls="menu"></button>
           <div id="menu">
-            <button id="saveLive" data-binding="saveLive" data-tip="Zapisuje dźwięk z ostatnich 30 sekund grania."><span>Ostatnie 30 s</span></button>
-            <button id="reel" data-binding="reel" data-tip="Pionowe wideo z ostatnich 30 sekund grania."><span>Rolka</span></button>
+            <button id="saveLive" data-binding="saveLive" data-tip="Ratuje ostatnie 30 sekund grania, gdy nie było nagrywania."><span>Ostatnie 30 s</span></button>
             <button id="wav" data-binding="wav" data-tip="Zapisuje dwa takty, które teraz grają w kółko."><span>Pętla WAV</span></button>
             <button id="keys" aria-pressed="false" data-tip="Zmienia klawisze: kliknij przycisk, potem naciśnij klawisz."
               ><span>Klawisze</span></button>
@@ -1688,6 +1905,15 @@
           <canvas id="field" aria-hidden="true"></canvas>
           <div id="matrix" role="group" aria-label="Wybór fragmentów"></div>
           <div id="effects" role="group" aria-label="Efekty"></div>
+          <section id="card" aria-label="Nagranie" hidden>
+            <button id="listen" aria-label="Posłuchaj"></button>
+            <div id="shape" aria-hidden="true"></div>
+            <p><b id="cardName"></b><span id="cardTime" translate="no"></span></p>
+            <button id="saveSound" class="save"><span>Dźwięk</span></button>
+            <button id="saveTall" class="save"><span>Wideo pionowe</span></button>
+            <button id="saveWide" class="save"><span>Wideo poziome</span></button>
+            <button id="closeCard" aria-label="Zamknij"></button>
+          </section>
         </div>
         <div class="bar">
           <div class="left">
@@ -1709,6 +1935,8 @@
             <div id="beats" aria-hidden="true"></div>
             <button id="play" data-binding="play" aria-label="Graj" data-tip="Włącza i zatrzymuje muzykę."></button>
           </div>
+          <button id="rec" data-binding="rec" aria-label="Nagraj" aria-pressed="false" data-name="Nagraj" data-tip="Nagrywa to, co grasz. Potem zapiszesz dźwięk albo wideo."
+            ><i></i><b id="clock" translate="no" hidden></b></button>
           <div class="right">
             <button id="auto" data-binding="auto" aria-label="Auto" aria-pressed="false" data-name="Auto" data-tip="Gra samo. Twój pad przejmuje rząd na dwa takty."></button>
             <button id="undo" data-binding="undo" aria-label="Cofnij" data-name="Cofnij" data-tip="Cofa ostatnią zmianę."></button>

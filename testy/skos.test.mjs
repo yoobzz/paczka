@@ -112,21 +112,16 @@ test('DNA nie zmienia długości pętli i nie modyfikuje źródła', () => {
 });
 test('Magnetofon: 30 sekund stereo, cisza po stopie nie kasuje wykonania', () => {
   const tape = new Tape(2);
-  const x = Float32Array.from({ length: 148 }, (_, i) => i + 1);
-  tape.push(x.slice(0, 100));
-  tape.push(x.slice(100));
-  tape.push(new Float32Array(20));
+  const x = Float64Array.from({ length: 148 }, (_, i) => (i + 1) / 200);
+  tape.push(x.slice(0, 100), 0);
+  tape.push(x.slice(100), 50);
+  tape.push(new Float32Array(20), 74);
   assert.equal(tape.used, 120);
-  assert.deepEqual(
-    tape.channel(0),
-    x.slice(28).filter((_, i) => !(i % 2)),
-  );
-  assert.deepEqual(
-    tape.channel(1),
-    x.slice(28).filter((_, i) => i % 2),
-  );
-  tape.push(new Float32Array([1, 2]));
-  assert.deepEqual([...tape.channel(0).slice(-3)], [0, 0, 1]);
+  const { pcm } = tape.take();
+  assert.equal(pcm.length, 120);
+  x.slice(28).forEach((v, i) => assert.ok(Math.abs(pcm[i] - v * 32767) <= 1));
+  tape.push(new Float32Array([0.5, 1]), 84);
+  assert.deepEqual([...tape.take().pcm.slice(-6)], [0, 0, 0, 0, 16384, 32767]);
 });
 test('Okładki są powtarzalne, bez osadzania tytułu w SVG', () => {
   const p = { title: '<script>', samples: 4, bpm: 120, key: 'F#m' };

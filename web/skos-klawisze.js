@@ -16,7 +16,7 @@ import {
 import { S, state, two } from './skos-stan.js';
 
 const $ = (s) => document.querySelector(s);
-const FIXED = { play: 'spacja', undo: '⌫', help: '/' }; // tych nie trzeba przypisywać
+const FIXED = { play: 'spacja', rec: 'Enter', undo: '⌫', help: '/' }; // tych nie trzeba przypisywać
 const isRow = (action) => /^(pad|mute|lock|loop|col)-/.test(action ?? '');
 const songOf = (el) => (el.closest('.set') ? S.decks.findIndex((deck) => deck.el === el.closest('.set')) : 0);
 const buttonOf = (action, song) =>
@@ -119,7 +119,10 @@ function onKey(e) {
   else if (field.matches('input:not([type=range]), select, textarea') || (field.matches('input') && isArrow(letter)))
     return;
   if (mapping) return assign(e, letter);
-  if (e.code === 'Space' && !field.matches('button, a')) return click(e, $('#play'));
+  if (!field.matches('button, a')) {
+    if (e.code === 'Space') return click(e, $('#play'));
+    if (e.key === 'Enter') return click(e, $('#rec'));
+  }
   if (e.key === 'Backspace') return click(e, $('#undo'));
   play(e, letter);
 }

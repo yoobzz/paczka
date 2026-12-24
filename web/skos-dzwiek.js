@@ -1,15 +1,16 @@
 // DŹWIĘK ekranu Na skos: głos każdego rzędu, efekty, pętla dwóch taktów i taśma.
 // Ekran mówi, co ma grać, a tu pilnujemy, żeby wszystko wchodziło w tej samej fazie i bez trzasków.
 
-import { heard, mod, place, speed } from './efekty-logika.js';
+import { mod, place, speed } from './efekty-logika.js';
 import { Effects, dress } from './efekty.js';
-import { connectTape } from './magnetofon.js';
+import { Recording, connectTape } from './magnetofon.js';
 import { listen } from './pole.js';
-import { Dziennik } from './rolka-logika.js';
+import { Dziennik, hearing } from './rolka-logika.js';
 import { LEVEL, mutate, renderLoop, soften, voiceChanges } from './skos-logika.js';
 import { S, deckAt, isLoop, state } from './skos-stan.js';
 
 const FADE = 0.005; // krótka rampa chroni przed trzaskiem
+const TAIL = 8 * FADE; // po tylu sekundach po głosie nie ma śladu
 const LOUDEST = 4; // tyle razy ponad skalę może przyjść dźwięk przed zagięciem
 
 // Dźwięk po zmianie DNA i dźwięk pętli powstają raz. Zostają dwa ostatnie poziomy.
@@ -70,6 +71,7 @@ export class Sound {
     if (this.running) return false;
     this.started = this.ctx.currentTime + delay;
     this.running = true;
+    for (const strip of this.strips) strip.resume(this.frame(this.started));
     return true;
   }
 
@@ -93,6 +95,7 @@ export class Sound {
     this.log.silence(now);
     for (const voice of this.voices) if (voice) this.hang(voice, now);
     this.voices.length = 0;
+    for (const strip of this.strips) strip.pause(this.frame(now + TAIL));
   }
 
   // --- co gra w rzędzie --------------------------------------------------------------------
@@ -135,19 +138,20 @@ export class Sound {
   // Od chwili `time` rząd `i` gra `buffer` od sekundy `offset`, a bez niego cichnie.
   play(i, id, buffer, { c = state().picks[i], time = this.soon(), offset = this.offset(time) } = {}) {
     const loop = buffer && isLoop(i, c) ? S.rows[i][c] : null;
-    const about = { scene: S.scene, started: this.started, fx: this.held() };
-    this.log.voice(time, i, buffer && { c, start: time - offset, loop }, about, this.oldest);
+    const about = { scene: S.scene, started: this.started, dna: state().dna, fx: this.held() };
+    const heard = buffer && { c, start: time - offset, loop, look: listen(buffer) };
+    this.log.voice(time, i, heard, about, this.oldest);
     const old = this.voices[i];
     if (old) this.hang(old, time);
-    this.voices[i] = buffer ? this.voice(id, buffer, c, time, offset, old) : null;
+    this.voices[i] = buffer ? this.voice(id, buffer, c, time, offset) : null;
   }
 
   hang({ src, gain }, time) {
     gain.gain.setTargetAtTime(0, time, FADE);
-    src.stop(time + 8 * FADE);
+    src.stop(time + TAIL);
   }
 
-  voice(id, buffer, c, time, offset, old) {
+  voice(id, buffer, c, time, offset) {
     const { ctx, effect } = this;
     const src = ctx.createBufferSource(),
       gain = ctx.createGain();
@@ -165,8 +169,7 @@ export class Sound {
     }
     src.connect(gain).connect(this.master);
     src.start(time, at.offset);
-    const was = old && { buffer: old.buffer, start: old.start, effect: old.effect };
-    return { id, src, gain, buffer, c, effect, from: time, start: time - offset, was };
+    return { id, src, gain, buffer, c };
   }
 
   // Inny zestaw piosenek: `n` rzędów od `from` ustępuje `m` nowym, cichym. Reszta gra bez przerwy.
@@ -200,9 +203,11 @@ export class Sound {
   note(time) {
     this.log.effect(time, this.held(), this.oldest);
   }
-  // Zegar audio najstarszego dźwięku na taśmie. Starszych wpisów dziennik nie potrzebuje.
+  // Zegar audio najstarszego nagranego dźwięku. Starszych wpisów dziennik nie potrzebuje.
   get oldest() {
-    return this.recorder ? this.recorder.oldest / this.ctx.sampleRate : undefined;
+    if (!this.recorder) return undefined;
+    const { oldest, recording } = this.recorder;
+    return Math.min(oldest, recording?.oldest ?? Infinity) / this.ctx.sampleRate;
   }
   // Gdy wszystko jest wyłączone, echo też ma milczeć.
   hush() {
@@ -212,39 +217,53 @@ export class Sound {
     this.note(this.soon());
   }
 
+  // --- nagranie ------------------------------------------------------------------------------
+
+  frame(time) {
+    return Math.round(time * this.ctx.sampleRate);
+  }
+  // Taśma z ostatnimi sekundami i nagranie, które właśnie trwa.
+  get strips() {
+    return [this.recorder, this.recorder?.recording].filter(Boolean);
+  }
+  // Od teraz zapisuj wszystko, aż do `finish()`. Zwraca false, gdy przeglądarka tego nie umie.
+  async record() {
+    if (!this.ctx) this.open();
+    this.ctx.resume();
+    const tape = await this.tape;
+    if (tape) tape.recording = new Recording(this.ctx.sampleRate);
+    return !!tape;
+  }
+  // Ile sekund już się nagrało.
+  get recorded() {
+    const { recording } = this.recorder ?? {};
+    return recording ? recording.written / recording.rate : 0;
+  }
+  // Nagranie do tej chwili i dziennik padów do wideo.
+  async finish() {
+    const end = this.frame(this.ctx.currentTime);
+    await new Promise((ok) => setTimeout(ok, 150)); // ostatnia porcja dźwięku jest jeszcze w drodze
+    const { recording } = this.recorder;
+    this.recorder.recording = null;
+    return { take: recording.take(end), log: this.log.copy() };
+  }
+  // Ostatnie sekundy z taśmy, gdy ktoś nie włączył nagrywania.
+  async last() {
+    const tape = await this.tape;
+    return tape?.used ? { take: tape.take(), log: this.log.copy() } : null;
+  }
+
   // --- co słychać ----------------------------------------------------------------------------
 
   // Co słychać w każdym rzędzie w tej chwili. Z tego rusza się obraz.
   hearing() {
-    const { ctx, effect } = this;
     // Dźwięk dochodzi do uszu chwilę po zegarze, a w słuchawkach bezprzewodowych nawet 0,2 s.
-    const late = Math.min(0.3, ctx.outputLatency || 0);
-    const now = Math.max(this.started, ctx.currentTime - late);
-    const pace = effect?.id === 'tape' && now > effect.at ? speed(effect, now) : 1;
-    const since = effect?.id === 'stutter' && now > effect.at ? heard(effect, now) - effect.from : null;
-    return {
-      beat: Math.floor((this.offset(now) / this.length) * 8),
-      rows: S.rows.map((_, r) => this.voices[r] && this.hear(this.voices[r], now, pace)),
-      speed: pace,
-      turn: effect?.id === 'back' ? -1 : pace,
-      kick: since === null ? 0 : Math.exp(-14 * since),
-      lift: !!this.effects.lift,
-    };
-  }
-
-  hear(voice, now, power) {
-    // Po przełączeniu przez moment słychać jeszcze poprzedni dźwięk.
-    const v = now < voice.from && voice.was ? voice.was : voice;
-    const t = v === voice ? Math.max(now, voice.from) : now;
-    const at = (time) => mod((time - v.start) / this.length, 1);
-    const fx = v.effect && t >= v.effect.at ? v.effect : null;
-    return {
-      ...listen(v.buffer),
-      pos: at(heard(fx, t)),
-      power,
-      back: fx?.id === 'back',
-      edge: fx?.id === 'stutter' ? at(fx.from) : null,
-      voice: v.start,
-    };
+    const late = Math.min(0.3, this.ctx.outputLatency || 0);
+    const now = Math.max(this.started, this.ctx.currentTime - late);
+    const heard = this.log.at(now);
+    // Tuż po zmianie piosenki rzędy mają już nowe numery.
+    const known = heard?.scene === S.scene ? heard : this.log.list.at(-1);
+    const { voices = [], fx = null } = (known?.scene === S.scene && known) || {};
+    return hearing({ scene: S.scene, started: this.started, voices, fx }, now);
   }
 }

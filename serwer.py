@@ -22,6 +22,7 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel
 from starlette.background import BackgroundTask
+from starlette.concurrency import run_in_threadpool
 
 from paczka import cechy, potok, rolka, skos
 
@@ -260,23 +261,60 @@ def skos_audio(jid: str, other: str | None = None, baza: str | None = None,
                     headers={"X-Skos": json.dumps(info), "Cache-Control": "no-store"})
 
 
-REEL_LOCK = threading.Lock()
+REELS = Path(tempfile.gettempdir()) / "paczka-wideo"
+REEL_AGE = 3600  # po tylu sekundach porzucone wideo znika z dysku
+REEL_ERROR = "Nie udało się złożyć wideo. Spróbuj jeszcze raz."
 
 
-@app.post("/api/rolka")
-def reel(klatki: UploadFile = File(...), dzwiek: UploadFile = File(...), fps: int = Form(30)) -> FileResponse:
-    """Klatki narysowane w przeglądarce i nagrany dźwięk -> mp4. Nic nie zostaje na dysku."""
-    folder = Path(tempfile.mkdtemp(prefix="paczka-rolka-"))
+def _reel_folder(job: str) -> Path:
+    if not re.fullmatch(r"[0-9a-f]{32}", job):
+        raise HTTPException(404, "Nie ma takiego wideo.")
+    return REELS / job
+
+
+def _reel_failed(folder: Path, exc: Exception) -> HTTPException:
+    shutil.rmtree(folder, ignore_errors=True)
+    traceback.print_exception(exc)
+    return HTTPException(422, REEL_ERROR)
+
+
+@app.post("/api/rolka/{job}/{n}")
+async def reel_piece(job: str, n: int, request: Request, fps: int = 30) -> dict:
+    """Porcja klatek JPEG narysowanych w przeglądarce. Od razu zamienia się w kawałek mp4."""
+    folder = _reel_folder(job)
+    if not 0 <= n < 1000:
+        raise HTTPException(422, REEL_ERROR)
+    if not folder.exists():
+        for old in REELS.glob("*"):
+            if time.time() - old.stat().st_mtime > REEL_AGE:
+                shutil.rmtree(old, ignore_errors=True)
+        folder.mkdir(parents=True, exist_ok=True)
+    frames = folder / f"{n:04d}.mjpeg"
     try:
-        for part, name in ((klatki, "klatki.mjpeg"), (dzwiek, "dzwiek.wav")):
-            with (folder / name).open("wb") as f:
-                shutil.copyfileobj(part.file, f, 1 << 20)
-        with REEL_LOCK:
-            out = rolka.render(folder / "klatki.mjpeg", folder / "dzwiek.wav", folder / "rolka.mp4", fps)
+        with frames.open("wb") as f:
+            async for block in request.stream():
+                f.write(block)
+        await run_in_threadpool(rolka.piece, frames, frames.with_suffix(".mp4"), fps)
     except (ValueError, RuntimeError, OSError, subprocess.SubprocessError) as exc:
-        shutil.rmtree(folder, ignore_errors=True)
-        traceback.print_exc()
-        raise HTTPException(422, "Nie udało się złożyć wideo. Spróbuj jeszcze raz.") from exc
+        raise _reel_failed(folder, exc) from exc
+    finally:
+        frames.unlink(missing_ok=True)
+    return {"porcja": n}
+
+
+@app.post("/api/rolka/{job}")
+def reel(job: str, dzwiek: UploadFile = File(...), porcje: int = Form(...)) -> FileResponse:
+    """Wszystkie porcje i nagrany dźwięk -> mp4. Nic nie zostaje na dysku."""
+    folder = _reel_folder(job)
+    pieces = [folder / f"{n:04d}.mp4" for n in range(porcje)]
+    if not pieces or not all(path.is_file() for path in pieces):
+        raise HTTPException(422, REEL_ERROR)
+    try:
+        with (folder / "dzwiek.wav").open("wb") as f:
+            shutil.copyfileobj(dzwiek.file, f, 1 << 20)
+        out = rolka.join(pieces, folder / "dzwiek.wav", folder / "wideo.mp4")
+    except (ValueError, RuntimeError, OSError, subprocess.SubprocessError) as exc:
+        raise _reel_failed(folder, exc) from exc
     return FileResponse(out, media_type="video/mp4", background=BackgroundTask(shutil.rmtree, folder, ignore_errors=True))
 
 

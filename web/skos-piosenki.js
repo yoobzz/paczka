@@ -46,19 +46,6 @@ function toSound(pcm, frames, rate) {
   return sound;
 }
 
-// Kształt fali w rolce: 76 słupków 0..1.
-function peaksOf(clip) {
-  const [left, right] = [0, 1].map((ch) => clip.getChannelData(ch));
-  const peaks = Array.from({ length: 76 }, (_, j) => {
-    let p = 0;
-    for (let k = Math.floor((j * clip.length) / 76); k < ((j + 1) * clip.length) / 76; k += 4)
-      p = Math.max(p, Math.abs(left[k]), Math.abs(right[k]));
-    return p;
-  });
-  const max = Math.max(0.0001, ...peaks);
-  return peaks.map((v) => (v / max) ** 0.75);
-}
-
 async function unpack(info, pcm, signal) {
   const { columns, frames, rate, shift } = info;
   const count = columns.length;
@@ -67,7 +54,7 @@ async function unpack(info, pcm, signal) {
     throw Error('Niepełny dźwięk. Spróbuj ponownie.');
   const parts = Object.keys(LABELS).filter((part) => columns.some((col) => col.parts.includes(part)));
   const empty = () => parts.map(() => Array(count).fill(null));
-  const data = { parts, columns, frames, rate, shift, count, rows: empty(), shapes: empty(), peaks: empty(), about: empty() };
+  const data = { parts, columns, frames, rate, shift, count, rows: empty(), shapes: empty(), about: empty() };
   let n = 0;
   for (const [c, col] of columns.entries())
     for (const part of col.parts) {
@@ -75,7 +62,6 @@ async function unpack(info, pcm, signal) {
       const clip = toSound(pcm.subarray(size * n, size * (n + 1)), frames, rate);
       data.rows[r][c] = clip;
       data.shapes[r][c] = barsOf(clip);
-      data.peaks[r][c] = peaksOf(clip);
       data.about[r][c] = { level: info.levels[n], notes: info.notes[n] };
       n++;
       await breathe();
@@ -176,26 +162,26 @@ export function drawTakes({ el, rows, names, count, from }, remove) {
 export const paintRows = ({ colors, parts, palette }) =>
   colors.map((color, k) => ({ color, ink: INK[palette], beat: parts[k] === 'Drums', order: k }));
 
-// --- rolka -------------------------------------------------------------------------------
+// --- wideo -------------------------------------------------------------------------------
 
-// To, co widać, w postaci zrozumiałej dla wątku rysującego rolkę.
+// To, co widać, w postaci zrozumiałej dla wątku rysującego wideo.
 export function sceneOf(decks, { frames, rate }) {
-  const count = Math.max(...decks.map((deck) => deck.count));
   return {
     frames,
     rate,
-    count,
-    rows: decks.flatMap(({ names, colors, peaks }, song) =>
-      names.map((name, k) => ({
-        name: tr(name),
-        color: colors[k],
+    rows: decks.flatMap((deck, song) =>
+      paintRows(deck).map((row, k) => ({
+        ...row,
         song,
-        peaks: Array.from({ length: count }, (_, c) => peaks[k][c] ?? null),
+        name: tr(deck.names[k]),
+        part: deck.parts[k],
+        shapes: deck.shapes[k],
       })),
     ),
     effects: EFFECTS.map(({ id, key, name }) => ({ id, key, name: tr(name) })),
-    songs: decks.map(({ song }) => ({
+    songs: decks.map(({ song, count }) => ({
       title: song.title,
+      count,
       info: song.bpm + ' BPM' + (song.key ? ' · ' + song.key : ''),
       art: cover(song),
     })),

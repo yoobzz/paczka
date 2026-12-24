@@ -11,14 +11,18 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 export function drawIcons() {
   const put = (el, ...names) => el.insertAdjacentHTML('afterbegin', names.map((name) => icon(name)).join(''));
-  const own = ['reel', 'wav', 'keys', 'help', 'editor', 'language', 'more', 'auto', 'undo', 'shuffle'];
+  const own = ['wav', 'keys', 'help', 'editor', 'language', 'more', 'auto', 'undo', 'shuffle'];
   for (const id of own) put($('#' + id), id);
   put($('#saveLive'), 'live');
   put($('#cancel'), 'close');
+  put($('#closeCard'), 'close');
+  put($('#saveSound'), 'wav');
+  put($('#saveTall'), 'reel');
+  put($('#saveWide'), 'wide');
   put($('#resetKeys'), 'reset');
   put($('#doneKeys'), 'save');
   put($('.dna'), 'dna');
-  $('#play').innerHTML = icon('play', 'go') + icon('stop', 'halt');
+  for (const id of ['#play', '#listen']) $(id).innerHTML = icon('play', 'go') + icon('stop', 'halt');
   $('#beats').innerHTML = Array.from({ length: 8 }, (_, i) => `<i style="--i: ${i}"></i>`).join('');
   const waiting = Array.from({ length: 25 }, (_, i) => `<i style="--n: ${Math.floor(i / 5) + (i % 5)}"></i>`);
   $('#loading').insertAdjacentHTML('beforeend', waiting.join(''));
@@ -101,7 +105,7 @@ function show(el, wait) {
 export function showNames() {
   const spot = $('#name');
   let focused = false;
-  const named = (e) => e.target.closest?.('button, header a, .source, .dna');
+  const named = (e) => e.target.closest?.('button:not(#card *), header a, .source, .dna'); // karta ma swoje napisy
   document.addEventListener('pointerover', (e) => {
     if (e.pointerType !== 'mouse' || e.buttons) return;
     const el = named(e);

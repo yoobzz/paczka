@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Tape } from '../web/magnetofon.js';
-import { Dziennik, lit, trim, layout, sounded, FPS, REEL } from '../web/rolka-logika.js';
+import { Recording, Tape, boost, outline, wavOf } from '../web/magnetofon.js';
+import { Dziennik, FORMATS, FPS, hearing, layout, lit, sounded, trim } from '../web/rolka-logika.js';
 import { heard, hold } from '../web/efekty-logika.js';
 
 const sound = (frames, v = 0.5) => new Float32Array(frames * 2).fill(v);
@@ -12,7 +12,9 @@ test('Taśma pamięta, kiedy zabrzmiała każda ramka, mimo przerw i ciszy', () 
   const tape = new Tape(10); // 30 s = 300 ramek
   tape.push(sound(50), 1000);
   tape.push(sound(50), 1050);
-  tape.push(sound(20), 5000); // przerwa po stopie: przeglądarka nie przysyła wtedy nic
+  tape.pause(1099); // stop, a dźwięk jeszcze chwilę cichnie
+  tape.resume(5000);
+  tape.push(sound(20), 5000);
   tape.push(sound(10, 0), 5020); // cisza wewnątrz grania zostaje na taśmie
   tape.push(sound(20), 5030);
   const take = tape.take();
@@ -23,12 +25,15 @@ test('Taśma pamięta, kiedy zabrzmiała każda ramka, mimo przerw i ciszy', () 
   assert.equal(take.frameAt(100), 5000);
   assert.equal(take.frameAt(125), 5025);
   assert.equal(take.frameAt(149), 5049);
-  assert.equal(take.channels[0].length, 150);
+  assert.equal(take.pcm.length, 300);
 });
 
 test('Taśma po przepełnieniu gubi najstarsze ramki razem z ich zegarem', () => {
   const tape = new Tape(10);
-  for (let i = 0; i < 9; i++) tape.push(sound(50), 1000 + 50 * i + (i > 3 ? 700 : 0));
+  for (let i = 0; i < 9; i++) {
+    if (i === 4) tape.pause(1200), tape.resume(1900);
+    tape.push(sound(50), 1000 + 50 * i + (i > 3 ? 700 : 0));
+  }
   const take = tape.take();
   assert.equal(take.length, 300);
   assert.equal(take.full, true);
@@ -53,8 +58,83 @@ test('Kopia taśmy nie zmienia się, gdy muzyka gra dalej', () => {
   const take = tape.take();
   tape.push(sound(300, 0.75), 20);
   assert.equal(take.length, 20);
-  assert.equal(take.channels[0][0], 0.25);
+  assert.equal(take.pcm[0], 8192);
   assert.equal(take.frameAt(19), 19);
+});
+
+// --- nagranie dowolnej długości ---------------------------------------------------
+
+test('Nagranie rośnie bez limitu, a przerwy po zatrzymaniu z niego wypadają', () => {
+  const rec = new Recording(10);
+  rec.push(sound(40, 0), 0); // czeka na pierwszy dźwięk
+  for (let i = 0; i < 20; i++) rec.push(sound(50, 0.5), 1000 + 50 * i);
+  rec.pause(2000);
+  for (let i = 0; i < 9; i++) rec.push(sound(50, 0), 2000 + 50 * i); // Safari po stopie przysyła ciszę, a Chrome nic
+  rec.resume(9000);
+  rec.push(sound(50, 0.25), 9000);
+  rec.push(sound(50, 0), 9050); // cisza na końcu przepada
+  const take = rec.take();
+  assert.equal(take.length, 1050);
+  assert.equal(take.exact, true);
+  assert.equal(take.frameAt(0), 1000);
+  assert.equal(take.frameAt(999), 1999);
+  assert.equal(take.frameAt(1000), 9000);
+  assert.equal(take.pcm[0], 16384);
+  assert.equal(take.pcm.at(-1), 8192);
+  assert.equal(rec.oldest, 1000);
+});
+
+test('Cisza w trakcie grania zostaje w rytmie, także gdy przeglądarka nic wtedy nie przysyła', () => {
+  for (const silent of [false, true]) {
+    const rec = new Recording(10);
+    rec.push(sound(50), 1000);
+    if (silent) rec.push(sound(80, 0), 1050); // wszystkie rzędy wyłączone, muzyka idzie dalej
+    rec.push(sound(50), 1130);
+    rec.pause(1175);
+    rec.resume(3000);
+    rec.push(sound(20), 3040); // po starcie rzędy były jeszcze wyłączone
+    const take = rec.take();
+    assert.equal(take.length, 50 + 80 + 50 + 40 + 20);
+    assert.deepEqual([0, 60, 130, 179, 180, 220].map(take.frameAt), [1000, 1060, 1130, 1179, 3000, 3040]);
+    assert.equal(take.pcm[2 * 100], 0);
+    assert.equal(take.pcm[2 * 130], 16384);
+  }
+});
+
+test('Nagranie kończy się dokładnie tam, gdzie ktoś je zatrzymał', () => {
+  const rec = new Recording(10);
+  rec.push(sound(100), 500);
+  rec.pause(600);
+  rec.resume(800);
+  rec.push(sound(100), 800);
+  assert.equal(rec.take(850).length, 150);
+  assert.equal(rec.take(5000).length, 200);
+  assert.equal(new Recording(10).take().length, 0);
+});
+
+test('Plik WAV ma dobrą długość, głośność i miękkie końce', async () => {
+  const rec = new Recording(1000);
+  rec.push(sound(2000, 0.25), 0);
+  const take = rec.take();
+  assert.ok(Math.abs(boost(take) - 3.56) < 0.01);
+  const bytes = await wavOf(take, { from: 500, to: 1500, gain: 2 }).arrayBuffer();
+  assert.equal(bytes.byteLength, 44 + 4 * 1000);
+  const view = new DataView(bytes);
+  assert.equal(view.getUint32(24, true), 1000);
+  const pcm = new Int16Array(bytes, 44);
+  assert.equal(pcm[0], 0);
+  assert.equal(pcm[1000], 16384);
+  assert.equal(pcm.at(-1), 0);
+});
+
+test('Kształt nagrania pokazuje, gdzie było głośno', () => {
+  const rec = new Recording(100);
+  rec.push(sound(100, 0.1), 0);
+  rec.push(sound(100, 0.8), 100);
+  const bars = outline(rec.take(), 4);
+  assert.equal(bars.length, 4);
+  assert.equal(bars[3], 1);
+  assert.ok(bars[0] < 0.3 && bars[0] > 0);
 });
 
 // --- dziennik: co świeci w której chwili ----------------------------------------
@@ -94,6 +174,26 @@ test('Dziennik: stop gasi wszystko i odwołuje to, co było dopiero zaplanowane'
   assert.deepEqual(log.at(3).voices, []);
   assert.deepEqual(log.at(4).voices, []);
   assert.equal(log.at(4).playing, false);
+});
+
+test('Dziennik: zmiana wpisana przed zaplanowaną niczego jej nie zabiera', () => {
+  const log = new Dziennik();
+  const about = { scene, started: 0 };
+  log.voice(1, 0, v(0, 0), about);
+  log.voice(5, 1, v(3, 0), about); // zaplanowane na później
+  log.voice(7, 0, v(4, 0), about);
+  log.voice(4, 0, v(2, 0), about); // a ktoś w międzyczasie zagrał pad
+  log.effect(4.5, { time: null, lift: 4.5 });
+  assert.deepEqual(log.at(4.2).voices.map((x) => x?.c), [2]);
+  assert.deepEqual(log.at(5).voices.map((x) => x?.c), [2, 3]);
+  assert.deepEqual(log.at(7).voices.map((x) => x?.c), [4, 3]);
+  assert.equal(log.at(4.2).fx ?? null, null);
+  assert.equal(log.at(6).fx.lift, 4.5);
+  assert.deepEqual(log.list.map((x) => x.t), [1, 4, 4.5, 5, 7]);
+  log.voice(4, 0, null, about); // i zaraz wyłączył rząd
+  assert.deepEqual(log.at(5).voices, [null, { ...v(3, 0), since: 5 }]);
+  assert.equal(log.at(4).playing, false);
+  assert.equal(log.at(5).playing, true);
 });
 
 test('Dziennik zapomina to, czego nie ma już na taśmie, ale zachowuje stan z jej początku', () => {
@@ -137,6 +237,26 @@ test('Pad świeci w fazie pętli, którą słychać', () => {
   assert.equal(a.c, 2);
   assert.ok(Math.abs(a.pos - 0.25) < 1e-9);
   assert.equal(a.since, 8);
+});
+
+test('Obraz dostaje miejsce w dźwięku, takt i efekt, który słychać', () => {
+  const eight = { ...scene, rows: [{}, {}, {}] };
+  const look = { env: [1], hits: [] };
+  const state = { scene: eight, started: 1, voices: [null, { ...v(2, 1), look, since: 1 }], fx: null };
+  const now = hearing(state, 7);
+  assert.equal(now.beat, 6);
+  assert.deepEqual(now.rows.map(Boolean), [false, true, false]);
+  assert.equal(now.rows[1].pos, 0.75);
+  assert.equal(now.rows[1].env, look.env);
+  assert.deepEqual([now.speed, now.turn, now.kick, now.lift], [1, 1, 0, false]);
+  const back = { ...state, fx: { time: hold('back', 5, { started: 1, beat: 1 }), lift: 6 } };
+  assert.equal(hearing(back, 5.5).rows[1].pos, 3.5 / 8);
+  assert.equal(hearing(back, 5.5).turn, -1);
+  assert.equal(hearing(back, 5.5).lift, false);
+  assert.equal(hearing(back, 6.5).lift, true);
+  const tape = { ...state, fx: { time: hold('tape', 5, { started: 1, beat: 0.5 }), lift: null } };
+  assert.equal(hearing(tape, 5.5).speed, 0.5);
+  assert.equal(hearing(tape, 5.5).rows[1].power, 0.5);
 });
 
 test('Nagrana pętla zapala pady, z których się składa', () => {
@@ -224,6 +344,13 @@ test('Rolka nie zaczyna się od ciszy sprzed pierwszego dźwięku', () => {
   assert.deepEqual(trim(take, log), { from: 60, to: 11000 });
 });
 
+test('Nagranie zostaje całe, także gdy muzyka gra dalej', () => {
+  const { take, log } = played({ seconds: 11, start: 2.56 });
+  assert.deepEqual(trim({ ...take, exact: true }, log), { from: 60, to: 11000 });
+  const short = played({ seconds: 1.2, start: 2.5 });
+  assert.deepEqual(trim({ ...short.take, exact: true }, short.log), { from: 0, to: 1200 });
+});
+
 test('Za krótkiego grania nie skracamy do zera', () => {
   const { take, log } = played({ seconds: 5, start: 2.5 });
   assert.deepEqual(trim(take, log), { from: 0, to: 4000 });
@@ -231,39 +358,48 @@ test('Za krótkiego grania nie skracamy do zera', () => {
   assert.deepEqual(trim(short.take, short.log), { from: 0, to: 3500 });
 });
 
-// --- układ -----------------------------------------------------------------------
+// --- kadr ------------------------------------------------------------------------
 
-test('Układ mieści się w bezpiecznej strefie pionowego wideo', () => {
+const inside = (box, { w, h }) => box.x >= 20 && box.y >= 20 && box.x + box.w <= w - 20 && box.y + box.h <= h - 20;
+const below = (a, b) => b.y >= a.y + a.h + 5;
+
+test('Pady, tytuły i efekty mieszczą się w obu kadrach i na siebie nie nachodzą', () => {
   assert.equal(FPS, 30);
-  for (let rows = 1; rows <= 6; rows++) {
-    for (const cols of [1, 3, 5]) {
-      const box = layout(rows, cols);
-      assert.equal(box.pads.length, rows);
-      const all = box.pads.flat();
-      assert.equal(all.length, rows * cols);
-      for (const p of all) {
-        assert.ok(p.x >= 40 && p.x + p.w <= REEL.w - 40, `x ${rows}×${cols}`);
-        assert.ok(p.y >= 420 && p.y + p.h <= 1400, `y ${rows}×${cols}`);
-        assert.ok(p.h >= 90 && p.w >= 90);
+  const sets = [];
+  for (let rows = 1; rows <= 6; rows++) sets.push([{ rows, cols: 5 }], [{ rows, cols: 2 }], [{ rows, cols: 5 }, { rows: 7 - rows, cols: 5 }]);
+  sets.push([{ rows: 6, cols: 5 }, { rows: 6, cols: 4 }]);
+  for (const format of ['tall', 'wide'])
+    for (const groups of sets)
+      for (const keys of [false, true]) {
+        const box = layout(format, groups, keys);
+        const name = `${format} ${JSON.stringify(groups)} ${keys}`;
+        assert.equal(box.songs.length, groups.length);
+        assert.equal(box.effects.length, keys ? 4 : 0);
+        box.songs.forEach(({ title, rows }, i) => {
+          assert.equal(rows.length, groups[i].rows);
+          assert.ok(inside(title, FORMATS[format]), name);
+          assert.ok(below(title, rows[0].tile), name);
+          rows.forEach(({ tile, pads }, r) => {
+            assert.equal(pads.length, groups[i].cols);
+            for (const pad of [tile, ...pads]) assert.ok(inside(pad, FORMATS[format]) && pad.h >= 28 && pad.w >= 44, name);
+            if (r) assert.ok(below(rows[r - 1].tile, tile), name);
+            for (const key of box.effects) assert.ok(below(tile, key), name);
+          });
+        });
+        for (const key of box.effects) assert.ok(inside(key, FORMATS[format]) && key.y + key.h < box.brand.y - 12, name);
+        if (groups.length > 1) {
+          const [one, two] = box.songs;
+          if (format === 'tall') assert.ok(below(one.rows.at(-1).tile, two.title), name);
+          else assert.ok(two.title.x >= one.title.x + one.title.w + 20, name);
+        }
       }
-      for (let r = 1; r < rows; r++) assert.ok(box.pads[r][0].y > box.pads[r - 1][0].y + box.pads[r - 1][0].h);
-      assert.ok(box.beats.y + box.beats.h < 1480);
-    }
-  }
 });
 
-test('Rząd efektów mieści się między padami a taktami', () => {
-  for (let rows = 1; rows <= 6; rows++) {
-    const box = layout(rows, 5, 4);
-    const last = box.pads.at(-1)[0];
-    assert.equal(box.effects.length, 4);
-    for (const p of box.effects) {
-      assert.ok(p.y > last.y + last.h + 15 && p.y + p.h < box.beats.y - 15, `${rows} rzędów`);
-      assert.ok(p.x >= 40 && p.x + p.w <= REEL.w - 40);
-      assert.ok(p.h >= 70);
-    }
-    assert.ok(last.h >= 70);
-    assert.ok(box.beats.y + box.beats.h < 1480);
-    assert.deepEqual(layout(rows, 5).effects, []);
+test('W pionie nic ważnego nie wchodzi pod przyciski Instagrama', () => {
+  for (const groups of [[{ rows: 5, cols: 5 }], [{ rows: 5, cols: 5 }, { rows: 5, cols: 5 }]]) {
+    const { songs, effects, brand } = layout('tall', groups, true);
+    assert.ok(songs[0].title.y >= 100);
+    assert.ok(effects[0].y + effects[0].h <= 720);
+    assert.ok(brand.y <= 770);
   }
 });
