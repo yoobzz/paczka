@@ -110,9 +110,12 @@ export class Field {
     for (const row of this.rows)
       for (const pad of row.pads) {
         const at = pad.el.getBoundingClientRect();
-        const bank = pad.el.closest('.bank')?.getBoundingClientRect();
+        const bank = pad.el.closest('.bank');
         Object.assign(pad, { x: at.left - base.left, y: at.top - base.top, w: at.width, h: at.height });
-        pad.clip = bank && { x: bank.left - base.left, y: bank.top - base.top, w: bank.width, h: bank.height };
+        pad.loop = !!bank;
+        // Przycinamy tylko pasek, który się przewija. Inaczej głośna pętla miałaby ścięte boki.
+        const { left, width } = bank?.scrollWidth > bank?.clientWidth ? bank.getBoundingClientRect() : {};
+        pad.clip = width ? { x: left - base.left, w: width } : null;
       }
     // Nowy rozmiar czyści płótno, więc bez tego pady mignęłyby na biało.
     if (resized) this.draw(this.time, this.live);
@@ -273,7 +276,7 @@ export class Field {
     g.save();
     if (pad.clip) {
       g.beginPath();
-      g.rect(pad.clip.x - 2, pad.clip.y - MARGIN, pad.clip.w + 4, pad.clip.h + 2 * MARGIN);
+      g.rect(pad.clip.x - 5, -MARGIN, pad.clip.w + 10, this.h);
       g.clip();
     }
     paint(g);
@@ -386,10 +389,10 @@ export class Field {
 }
 
 // Nagrana pętla ma okrągłe boki, fragment piosenki zwykłe rogi.
-const radius = ({ h, clip }) => (clip ? h / 2 : Math.min(18, h * 0.2));
+const radius = ({ h, loop }) => (loop ? h / 2 : Math.min(18, h * 0.2));
 // Gdzie na padzie szerokim na `w` leży fala. W okrągłych bokach się nie mieści.
-function wave({ h, clip }, w, shown) {
-  const left = clip ? Math.min(0.26 * w, 0.3 * h) : SIDE * w;
+function wave({ h, loop }, w, shown) {
+  const left = loop ? Math.min(0.26 * w, 0.3 * h) : SIDE * w;
   const width = w - 2 * left;
   const bars = shown && fit(shown, width);
   return { left, width, bars, step: width / bars?.length };
