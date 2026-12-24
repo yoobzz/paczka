@@ -2,7 +2,7 @@
 // a serwer skleja je z dźwiękiem.
 
 import { wavOf } from './magnetofon.js';
-import { FPS, MIN_SECONDS, PIECE, trim } from './rolka-logika.js';
+import { FPS, MIN_SECONDS, PIECE, send, since, trim } from './rolka-logika.js';
 
 const ART = 300; // okładka w pikselach
 const THREADS = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 2));
@@ -54,17 +54,17 @@ export async function makeVideo(take, log, format, progress = () => {}) {
   const { rate, length, marks } = take;
   const total = Math.max(1, Math.round(((to - from) / rate) * FPS));
   const pieces = Math.ceil(total / PIECE);
-  const scenes = [...new Set(log.list.map((state) => state.scene).filter(Boolean))];
+  const list = since(log.list, take.frameAt(from) / rate);
+  const scenes = [...new Set(list.map((state) => state.scene).filter(Boolean))];
   const art = await Promise.all(scenes.map(({ songs }) => Promise.all(songs.map((song) => loadArt(song.art)))));
   const job = crypto.randomUUID().replaceAll('-', '');
-  const start = { job, format, list: log.list, scenes, art, marks, rate, length, from, total };
+  const start = { job, format, list, scenes, art, marks, rate, length, from, total };
   await drawAll(start, pieces, (part) => progress(0.95 * Math.min(1, part)));
 
   const body = new FormData();
   body.append('dzwiek', wavOf(take, { from, to }), 'dzwiek.wav');
   body.append('porcje', pieces);
-  const res = await fetch('/api/rolka/' + job, { method: 'POST', body });
-  if (!res.ok) throw Error((await res.json()).detail);
+  const res = await send('/api/rolka/' + job, body);
   progress(1);
   return res.blob();
 }

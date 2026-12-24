@@ -60,7 +60,7 @@
       /* Ekran wypełnia okno. Gdy okno jest za niskie, strona się przewija, zamiast ściskać rzędy. */
       #studio {
         --lines: var(--rows, 5);
-        height: max(100dvh - var(--air), var(--rest) + var(--strip) + var(--extra, 0px) + var(--lines) * (var(--low) + var(--gap)));
+        height: max(100dvh - var(--air), var(--rest) + var(--strip) + var(--card, 0px) + var(--extra, 0px) + var(--lines) * (var(--low) + var(--gap)));
         display: grid;
         grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
         gap: 8px;
@@ -401,7 +401,7 @@
       .deck {
         position: relative;
         display: grid;
-        grid-template-rows: minmax(0, 1fr) auto;
+        grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
         gap: var(--gap);
         min-height: 0;
       }
@@ -772,6 +772,15 @@
       #shape .gone {
         background: var(--lav);
         opacity: 1;
+      }
+      /* Gdzie jest miejsce, karta staje pod efektami, zamiast je zasłaniać. */
+      @media (min-height: 700px) and (min-width: 761px), (min-height: 800px) {
+        #studio:has(#card:not([hidden])) {
+          --card: 78px;
+        }
+        #card {
+          position: relative;
+        }
       }
       #card p {
         display: grid;

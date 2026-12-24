@@ -110,7 +110,7 @@ function show() {
 }
 
 function showPart({ name, from, to, next }, n, waiting) {
-  const place = name + from + waiting;
+  const place = name + from + next + waiting;
   if (named !== place) {
     named = place;
     $('#section b').textContent = waiting ? 'Za chwilę' : name;

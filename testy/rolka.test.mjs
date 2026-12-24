@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Recording, Tape, boost, outline, wavOf } from '../web/magnetofon.js';
-import { Dziennik, FORMATS, FPS, hearing, layout, lit, sounded, trim } from '../web/rolka-logika.js';
+import { Dziennik, FORMATS, FPS, hearing, layout, lit, send, since, sounded, trim } from '../web/rolka-logika.js';
 import { heard, hold } from '../web/efekty-logika.js';
 
 const sound = (frames, v = 0.5) => new Float32Array(frames * 2).fill(v);
@@ -401,5 +401,33 @@ test('W pionie nic ważnego nie wchodzi pod przyciski Instagrama', () => {
     assert.ok(songs[0].title.y >= 100);
     assert.ok(effects[0].y + effects[0].h <= 720);
     assert.ok(brand.y <= 770);
+  }
+});
+
+test('wideo nie wie o tym, co grało przed nagraniem', () => {
+  const scene = { songs: [], rows: [{}, {}, {}] };
+  const before = { t: 1, scene, fx: { id: 'lift' }, voices: [{ c: 0 }, null, { c: 1 }] };
+  const running = { t: 4, scene, fx: null, voices: [null, { c: 2 }, null] };
+  const later = { t: 9, scene, fx: null, voices: [null, { c: 3 }, null] };
+  const list = [before, running, later];
+  assert.deepEqual(since(list, 6), [running, later]);
+  assert.deepEqual(sounded(since(list, 6), scene), [1]);
+  assert.deepEqual(since(list, 4), [running, later]);
+  assert.deepEqual(since(list, 0.5), list, 'nagranie ruszyło przed pierwszym dźwiękiem');
+});
+
+test('błąd serwera mówi po ludzku, co zrobić', async () => {
+  const real = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => new Response('Internal Server Error', { status: 500 });
+    await assert.rejects(send('/x', ''), { message: 'Spróbuj jeszcze raz.' });
+    globalThis.fetch = async () => {
+      throw TypeError('Failed to fetch');
+    };
+    await assert.rejects(send('/x', ''), { message: 'PACZKA nie odpowiada. Sprawdź, czy jest włączona.' });
+    globalThis.fetch = async (url, { method, body }) => new Response(url + method + body);
+    assert.equal(await (await send('/x', 'abc')).text(), '/xPOSTabc');
+  } finally {
+    globalThis.fetch = real;
   }
 });

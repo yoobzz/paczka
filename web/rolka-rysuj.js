@@ -5,7 +5,7 @@ import { heard } from './efekty-logika.js';
 import { paths } from './ikony.js';
 import { blend, scramble } from './pole-logika.js';
 import { Paint } from './pole-rysuj.js';
-import { Dziennik, FORMATS, FPS, PIECE, clockOf, hearing, layout, lit, sounded } from './rolka-logika.js';
+import { Dziennik, FORMATS, FPS, PIECE, clockOf, hearing, layout, lit, send, sounded } from './rolka-logika.js';
 
 const ZOOM = 2; // pikseli na punkt
 const INK = '#17151c';
@@ -282,8 +282,7 @@ async function work({ start, piece }) {
     return;
   }
   const frames = await film.piece(piece, (drawn) => postMessage({ drawn }));
-  const res = await fetch(`/api/rolka/${film.job}/${piece}?fps=${FPS}`, { method: 'POST', body: frames });
-  if (!res.ok) throw Error((await res.json()).detail);
+  await send(`/api/rolka/${film.job}/${piece}?fps=${FPS}`, frames);
   postMessage({ sent: piece });
 }
 onmessage = ({ data }) => work(data).catch((error) => postMessage({ error: error.message }));

@@ -12,7 +12,12 @@ const LONGEST = 600; // sekund
 const BARS = 72;
 
 let app; // { sound, title, stop }
+// Drugie kliknięcie wyrzuca nagranie, ale nie odruchowe zaraz po pierwszym i nie po długiej przerwie.
+const CONFIRM = [700, 6000]; // milisekund od ostrzeżenia
+
 let busy = false; // włącza się albo kończy
+let making = 0; // ile wideo właśnie powstaje
+let warned = -Infinity; // kiedy ostrzegliśmy, że nagranie przepadnie
 let shown = null; // nagranie na karcie: { take, log, name, saved, url }
 const player = new Audio();
 export let recording = false;
@@ -20,10 +25,21 @@ export let recording = false;
 // --- nagrywanie ---------------------------------------------------------------------------
 
 export async function toggle() {
-  if (busy) return;
+  if (busy || (!recording && precious())) return;
   busy = true;
   await (recording ? finish() : begin());
   busy = false;
+}
+
+// Czy na karcie leży nagranie, którego nie da się odzyskać. Pierwsza próba wyrzucenia go tylko ostrzega.
+const unsaved = () => shown?.name === 'Nagranie' && !shown.saved;
+function precious() {
+  const since = performance.now() - warned;
+  if (!unsaved() || (since > CONFIRM[0] && since < CONFIRM[1])) return false;
+  warned = performance.now();
+  tap($('#card'));
+  say('Nagranie nie jest jeszcze zapisane. Zrób to jeszcze raz, żeby je wyrzucić.', true);
+  return true;
 }
 
 async function begin() {
@@ -61,14 +77,14 @@ export function tick() {
   const text = fmtTime(seconds);
   if ($('#clock').textContent !== text) $('#clock').textContent = text;
   if (seconds < LONGEST || busy) return;
-  say('Nagranie ma już 10 minut, więc je kończę.', true);
-  toggle();
+  toggle().then(() => say('Nagranie ma już 10 minut, więc je kończę.', true));
 }
 
 // --- karta ------------------------------------------------------------------------------------
 
 function open({ take, log, name }) {
   close();
+  warned = -Infinity;
   shown = { take, log, name, title: app.title(), saved: false };
   const wide = 100 / BARS;
   $('#shape').innerHTML = outline(take, BARS)
@@ -138,6 +154,7 @@ async function saveVideo(button, format) {
   for (const b of buttons) b.disabled = true;
   button.classList.add('busy');
   say('Robię wideo. Możesz grać dalej.', true);
+  making++;
   try {
     const video = await makeVideo(take, log, format, (part) => {
       label.textContent = Math.round(100 * part) + '%';
@@ -147,8 +164,10 @@ async function saveVideo(button, format) {
     source.saved = true;
     say('Wideo jest w Pobranych.', true);
   } catch (error) {
+    if (!shown && !recording) open(source); // kartę zamknięto w trakcie, a to jedyna kopia nagrania
     say('Nie udało się zrobić wideo. ' + error.message, true);
   }
+  making--;
   label.textContent = name;
   button.classList.remove('busy');
   button.style.removeProperty('--done');
@@ -157,6 +176,7 @@ async function saveVideo(button, format) {
 
 // Ostatnie sekundy, gdy coś wyszło, a nagrywanie nie było włączone.
 async function rescue() {
+  if (precious()) return;
   const last = await app.sound.last();
   if (!last) return say('Najpierw zagraj kilka dźwięków.', true);
   open({ ...last, name: 'Ostatnie sekundy' });
@@ -172,7 +192,7 @@ export function bindTakes(actions) {
   $('#saveSound').onclick = saveSound;
   $('#saveTall').onclick = (e) => saveVideo(e.currentTarget, 'tall');
   $('#saveWide').onclick = (e) => saveVideo(e.currentTarget, 'wide');
-  $('#closeCard').onclick = close;
+  $('#closeCard').onclick = () => precious() || close();
   player.onended = () => {
     pause();
     player.currentTime = 0;
@@ -180,6 +200,6 @@ export function bindTakes(actions) {
   };
   // Nagranie istnieje tylko na tej stronie, więc przeglądarka zapyta przed jej zamknięciem.
   addEventListener('beforeunload', (e) => {
-    if (recording || (shown?.name === 'Nagranie' && !shown.saved)) e.preventDefault();
+    if (recording || making || unsaved()) e.preventDefault();
   });
 }

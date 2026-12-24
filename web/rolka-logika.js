@@ -151,6 +151,9 @@ export function lit(voice, t, { frames, rate }, source = t) {
   return { c, pos: (f - at) / frames, since: (f - at) / rate };
 }
 
+// Dziennik od chwili `t`. Pierwszy zostaje stan, który wtedy trwał.
+export const since = (list, t) => list.slice(Math.max(0, list.findLastIndex((state) => state.t <= t)));
+
 // Rzędy, które w tym układzie piosenek chociaż raz zagrały.
 export function sounded(list, scene) {
   const played = list.filter((state) => state.scene === scene).flatMap(({ voices }) => voices.map((v, r) => (v ? r : -1)));
@@ -224,4 +227,12 @@ export function layout(format, groups, withEffects) {
   const under = Math.max(...songs.map(({ rows }) => rows.at(-1).tile.y + tall)) + 2 * gap;
   const effects = withEffects ? [0, 1, 2, 3].map((i) => ({ x: side + i * (each + gap), y: under, w: each, h: key })) : [];
   return { w, h, songs, effects, beats: { x: side, y: brand }, brand: { x: w - side, y: brand } };
+}
+
+// --- serwer ----------------------------------------------------------------------------------
+
+export async function send(url, body) {
+  const res = await fetch(url, { method: 'POST', body }).catch(() => null);
+  if (res?.ok) return res;
+  throw Error(res ? 'Spróbuj jeszcze raz.' : 'PACZKA nie odpowiada. Sprawdź, czy jest włączona.');
 }

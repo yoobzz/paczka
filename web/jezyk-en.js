@@ -222,6 +222,10 @@ const SLANT = {
   'Dźwięk jest w Pobranych.': 'The audio is in Downloads.',
   'Nie udało się zrobić wideo. {1}': 'Couldn’t make the video. {1}',
   'Ta przeglądarka nie umie narysować wideo.': 'This browser can’t draw the video.',
+  'Spróbuj jeszcze raz.': 'Try again.',
+  'PACZKA nie odpowiada. Sprawdź, czy jest włączona.': 'PACZKA isn’t responding. Check that it’s running.',
+  'Nagranie nie jest jeszcze zapisane. Zrób to jeszcze raz, żeby je wyrzucić.':
+    'This recording isn’t saved yet. Do it again to throw it away.',
 };
 
 // Pomoc na ekranie: jedno zdanie o każdym przycisku.
