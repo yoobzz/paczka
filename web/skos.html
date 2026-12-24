@@ -1192,17 +1192,27 @@
           flex-direction: column;
         }
         #spot {
+          display: contents;
+        }
+        #spot > * {
           position: fixed;
-          top: 8px;
           left: 50%;
-          transform: translateX(-50%);
+          translate: -50%;
           max-width: 70vw;
-          flex: none;
         }
         #name {
+          top: 8px;
           padding: 5px 14px;
           border-radius: 16px;
           background: #fff;
+        }
+        /* Słowa leżą na efektach, a nie na padach. Efekty przy nagrywaniu i tak są wyłączone. */
+        #hint,
+        .pill {
+          bottom: 8px;
+        }
+        #hint {
+          pointer-events: none;
         }
         #more {
           margin-top: auto;

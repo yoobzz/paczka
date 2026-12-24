@@ -122,6 +122,8 @@ export function showNames() {
     focused = false;
   });
   document.documentElement.addEventListener('pointerleave', (e) => e.pointerType === 'mouse' && hide());
+  // Komunikat znika od dotknięcia, bo na telefonie zasłania piosenki.
+  $('#hint').onclick = () => $('#hint').classList.remove('loud');
 }
 
 // --- menu ------------------------------------------------------------------------------
