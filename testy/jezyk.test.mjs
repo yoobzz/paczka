@@ -61,7 +61,7 @@ test('Nazwa i opis każdego efektu mają tłumaczenie', () => {
 });
 
 test('Każdy komunikat ekranu Na skos ma tłumaczenie', () => {
-  const source = ['', '-ekran', '-klawisze', '-piosenki', '-dzwiek', '-nagranie', '-auto'].map((name) => read(`web/skos${name}.js`)).join('\n');
+  const source = ['', '-ekran', '-klawisze', '-piosenki', '-dzwiek', '-nagranie', '-auto', '-petle'].map((name) => read(`web/skos${name}.js`)).join('\n');
   const said = [...source.matchAll(/(?:say|flash)\(\s*'([^']+)'(?:, true)?\)/g)].map((m) => m[1]);
   assert.ok(said.length > 10, 'znalezione komunikaty: ' + said.length);
   const tips = [...source.matchAll(/data-tip="([^"$]+)"/g)].map((m) => m[1]);

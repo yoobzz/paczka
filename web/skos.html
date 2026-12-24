@@ -909,7 +909,7 @@
         width: calc(5px + 2.2px * var(--i));
         height: calc(5px + 2.2px * var(--i));
         border-radius: 50%;
-        background: var(--faint);
+        background: #a39eb2;
         transform: translate(-50%, -50%);
       }
       input[type='range'] {
@@ -1692,6 +1692,9 @@
         }
       }
       @media (max-width: 345px) {
+        :root {
+          --rest: 308px;
+        }
         .map {
           width: 40px;
         }
