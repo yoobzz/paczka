@@ -66,7 +66,7 @@ function nameOf(el) {
     .join(' · ');
 }
 
-let naming, last;
+let naming, leaving, last;
 function write(text, key) {
   const add = (tag, textContent) => Object.assign(document.createElement(tag), { textContent, translate: false });
   $('#name').replaceChildren(add('span', text), ...(key ? [add('kbd', key)] : []));
@@ -74,27 +74,30 @@ function write(text, key) {
 }
 function hide() {
   clearTimeout(naming);
+  clearTimeout(leaving);
   last = null;
   $('#name').classList.remove('on');
 }
 // Krótko pokaż, co właśnie wybierasz, np. poziom DNA.
 export function flash(text) {
-  clearTimeout(naming);
+  hide();
   write(text);
-  naming = setTimeout(hide, 1100);
+  leaving = setTimeout(hide, 1100);
+}
+function show(el, wait) {
+  clearTimeout(naming);
+  clearTimeout(leaving);
+  last = el;
+  naming = setTimeout(() => {
+    const text = el.isConnected && nameOf(el);
+    if (text) write(text, el.dataset.shortcut);
+  }, wait);
 }
 
-// Nazwa tego, czego dotykasz: myszą po chwili, palcem od razu.
+// Nazwa tego, czego dotykasz: myszą po chwili, palcem od razu i jeszcze moment po puszczeniu.
 export function showNames() {
   const spot = $('#name');
-  const show = (el, wait) => {
-    clearTimeout(naming);
-    last = el;
-    naming = setTimeout(() => {
-      const text = el.isConnected && nameOf(el);
-      if (text) write(text, el.dataset.shortcut);
-    }, wait);
-  };
+  let focused = false;
   const named = (e) => e.target.closest?.('button[aria-label], a[aria-label], .source');
   document.addEventListener('pointerover', (e) => {
     if (e.pointerType !== 'mouse' || e.buttons) return;
@@ -107,14 +110,18 @@ export function showNames() {
     const el = named(e);
     if (e.pointerType === 'mouse' || !el || el.matches('.pad, #more')) return hide();
     show(el, 0);
-    setTimeout(() => last === el && hide(), 1500);
+    leaving = setTimeout(hide, 1500);
   });
   document.addEventListener('focusin', (e) => {
     const el = named(e);
-    if (el && e.target.matches(':focus-visible')) show(el, 0);
+    focused = !!el && e.target.matches(':focus-visible');
+    if (focused) show(el, 0);
   });
-  document.addEventListener('focusout', hide);
-  document.documentElement.addEventListener('pointerleave', hide);
+  document.addEventListener('focusout', () => {
+    if (focused) hide();
+    focused = false;
+  });
+  document.documentElement.addEventListener('pointerleave', (e) => e.pointerType === 'mouse' && hide());
 }
 
 // --- menu ------------------------------------------------------------------------------

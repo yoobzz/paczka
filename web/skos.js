@@ -861,7 +861,7 @@ function bind() {
   const deck = $('.deck');
   deck.addEventListener('pointermove', (e) => field.point(e.clientX, e.clientY));
   deck.addEventListener('pointerover', ({ target: el }) =>
-    approach(+(el.dataset.r ?? tracks.indexOf(el.closest('.track')))),
+    approach(+(el.closest('[data-r]')?.dataset.r ?? tracks.indexOf(el.closest('.track')))),
   );
   deck.addEventListener('pointerleave', () => {
     field.leave();
@@ -1028,6 +1028,8 @@ $('#help').onclick = () => {
   $('dialog').showModal();
   $('dialog').scrollTop = 0; // aktywny przycisk jest na dole i przewinąłby pomoc do końca
 };
+// Klik obok pomocy też ją zamyka.
+$('dialog').onclick = (e) => e.target === e.currentTarget && e.currentTarget.close();
 
 const songOption = (song, id) => Object.assign(new Option(song.title, id), { translate: false });
 
