@@ -932,10 +932,15 @@
         grid-column: 1 / -1;
         padding-left: 46px;
       }
+      .holds kbd {
+        background: #fff;
+      }
       .holds b {
-        display: grid;
-        justify-items: center;
-        gap: 3px;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        align-items: center;
+        gap: 3px 6px;
         padding: 9px 0 7px;
         border-radius: 14px;
         background: #f3eeff;
@@ -943,6 +948,8 @@
         font-weight: 600;
       }
       .holds svg {
+        flex: 0 0 24px;
+        margin: 0 30%; /* ikona ma swój wiersz, pod nią nazwa i strzałka */
         color: var(--deep);
       }
       /* Na małym ekranie pomoc się przewija, a przycisk zostaje na dole. */
@@ -1069,6 +1076,16 @@
         }
         .mute::before {
           width: 34px;
+        }
+        .holds {
+          gap: 5px;
+          padding: 0 18px 15px;
+        }
+        .holds > span {
+          padding-left: 56px;
+        }
+        .holds b {
+          font-size: 12px;
         }
         /* Pętla jest tu wąska: krzyżyk u góry, a środek zostaje do grania. */
         .remove {
@@ -1465,8 +1482,10 @@
       </p>
       <div class="holds">
         <span>Trzymaj:</span>
-        <b data-icon="back">Od tyłu</b><b data-icon="tape">Taśma</b><b data-icon="lift">Odlot</b
-        ><b data-icon="stutter">Zacinka</b>
+        <b data-icon="back"><span>Od tyłu</span> <kbd class="keyed">←</kbd></b>
+        <b data-icon="tape"><span>Taśma</span> <kbd class="keyed">↓</kbd></b>
+        <b data-icon="lift"><span>Odlot</span> <kbd class="keyed">↑</kbd></b>
+        <b data-icon="stutter"><span>Zacinka</span> <kbd class="keyed">→</kbd></b>
       </div>
       <p data-icon="maps">Dwa osobne miksy.</p>
       <p data-icon="dna">Tnie i przestawia dźwięki.</p>
