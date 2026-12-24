@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Tape } from '../web/magnetofon.js';
-import { Dziennik, lit, trim, layout, FPS, REEL } from '../web/rolka-logika.js';
+import { Dziennik, lit, trim, layout, sounded, FPS, REEL } from '../web/rolka-logika.js';
 import { heard, hold } from '../web/efekty-logika.js';
 
 const sound = (frames, v = 0.5) => new Float32Array(frames * 2).fill(v);
@@ -101,6 +101,34 @@ test('Dziennik zapomina to, czego nie ma już na taśmie, ale zachowuje stan z j
   for (let i = 0; i < 100; i++) log.voice(i, 0, v(i % 5, 0), { scene, started: 0 }, i - 30);
   assert.ok(log.list.length <= 32);
   assert.equal(log.at(69).voices[0].c, 69 % 5);
+});
+
+test('Dziennik: zmiana piosenki przenosi grające rzędy pod nowe numery', () => {
+  const log = new Dziennik();
+  const [one, two] = [{ name: 'jedna' }, { name: 'dwie' }];
+  const at = { started: 0, fx: null };
+  log.exchange(0, one, 0, 0, 2); // przed pierwszym dźwiękiem nie ma czego przenosić
+  assert.equal(log.list.length, 0);
+  log.voice(1, 0, { c: 0, start: 1 }, { ...at, scene: one });
+  log.voice(2, 3, { c: 4, start: 1 }, { ...at, scene: one });
+  log.exchange(3, two, 0, 2, 1); // pierwsza miała dwa rzędy, nowa ma jeden
+  assert.deepEqual(log.at(2).voices.map((v) => v?.c), [0, undefined, undefined, 4]);
+  assert.deepEqual(log.at(3).voices.map((v) => v?.c), [undefined, undefined, 4]);
+  assert.equal(log.at(3).scene, two);
+  assert.equal(log.at(2).scene, one);
+});
+
+test('Rolka pokazuje tylko rzędy, które zagrały', () => {
+  const scene = { rows: Array(9).fill({}) };
+  const other = { rows: [{}] };
+  const v = { c: 0 };
+  const list = [
+    { scene, voices: [null, v] },
+    { scene, voices: [null, null, null, null, null, null, v] },
+    { scene: other, voices: [v] },
+  ];
+  assert.deepEqual(sounded(list, scene), [1, 6]);
+  assert.deepEqual(sounded([], scene), [0, 1, 2, 3, 4]);
 });
 
 test('Pad świeci w fazie pętli, którą słychać', () => {

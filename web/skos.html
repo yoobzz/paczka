@@ -23,7 +23,9 @@
         --gap: 10px;
         --track: 92px;
         --rec: 44px;
-        --bank: 0px;
+        --heads: 24px; /* pasek z miejscami w piosence */
+        --titles: 46px; /* tytuł nad padami, gdy gra druga piosenka */
+        --between: 34px; /* odstęp między piosenkami */
         --disc: 54px;
         --low: 44px; /* najniższy rząd */
         --rest: 250px; /* wszystko oprócz rzędów */
@@ -56,7 +58,8 @@
       }
       /* Ekran wypełnia okno. Gdy okno jest za niskie, strona się przewija, zamiast ściskać rzędy. */
       #studio {
-        height: max(100dvh - var(--air), var(--rest) + var(--rows, 5) * (var(--low) + var(--gap)));
+        --lines: var(--rows, 5);
+        height: max(100dvh - var(--air), var(--rest) + var(--extra, 0px) + var(--lines) * (var(--low) + var(--gap)));
         display: grid;
         grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
         gap: 8px;
@@ -250,6 +253,9 @@
       .help #lead {
         visibility: visible;
       }
+      body:not(.two) #lead .keyed {
+        display: none;
+      }
       #name {
         opacity: 0;
         transform: translateY(5px);
@@ -423,14 +429,67 @@
       #matrix {
         position: relative;
         min-height: 0;
+        display: flex;
+        gap: var(--between);
+      }
+      /* Plansza jednej piosenki. Dwie stoją obok siebie, a na wąskim ekranie jedna pod drugą. */
+      .set {
+        --ground: #fff;
+        flex: 1 1 0;
+        min-width: 0;
+        min-height: 0;
         display: grid;
         grid-template-columns: var(--track) repeat(var(--cols), minmax(0, 1fr)) var(--rec);
-        grid-template-rows: 24px repeat(var(--rows), minmax(var(--low), 320px));
+        grid-template-rows: var(--heads) repeat(var(--rows), minmax(var(--low), 320px));
         align-content: center;
         gap: var(--gap);
       }
-      #matrix.has-loops {
+      .has-loops {
+        --bank: clamp(44px, 11vw, 150px);
         grid-template-columns: var(--track) repeat(var(--cols), minmax(0, 1fr)) var(--bank) var(--rec);
+      }
+      .many-loops {
+        --bank: clamp(84px, 21vw, 260px);
+      }
+      .title {
+        display: none;
+        grid-column: 1 / -1;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+      }
+      .eject {
+        flex: none;
+        width: 38px;
+        height: 38px;
+        margin-left: auto;
+        border-radius: 50%;
+        color: var(--grey);
+      }
+      .eject svg {
+        width: 18px;
+        height: 18px;
+        stroke-width: 2.4;
+      }
+      .two .title {
+        display: flex;
+      }
+      .two .set {
+        grid-template-rows: var(--titles) var(--heads) repeat(var(--rows), minmax(var(--low), 320px));
+      }
+      .two .title .source {
+        flex: 1;
+      }
+      .two .title .about {
+        max-width: none;
+      }
+      .two .title .song {
+        font-size: 17px;
+        letter-spacing: -0.02em;
+      }
+      .two .many-loops,
+      .two .has-loops {
+        --bank: clamp(44px, 8vw, 132px);
       }
       .bank,
       .bank-label {
@@ -527,6 +586,10 @@
       .mute[aria-pressed='true'] {
         background: var(--c);
         color: var(--ink);
+      }
+      .strong .mute[aria-pressed='true'],
+      .strong .pad[aria-pressed='true'] + .remove {
+        color: #fff;
       }
       .lock {
         width: 34px;
@@ -644,6 +707,12 @@
         grid-template-columns: repeat(4, minmax(0, 1fr));
         gap: var(--gap);
         margin: 0 calc(var(--rec) + var(--gap)) 0 calc(var(--track) + var(--gap));
+      }
+      .two {
+        --extra: calc(var(--titles) + var(--gap));
+      }
+      .two #effects {
+        margin: 0;
       }
       #effects button {
         height: 54px;
@@ -1037,6 +1106,7 @@
           scale: 1.07;
         }
         #more:hover,
+        .eject:hover:enabled,
         #menu > :hover:not(:disabled),
         #help:hover:not([aria-pressed='true']),
         .mute:hover:enabled:not([aria-pressed='true']),
@@ -1096,9 +1166,29 @@
         .sources {
           gap: 8px;
         }
-        .about {
+        .sources .about {
           position: absolute;
           clip-path: inset(50%);
+        }
+      }
+      @media (max-width: 899px) and (min-height: 521px) {
+        :root {
+          --between: 14px;
+          --titles: 38px;
+        }
+        .two #studio {
+          --lines: var(--all-rows);
+        }
+        .two {
+          --low: 34px;
+          --gap: 6px;
+          --extra: calc(2 * var(--titles) + var(--heads) + 4 * var(--gap) + var(--between));
+        }
+        .two #matrix {
+          flex-direction: column;
+        }
+        .two .set {
+          flex: var(--rows) 1 calc(var(--titles) + var(--heads) + 2 * var(--gap));
         }
       }
       /* Nie ma miejsca na narzędzia obok siebie, więc chowają się pod trzema kropkami. */
@@ -1190,6 +1280,34 @@
           .help .mute::before {
             font-size: 10px;
           }
+        }
+        @container row (max-height: 54px) {
+          .help .mute,
+          .mute {
+            border-radius: 11px;
+            font-size: 0;
+          }
+          .help .mute::before {
+            display: none;
+          }
+          .help .mute svg,
+          .mute svg {
+            width: 21px;
+            height: 21px;
+          }
+          .lock svg {
+            width: 13px;
+            height: 13px;
+          }
+        }
+        .title .source {
+          gap: 9px;
+        }
+        .two .title .song {
+          font-size: 15px;
+        }
+        .title {
+          --disc: 38px;
         }
         .record svg {
           width: 28px;
@@ -1299,9 +1417,8 @@
           --low: 32px;
           --rest: 206px;
           --air: 16px;
-        }
-        #matrix {
-          grid-template-rows: 16px repeat(var(--rows), minmax(var(--low), 320px));
+          --heads: 16px;
+          --titles: 36px;
         }
         #effects button {
           height: 42px;
@@ -1335,6 +1452,9 @@
           --low: 30px;
           --rest: 66px;
           --air: 16px;
+          --heads: 14px;
+          --titles: 26px;
+          --between: 14px;
         }
         #studio {
           grid-template: minmax(0, 1fr) / auto minmax(0, 1fr) auto;
@@ -1346,6 +1466,30 @@
         }
         .sources {
           flex-direction: column;
+        }
+        .title {
+          --disc: 26px;
+        }
+        .title .about {
+          display: flex;
+          align-items: baseline;
+          gap: 8px;
+        }
+        .two .title .song {
+          font-size: 13px;
+        }
+        .title .stats {
+          font-size: 11px;
+        }
+        .eject {
+          height: 26px;
+        }
+        .two .lock {
+          display: none;
+        }
+        .two {
+          --track: 42px;
+          --rec: 24px;
         }
         #spot {
           display: contents;
@@ -1382,9 +1526,6 @@
           transform-origin: bottom left;
           max-height: calc(100dvh - 16px);
           overflow: auto;
-        }
-        #matrix {
-          grid-template-rows: 14px repeat(var(--rows), minmax(var(--low), 320px));
         }
         .mute {
           width: 40px;
@@ -1518,7 +1659,10 @@
           </div>
           <div id="spot">
             <div id="name" aria-hidden="true"></div>
-            <p id="lead">Klik w pad włącza, drugi klik wyłącza.</p>
+            <p id="lead">
+              <span>Klik w pad włącza, drugi klik wyłącza.</span>
+              <span class="keyed">Drugą piosenkę grasz z Shiftem.</span>
+            </p>
             <p id="hint" role="status"></p>
             <div id="recStatus" class="pill" hidden>
               <i></i><span role="status" id="recText"></span><button id="cancel" aria-label="Anuluj"></button>
@@ -1530,9 +1674,9 @@
           </div>
           <button id="more" aria-label="Więcej" aria-expanded="false" aria-controls="menu"></button>
           <div id="menu">
-            <button id="saveLive" data-tip="Zapisuje dźwięk z ostatnich 30 sekund grania."><span>Ostatnie 30 s</span></button>
-            <button id="reel" data-tip="Pionowe wideo z ostatnich 30 sekund grania."><span>Rolka</span></button>
-            <button id="wav" data-tip="Zapisuje dwa takty, które teraz grają w kółko."><span>Pętla WAV</span></button>
+            <button id="saveLive" data-binding="saveLive" data-tip="Zapisuje dźwięk z ostatnich 30 sekund grania."><span>Ostatnie 30 s</span></button>
+            <button id="reel" data-binding="reel" data-tip="Pionowe wideo z ostatnich 30 sekund grania."><span>Rolka</span></button>
+            <button id="wav" data-binding="wav" data-tip="Zapisuje dwa takty, które teraz grają w kółko."><span>Pętla WAV</span></button>
             <button id="keys" aria-pressed="false" data-tip="Zmienia klawisze: kliknij przycisk, potem naciśnij klawisz."
               ><span>Klawisze</span></button>
             <a id="editor" data-tip="Ta sama piosenka w edytorze GRAJ."><span>GRAJ</span></a>
@@ -1548,8 +1692,8 @@
         <div class="bar">
           <div class="left">
             <div class="maps">
-              <button id="a" class="map" aria-label="Wersja A" data-name="A" data-tip="Dwa osobne miksy. Przełączaj je w trakcie grania."></button>
-              <button id="b" class="map" aria-label="Wersja B" data-name="B" data-tip="Dwa osobne miksy. Przełączaj je w trakcie grania."></button>
+              <button id="a" data-binding="a" class="map" aria-label="Wersja A" data-name="A" data-tip="Dwa osobne miksy. Przełączaj je w trakcie grania."></button>
+              <button id="b" data-binding="b" class="map" aria-label="Wersja B" data-name="B" data-tip="Dwa osobne miksy. Przełączaj je w trakcie grania."></button>
             </div>
             <div class="dna" aria-label="DNA" data-name="DNA" data-tip="Tnie i przestawia dźwięki. Im dalej w prawo, tym mocniej.">
               <kbd class="keyed">,</kbd>
@@ -1563,12 +1707,12 @@
           </div>
           <div class="transport">
             <div id="beats" aria-hidden="true"></div>
-            <button id="play" aria-label="Graj" data-tip="Włącza i zatrzymuje muzykę."></button>
+            <button id="play" data-binding="play" aria-label="Graj" data-tip="Włącza i zatrzymuje muzykę."></button>
           </div>
           <div class="right">
-            <button id="auto" aria-label="Auto" aria-pressed="false" data-name="Auto" data-tip="Gra samo. Twój pad przejmuje rząd na dwa takty."></button>
-            <button id="undo" aria-label="Cofnij" data-name="Cofnij" data-tip="Cofa ostatnią zmianę."></button>
-            <button id="shuffle" aria-label="Losuj" data-name="Losuj" data-tip="Losuje nowy miks. Rzędy z kłódką zostają."></button>
+            <button id="auto" data-binding="auto" aria-label="Auto" aria-pressed="false" data-name="Auto" data-tip="Gra samo. Twój pad przejmuje rząd na dwa takty."></button>
+            <button id="undo" data-binding="undo" aria-label="Cofnij" data-name="Cofnij" data-tip="Cofa ostatnią zmianę."></button>
+            <button id="shuffle" data-binding="shuffle" aria-label="Losuj" data-name="Losuj" data-tip="Losuje nowy miks. Rzędy z kłódką zostają."></button>
           </div>
         </div>
       </div>

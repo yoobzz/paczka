@@ -1,7 +1,7 @@
 // Rysuje klatki rolki w osobnym wątku: granie się nie zacina, a karta w tle nie zwalnia pracy.
 
 import { heard } from './efekty-logika.js';
-import { Dziennik, FPS, REEL, clockOf, layout, lit } from './rolka-logika.js';
+import { Dziennik, FPS, REEL, clockOf, layout, lit, sounded } from './rolka-logika.js';
 
 const BG = '#15151a';
 const PAD = '#303037';
@@ -50,14 +50,16 @@ function padImage({ w, h }, color, peaks, on) {
   return canvas;
 }
 
-function prepare(scene, art, withEffects) {
-  const box = layout(scene.rows.length, scene.count, withEffects ? scene.effects.length : 0);
+// `rows` to rzędy, które w ogóle zagrały. Przy dwóch piosenkach wszystkie byłyby za małe.
+function prepare(scene, art, withEffects, rows) {
+  const box = layout(rows.length, scene.count, withEffects ? scene.effects.length : 0);
   return {
     ...box,
-    images: scene.rows.map((row, r) =>
-      row.peaks.map((peaks, c) => ({
-        off: padImage(box.pads[r][c], row.color, peaks, false),
-        on: padImage(box.pads[r][c], row.color, peaks, true),
+    rows,
+    images: rows.map((r, k) =>
+      scene.rows[r].peaks.map((peaks, c) => ({
+        off: padImage(box.pads[k][c], scene.rows[r].color, peaks, false),
+        on: padImage(box.pads[k][c], scene.rows[r].color, peaks, true),
       })),
     ),
     art,
@@ -196,14 +198,15 @@ function drawEffects(g, boxes, effects, fx, t) {
 function draw(g, log, t, ready) {
   const state = log.at(t) ?? { ...log.list[0], voices: [], playing: false, fx: null };
   const { scene } = state;
-  const { pads, images, art, beats, effects } = ready.get(scene);
+  const { rows, pads, images, art, beats, effects } = ready.get(scene);
   g.globalAlpha = 1;
   g.fillStyle = BG;
   g.fillRect(0, 0, REEL.w, REEL.h);
   drawTitle(g, scene, art);
 
   const before = log.at(t - GLOW);
-  scene.rows.forEach((row, r) => {
+  rows.forEach((r, k) => {
+    const row = scene.rows[r];
     const now = lit(state.voices[r], t, scene, heard(state.fx?.time, t));
     const last =
       before?.scene === scene
@@ -214,15 +217,15 @@ function draw(g, log, t, ready) {
     g.font = font(30);
     g.globalAlpha = now ? 1 : 0.45;
     g.fillStyle = row.color;
-    g.fillText(row.name, pads[r][0].x + 2, pads[r][0].y - 14);
+    g.fillText(row.name, pads[k][0].x + 2, pads[k][0].y - 14);
     g.globalAlpha = 1;
-    pads[r].forEach((box, c) => g.drawImage(images[r][c].off, box.x, box.y, box.w, box.h));
+    pads[k].forEach((box, c) => g.drawImage(images[k][c].off, box.x, box.y, box.w, box.h));
     if (last && last.c !== now?.c)
-      drawLit(g, pads[r][last.c], images[r][last.c].on, row.color, { since: 9, pos: 0 }, 0, 0.45);
+      drawLit(g, pads[k][last.c], images[k][last.c].on, row.color, { since: 9, pos: 0 }, 0, 0.45);
     if (now) {
       const peaks = row.peaks[now.c] ?? [0];
       const level = peaks[Math.min(peaks.length - 1, Math.floor(now.pos * peaks.length))];
-      drawLit(g, pads[r][now.c], images[r][now.c].on, row.color, now, level);
+      drawLit(g, pads[k][now.c], images[k][now.c].on, row.color, now, level);
     }
   });
 
@@ -247,7 +250,9 @@ async function work({ list, scenes, art, marks, rate, length, from, first, last 
   const log = new Dziennik(list);
   const clock = clockOf(marks);
   const withEffects = list.some(({ fx }) => fx);
-  const ready = new Map(scenes.map((scene, i) => [scene, prepare(scene, art[i], withEffects)]));
+  const ready = new Map(
+    scenes.map((scene, i) => [scene, prepare(scene, art[i], withEffects, sounded(list, scene))]),
+  );
   const canvas = new OffscreenCanvas(REEL.w, REEL.h);
   const g = canvas.getContext('2d', { alpha: false, willReadFrequently: true });
   const frames = [];

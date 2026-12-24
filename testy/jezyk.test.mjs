@@ -60,9 +60,10 @@ test('Nazwa i opis każdego efektu mają tłumaczenie', () => {
 });
 
 test('Każdy komunikat ekranu Na skos ma tłumaczenie', () => {
-  const said = [...read('web/skos.js').matchAll(/(?:say|flash)\(\s*'([^']+)'(?:, true)?\)/g)].map((m) => m[1]);
+  const source = ['', '-ekran', '-klawisze', '-piosenki', '-dzwiek'].map((name) => read(`web/skos${name}.js`)).join('\n');
+  const said = [...source.matchAll(/(?:say|flash)\(\s*'([^']+)'(?:, true)?\)/g)].map((m) => m[1]);
   assert.ok(said.length > 10, 'znalezione komunikaty: ' + said.length);
-  const tips = [...read('web/skos.js').matchAll(/data-tip="([^"]+)"/g)].map((m) => m[1]);
+  const tips = [...source.matchAll(/data-tip="([^"]+)"/g)].map((m) => m[1]);
   assert.ok(tips.length > 3);
   assert.deepEqual(missing([...said, ...tips]), []);
 });
@@ -107,8 +108,10 @@ test('Teksty z liczbami, nazwami i tytułami', () => {
     'Rolka 42%': 'Reel 42%',
     '99 → 86 BPM · G#m · +2 półt.': '99 → 86 BPM · G#m · +2 st',
     'Moja piosenka × Druga — Na skos': 'Moja piosenka × Druga — Slant',
-    'Nie udało się zmienić miksu. Potrzebuję co najmniej dwóch pełnych taktów.':
-      'Couldn’t change the mix. I need at least two full bars.',
+    'Nie udało się wczytać piosenki. Potrzebuję co najmniej dwóch pełnych taktów.':
+      'Couldn’t load the song. I need at least two full bars.',
+    'Zdejmij piosenkę · Druga': 'Remove song · Druga',
+    'Wokal 0:54 · Druga': 'Vocals 0:54 · Druga',
     // biblioteka
     '86 BPM · G#m · 131 próbek': '86 BPM · G#m · 131 samples',
     'jeszcze ok. 2:05': 'about 2:05 left',

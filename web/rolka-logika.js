@@ -56,6 +56,15 @@ export class Dziennik {
     this.put(t, () => ({ voices: [], playing: false, fx: null }), -Infinity);
   }
 
+  // Od chwili t na ekranie jest inny zestaw piosenek: `n` rzędów od `from` ustąpiło `m` nowym, cichym.
+  exchange(t, scene, from, n, m) {
+    if (!this.list.length) return; // jeszcze nic nie zabrzmiało
+    this.put(t, ({ voices }) => {
+      const all = Array.from({ length: Math.max(voices.length, from + n) }, (_, r) => voices[r] ?? null);
+      return { scene, voices: all.toSpliced(from, n, ...Array(m).fill(null)) };
+    }, -Infinity);
+  }
+
   copy() {
     return new Dziennik([...this.list]);
   }
@@ -81,6 +90,13 @@ export function lit(voice, t, { frames, rate }, source = t) {
   while (k > 0 && hits[k][0] > f) k--;
   const [at, c] = hits[k];
   return { c, pos: (f - at) / frames, since: (f - at) / rate };
+}
+
+// Rzędy, które w tym układzie piosenek chociaż raz zagrały.
+export function sounded(list, scene) {
+  const heard = list.filter((state) => state.scene === scene).flatMap(({ voices }) => voices.map((v, r) => (v ? r : -1)));
+  const rows = [...new Set(heard)].filter((r) => r >= 0).sort((a, b) => a - b);
+  return rows.length ? rows : scene.rows.slice(0, 5).map((_, r) => r);
 }
 
 // Początek i koniec równo z taktem, żeby zapętlona rolka grała bez dziury. Początku

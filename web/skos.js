@@ -1,499 +1,278 @@
-import { partInfo, partOf, fmtTime } from './graj-logika.js';
+// NA SKOS: pady z fragmentów jednej albo dwóch piosenek. Tu łączą się ekran, miksy i dźwięk.
+// Stan trzyma skos-stan.js, granie skos-dzwiek.js, klawisze skos-klawisze.js, plansze skos-piosenki.js.
+
 import {
-  makeMix,
-  selectColumn,
-  shuffle,
-  repair,
-  valid,
-  mutate,
   addHit,
-  validLoop,
-  renderLoop,
-  defaultKeys,
   assignKey,
   autoMove,
-  loopOffset,
-  voiceChanges,
-  shortcut,
+  exchange,
   freeKey,
-  withLoopKeys,
-  withEffectKeys,
-  withToolKeys,
-  isArrow,
-  silence,
+  makeMix,
+  portion,
   remembered,
+  repair,
+  selectColumn,
+  shuffle,
+  silence,
+  soften,
+  valid,
+  validLoop,
+  LEVEL,
 } from './skos-logika.js';
-import { EFFECTS, heard, place, speed } from './efekty-logika.js';
-import { Effects, dress } from './efekty.js';
-import { cover } from './okladka.js';
 import { icon } from './ikony.js';
 import { tr } from './jezyk.js';
-import { connectTape, downloadFile, downloadWav } from './magnetofon.js';
-import { Dziennik } from './rolka-logika.js';
-import { longEnough, makeReel } from './rolka.js';
+import { downloadFile, downloadWav } from './magnetofon.js';
+import { cover } from './okladka.js';
+import { Field } from './pole.js';
 import { loopBars, mod, scramble } from './pole-logika.js';
-import { Field, barsOf, listen } from './pole.js';
+import { longEnough, makeReel } from './rolka.js';
+import { Sound } from './skos-dzwiek.js';
 import {
   bindHelp,
   bindMenu,
   drawIcons,
   drawMap,
   flash,
-  hideLetters,
   moveMap,
   say,
   shake,
-  showLetters,
   showNames,
   tap,
-  toggleHelp,
 } from './skos-ekran.js';
+import { bindKeys, mapping, savedKeys, showKeys } from './skos-klawisze.js';
+import { drawSet, drawTakes, loadSong, makeDeck, paintRows, sceneOf } from './skos-piosenki.js';
+import { S, deckAt, isLoop, nameAt, state, two } from './skos-stan.js';
 
-const $ = (s) => document.querySelector(s),
-  matrix = $('#matrix'),
+const $ = (s) => document.querySelector(s);
+const matrix = $('#matrix'),
   play = $('#play'),
   calm = matchMedia('(prefers-reduced-motion: reduce)');
+const sources = ['#primary', '#other'].map((id) => $(id).closest('.source'));
+const dnaLabels = ['Oryginał', 'Powtórki', 'Zamiana', 'Wstecz', 'Rozsypka'];
+
 drawIcons();
 showNames();
 bindMenu();
 bindHelp();
 
-let jid = location.pathname.split('/').pop();
-let other = new URLSearchParams(location.search).get('other') || '';
 const songs = new Map();
-let pending = null;
-const labels = {
-  Drums: 'Bębny',
-  Bass: 'Bas',
-  Guitar: 'Gitara',
-  Vocals: 'Wokal',
-  Keys: 'Klawisze',
-  'Synths & Other': 'Inne',
-};
-const dnaLabels = ['Oryginał', 'Powtórki', 'Zamiana', 'Wstecz', 'Rozsypka'];
-const beat = $('#beats');
-let rows, names, times, shapes, pack, mixes, key, frames, rate, count;
-let recording = null,
-  mapping = false,
-  target = null,
-  bindings = {};
-let side = 0,
-  ctx,
-  running = false,
-  started = 0,
-  master,
-  gesture,
-  tape,
-  recorder, // ta sama taśma, gdy jest już gotowa
-  scene, // układ i kształty fal dla rolki
-  played; // co grało ostatnio w miksach A i B, zanim ekran otworzył się w ciszy
-const log = new Dziennik();
-const undo = [[], []],
-  voices = [],
-  state = () => mixes[side];
-const level = () => 0.97 / Math.max(1, rows.length * 0.81);
 const pads = [],
-  tracks = [];
-let effect = null, // efekt zmieniający czas, który teraz słychać
-  switched = 0, // kiedy ostatnio przełączył głosy
-  clicked = null, // co ostatnio kliknięto
+  tracks = [],
+  records = [];
+let pending = null, // wczytywana piosenka
+  gesture = null, // palec, który gra na padach
+  touched = false, // czy ktoś już coś zmienił
   drawn = null; // poziom DNA, dla którego narysowano fale
-// Najbliższa chwila, w której można przełączyć dźwięk.
-const soon = () => Math.max(started, switched, ctx.currentTime + 0.008);
-const effects = new Effects($('#effects'), {
-  soon,
-  grid: () => ({ started, beat: frames / rate / 8 }),
-  change: switchEffect,
-  play: start,
-  note: noteEffects,
-  hint: say,
-});
+const sound = new Sound();
+sound.attach($('#effects'), { play: start, hint: say });
+const { effects } = sound;
 const field = new Field($('#field'), $('.deck'), wake);
 
-function unpack(info, bytes) {
-  const pcm = new Int16Array(bytes);
-  const { columns } = info;
-  const { frames, rate } = info,
-    count = columns.length;
-  if (
-    !count ||
-    !frames ||
-    !rate ||
-    pcm.length !== columns.reduce((n, col) => n + col.parts.length * frames * 2, 0)
-  )
-    throw Error('Niepełny dźwięk. Spróbuj ponownie.');
-  const parts = Object.keys(labels).filter((p) => columns.some((col) => col.parts.includes(p)));
-  const rows = parts.map(() => Array(count).fill(null));
-  let pos = 0;
-  columns.forEach((col, c) => {
-    for (const part of col.parts) {
-      const sound = new AudioBuffer({ length: frames, sampleRate: rate, numberOfChannels: 2 });
-      const left = sound.getChannelData(0),
-        right = sound.getChannelData(1);
-      for (let f = 0; f < frames; f++) {
-        left[f] = pcm[pos++] / 32768;
-        right[f] = pcm[pos++] / 32768;
-      }
-      rows[parts.indexOf(part)][c] = sound;
-    }
-  });
-  return { parts, rows, frames, rate, count, columns };
+// --- piosenki na ekranie -----------------------------------------------------------------
+
+// Nowa piosenka zaczyna od zera: od ciszy, własnego tempa i pustej historii.
+function fresh(id, data, grid = id) {
+  if (auto) toggleAuto();
+  effects.clear();
+  while (S.decks.length) putDeck(S.decks.length - 1, null);
+  S.grid = { id: grid, song: songs.get(grid), frames: data.frames, rate: data.rate };
+  S.mixes = [0, 1].map(() => ({ picks: [], muted: [], locks: [], dna: 0 }));
+  S.undo = [[], []];
+  const { side, dna } = putDeck(0, id, data);
+  S.side = side;
+  S.mixes = S.mixes.map((mix, k) => ({ ...mix, dna: dna[k] }));
+  rememberLast();
 }
 
-function drawMatrix({ parts, columns }) {
-  pads.length = tracks.length = 0;
+// Wstaw piosenkę na miejsce `i`, wymień tę, która tam jest, albo ją zdejmij (`id` = null).
+// Jej rzędy są wyłączone, a wszystko inne gra dalej, jakby nic się nie stało.
+function putDeck(i, id, data) {
+  const old = S.decks[i];
+  const from = i ? S.decks[0].rows.length : 0;
+  const gone = old?.rows.length ?? 0;
+  const other = S.decks[1 - i];
+  const deck = id && makeDeck(id, songs.get(id), S.grid, data, other ? 1 - other.palette : 0);
+  const own = deck ? restore(deck) : null;
+  const quiet = own?.mixes.map(silence);
+  S.mixes = S.mixes.map((mix, k) => exchange(mix, from, gone, quiet?.[k]));
+  S.undo = S.undo.map((list, k) =>
+    list.map((entry) => JSON.stringify(exchange(JSON.parse(entry), from, gone, quiet?.[k]))),
+  );
+  S.decks = S.decks.toSpliced(i, old ? 1 : 0, ...(deck ? [deck] : []));
+  let at = 0;
+  for (const d of S.decks) {
+    d.from = at;
+    at += d.rows.length;
+  }
+  S.rows = S.decks.flatMap(({ rows }) => rows);
+  S.scene = S.decks.length ? sceneOf(S.decks, S.grid) : S.scene;
+  sound.exchange(from, gone, deck?.rows.length ?? 0);
+
+  old?.el.remove();
+  if (deck) {
+    deck.el = drawSet(deck);
+    matrix.insertBefore(deck.el, S.decks[i + 1]?.el ?? null);
+    bindDeck(deck);
+  }
+  field.exchange(from, gone, deck ? paintRows(deck) : [], barsAt);
+  return own;
+}
+
+// Po każdej zmianie zestawu piosenek: numery rzędów, przyciski, klawisze i tytuły.
+function arrange() {
   gesture = null;
-  names = parts.map((p) => labels[p]);
-  times = columns.map((col) => fmtTime(col.at));
-  $('#studio').style.setProperty('--rows', parts.length);
-  matrix.style.setProperty('--cols', count);
-  const songOf = (c) => songs.get(columns[c].source ? other : jid);
-  const head = (at, c) => {
-    const { duration = columns.at(-1).at + (2 * frames) / rate } = songOf(c);
-    const [from, size] = [at, frames / rate].map((x) => ((100 * x) / duration).toFixed(1) + '%');
-    return `<button class="head" data-col="${c}" data-tip="Włącza cały ten moment piosenki." style="--from: ${from}; --size: ${size}">${
-      other ? `<span class="mini">${cover(songOf(c))}</span>` : ''
-    }<b translate="no">${times[c]}</b><i></i></button>`;
-  };
-  const pad = (clip, r, c) =>
-    `<button class="pad${clip ? '' : ' empty'}" data-r="${r}" data-c="${c}"${clip ? '' : ' disabled'}></button>`;
-  const line = (row, r) => `
-    <div class="track" style="--c: ${colorOf(parts[r])}">
-      <button class="mute" data-name="${names[r]}" data-tip="Włącza i wyłącza ten rząd.">${icon(parts[r])}</button>
-      <button class="lock" data-tip="Auto i losowanie nie ruszą tego rzędu.">${icon('open', 'loose')}${icon('lock', 'shut')}</button>
-    </div>
-    ${row.map((clip, c) => pad(clip, r, c)).join('')}
-    <div class="bank" style="--c: ${colorOf(parts[r])}"></div>
-    <button class="record" data-tip="Nagrywa Twoją pętlę: graj w tym rzędzie przez dwa takty."><i></i>${ring}</button>`;
-  const heads = columns.map((col, c) => head(col.at, c)).join('');
-  const corners = '<div class="bank-label corner">Twoje pętle</div><div class="corner">Pętla</div>';
-  matrix.innerHTML = '<div></div>' + heads + corners + rows.map(line).join('');
-  for (const el of matrix.querySelectorAll('.head, .pad')) {
-    const c = +(el.dataset.col ?? el.dataset.c);
-    const label = el.dataset.col ? 'Zagraj fragment od ' + times[c] : names[el.dataset.r] + ' ' + times[c];
-    el.setAttribute('aria-label', label + (other ? ' · ' + songOf(c).title : ''));
+  document.body.classList.toggle('two', two());
+  const counts = S.decks.map(({ rows }) => rows.length);
+  $('#studio').style.setProperty('--rows', Math.max(...counts));
+  $('#studio').style.setProperty('--all-rows', S.rows.length);
+  for (const deck of S.decks) {
+    const { el, from, names, times, song } = deck;
+    const whose = two() ? ' · ' + song.title : '';
+    drawTakes(deck, removeLoop);
+    for (const b of el.querySelectorAll('[data-k]')) b.dataset.r = from + +b.dataset.k;
+    for (const b of el.querySelectorAll('.pad:not(.bank *)'))
+      b.setAttribute('aria-label', names[b.dataset.k] + ' ' + times[b.dataset.c] + whose);
+    el.querySelectorAll('.head').forEach((b, c) =>
+      b.setAttribute('aria-label', 'Zagraj fragment od ' + times[c] + whose),
+    );
   }
-  pads.push(...matrix.querySelectorAll('.pad'));
-  tracks.push(...matrix.querySelectorAll('.track'));
-  for (const id of ['a', 'b']) drawMap($('#' + id), parts.map(colorOf), count);
-}
-const colorOf = (part) => partInfo(partOf(part)).color;
-const ring =
-  '<svg viewBox="0 0 38 38" aria-hidden="true"><circle cx="19" cy="19" r="16" pathLength="100"/></svg>';
-
-// Kształt fali w rolce: 76 słupków 0..1.
-function peaksOf(clip) {
-  const peaks = [],
-    left = clip.getChannelData(0),
-    right = clip.getChannelData(1);
-  for (let j = 0; j < 76; j++) {
-    let p = 0;
-    for (let k = Math.floor((j * frames) / 76); k < ((j + 1) * frames) / 76; k += 4)
-      p = Math.max(p, Math.abs(left[k]), Math.abs(right[k]));
-    peaks.push(p);
-  }
-  const max = Math.max(0.0001, ...peaks);
-  return peaks.map((v) => (v / max) ** 0.75);
+  const collect = (list, selector) => list.splice(0, list.length, ...matrix.querySelectorAll(selector));
+  collect(pads, '.pad');
+  collect(tracks, '.track');
+  collect(records, '.record');
+  for (const id of ['a', 'b']) drawMap($('#' + id), S.decks);
+  field.setPads(pads);
+  showSongs();
+  showKeys();
 }
 
 // Słupki fragmentu albo nagranej pętli na ekranie, już po zmianie DNA.
 function barsAt(r, c) {
-  const clip = (col) => scramble(shapes[r][col], state().dna);
-  return c < count ? clip(c) : loopBars(rows[r][c], frames, clip);
+  const { shapes, from, count, frames } = deckAt(r);
+  const clip = (col) => scramble(shapes[r - from][col], state().dna);
+  return c < count ? clip(c) : loopBars(S.rows[r][c], frames, clip);
 }
 
-function restoreTools(saved) {
-  rows.forEach((row, r) => {
-    const loops = saved?.loops?.[r];
-    if (Array.isArray(loops))
-      for (const loop of loops) row.push(validLoop(loop, row, count, frames) ? loop : null);
-  });
-  const targets = ['play', 'auto', 'shuffle', 'undo', 'a', 'b', 'wav', 'saveLive', 'reel'];
-  for (const id of targets) $('#' + id).dataset.binding = id;
-  matrix.querySelectorAll('.head').forEach((el, c) => (el.dataset.binding = 'col-' + c));
-  tracks.forEach((track, r) => {
-    track.querySelector('.mute').dataset.binding = 'mute-' + r;
-    track.querySelector('.lock').dataset.binding = 'lock-' + r;
-    const record = track.parentElement.querySelectorAll('.record')[r];
-    record.dataset.binding = 'loop-' + r;
-    record.dataset.r = r;
-    record.onclick = (e) => (e.shiftKey ? toggleMute(r) : toggleRecord(r));
-  });
-  for (const p of pads) if (!p.disabled) p.dataset.binding = 'pad-' + p.dataset.r + '-' + p.dataset.c;
-  drawLoops();
-  bindings = defaultKeys(rows, count);
-  if (saved?.bindings && typeof saved.bindings === 'object' && !Array.isArray(saved.bindings)) {
-    const allowed = new Set([...document.querySelectorAll('[data-binding]')].map((b) => b.dataset.binding));
-    bindings = {};
-    for (const [letter, action] of Object.entries(saved.bindings)) {
-      if (shortcut({ key: letter }) === letter && allowed.has(action))
-        bindings = assignKey(bindings, action, letter);
+// --- zapis -------------------------------------------------------------------------------
+
+// Każda piosenka zapisuje się osobno, więc wraca taka sama bez względu na to, z czym ją łączysz.
+function save() {
+  for (const deck of S.decks) {
+    const mixes = S.mixes.map((mix) => portion(mix, deck.from, deck.rows.length));
+    deck.played = remembered(mixes, deck.played);
+    const loops = deck.rows.map((row) => row.slice(deck.count));
+    const flags = { autoLoopKeys: true, effectKeys: true, toolKeys: true };
+    const { key, bindings, played } = deck;
+    try {
+      localStorage.setItem(key, JSON.stringify({ mixes, side: S.side, loops, bindings, played, ...flags }));
+    } catch {
+      say('Brak miejsca na zapis w przeglądarce. Pobierz WAV przed wyjściem.', true);
+      return;
     }
   }
-  if (!saved?.autoLoopKeys) bindings = withLoopKeys(bindings, rows, count);
-  if (!saved?.effectKeys) bindings = withEffectKeys(bindings, EFFECTS);
-  if (!saved?.toolKeys) bindings = withToolKeys(bindings);
-  showKeys();
 }
 
-function drawLoops() {
-  const banks = matrix.querySelectorAll('.bank');
-  let max = 0;
-  banks.forEach((bank, r) => {
-    bank.replaceChildren();
-    rows[r].forEach((loop, c) => {
-      if (c < count || !loop) return;
-      const tile = document.createElement('div');
-      tile.className = 'take';
-      const p = document.createElement('button');
-      p.className = 'pad';
-      p.dataset.r = r;
-      p.dataset.c = c;
-      p.dataset.binding = 'pad-' + r + '-' + c;
-      const number = c - count + 1;
-      p.setAttribute('aria-label', names[r] + ' · Pętla ' + number);
-      const remove = document.createElement('button');
-      remove.className = 'remove';
-      remove.innerHTML = icon('close');
-      remove.setAttribute('aria-label', 'Usuń pętlę ' + number + ' · ' + names[r]);
-      remove.onclick = () => removeLoop(r, c);
-      tile.append(p, remove);
-      bank.append(tile);
-    });
-    max = Math.max(max, bank.childElementCount);
+// Oddaj piosence jej pętle, klawisze i ostatnio wybrane pady.
+function restore(deck) {
+  const { rows, count, frames } = deck;
+  let saved = null;
+  try {
+    saved = JSON.parse(localStorage.getItem(deck.key));
+  } catch {} // uszkodzony zapis to po prostu brak zapisu
+  rows.forEach((row, k) => {
+    const loops = saved?.loops?.[k];
+    if (Array.isArray(loops)) for (const loop of loops) row.push(validLoop(loop, row, count, frames) ? loop : null);
   });
-  matrix.classList.toggle('has-loops', max > 0);
-  matrix.style.setProperty('--bank', max > 1 ? 'clamp(84px, 21vw, 260px)' : 'clamp(44px, 11vw, 150px)');
-  pads.splice(0, pads.length, ...matrix.querySelectorAll('.pad'));
-  field.setPads(pads);
-}
-// Pętla znika od razu z obu miksów, bo „Cofnij” ją oddaje.
-function removeLoop(r, c) {
-  if (recording || mapping) return;
-  const id = 'pad-' + r + '-' + c;
-  const letter = Object.keys(bindings).find((k) => bindings[k] === id);
-  remember({ r, c, loop: rows[r][c], letter, users: mixes.map((mix) => mix.picks[r] === c) });
-  rows[r][c] = null;
-  mixes = mixes.map((mix) => repair(mix, rows));
-  bindings = assignKey(bindings, id, null);
-  drawLoops();
-  showKeys();
-  update();
-  tap($('#undo'));
-  say('Usunięto pętlę. „Cofnij” ją przywróci.');
-}
-function giveBack({ r, c, loop, letter, users }) {
-  const first = rows[r].findIndex(Boolean);
-  rows[r][c] = loop;
-  // Drugi miks dostaje pętlę z powrotem, o ile ktoś nie wybrał tam już czegoś innego.
-  users.forEach((used, i) => used && mixes[i].picks[r] === first && (mixes[i].picks[r] = c));
-  const free = letter && !bindings[letter] ? letter : freeKey(bindings, r);
-  if (free) bindings = assignKey(bindings, 'pad-' + r + '-' + c, free);
-  drawLoops();
-  showKeys();
+  deck.bindings = savedKeys(deck, saved);
+  const good = Array.isArray(saved?.mixes) && saved.mixes.length === 2 && saved.mixes.every((mix) => valid(mix, rows));
+  const mixes = good ? saved.mixes : [makeMix(rows), makeMix(rows)];
+  const fits = (list) => Array.isArray(list) && list.length === rows.length;
+  // Starsze zapisy nie mają `played`, ale pamiętają, co grało przy zamknięciu.
+  deck.played = mixes.map(({ muted }, k) => (fits(saved?.played?.[k]) ? saved.played[k].map(Boolean) : good ? muted : null));
+  return { mixes, side: good && saved.side === 1 ? 1 : 0, dna: mixes.map(({ dna }) => dna) };
 }
 
-// Klawisze, których nie trzeba przypisywać.
-const FIXED = { play: 'spacja', undo: '⌫', help: '/' };
-function showKeys() {
-  $('#help').dataset.shortcut = FIXED.help;
-  for (const b of document.querySelectorAll('[data-binding]')) {
-    const letter = Object.keys(bindings).find((k) => bindings[k] === b.dataset.binding);
-    if (letter) {
-      b.dataset.shortcut = letter;
-      b.setAttribute('aria-keyshortcuts', b.dataset.r !== undefined ? letter + ' Shift+' + letter : letter);
-    } else if (FIXED[b.id]) {
-      b.dataset.shortcut = tr(FIXED[b.id]);
-      b.removeAttribute('aria-keyshortcuts');
-    } else {
-      delete b.dataset.shortcut;
-      b.removeAttribute('aria-keyshortcuts');
-    }
-    b.classList.toggle('target', b === target);
-  }
-}
-function setMapping(on) {
-  effects.clear();
-  mapping = on;
-  target = null;
-  document.body.classList.toggle('mapping', on);
-  $('#keys').setAttribute('aria-pressed', on);
-  $('#keybar').hidden = !on;
-  $('#keyStatus').textContent = 'Kliknij przycisk, potem naciśnij klawisz.';
-  if (on) showLetters(true);
-  else hideLetters();
-  showKeys();
-  update();
-}
-function editKeys(e) {
-  if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
-  if (e.key === 'Escape') {
-    if (mapping) setMapping(false);
-    else if (recording) finishRecording(true);
-    return;
-  }
-  if (e.key === 'Tab') clicked = null;
-  const letter = shortcut(e);
-  // Pole kliknięte myszą zostaje aktywne, ale klawisze mają dalej grać. Gdy ktoś dojdzie do niego
-  // Tabem, klawisze zmieniają pole.
-  if (e.target === clicked && clicked.matches('select,input[type=range]')) clicked.blur();
-  else if (
-    e.target.matches('input:not([type=range]),select,textarea,[contenteditable=true]') ||
-    (e.target.matches('input') && isArrow(letter))
-  )
-    return;
-  if (mapping) {
-    if (!target || (!letter && !['Backspace', 'Delete'].includes(e.key))) return;
-    e.preventDefault();
-    if (e.repeat) return;
-    const clear = ['Backspace', 'Delete'].includes(e.key);
-    const moved = !clear && bindings[letter] && bindings[letter] !== target.dataset.binding;
-    bindings = assignKey(bindings, target.dataset.binding, clear ? null : letter);
-    $('#keyStatus').textContent = clear
-      ? 'Usunięto skrót.'
-      : (moved ? 'Przeniesiono klawisz ' : 'Przypisano klawisz ') + letter + '.';
-    target = null;
-    showKeys();
-    save();
-    return;
-  }
-  if (e.code === 'Space' && !e.target.matches('button,a')) {
-    e.preventDefault();
-    if (!e.repeat) react(play), play.click();
-    return;
-  }
-  if (e.key === 'Backspace') {
-    e.preventDefault();
-    if (!$('#undo').disabled) react($('#undo')), $('#undo').click();
-    return;
-  }
-  if (!Object.hasOwn(bindings, letter) && helper(e, letter)) return;
-  if (!letter || !Object.hasOwn(bindings, letter)) return;
-  e.preventDefault();
-  if (e.repeat) return;
-  showLetters();
-  const b = document.querySelector('[data-binding="' + bindings[letter] + '"]');
-  if (!b) return;
-  if (e.shiftKey && b.dataset.r !== undefined) {
-    toggleMute(+b.dataset.r);
-    return;
-  }
-  if (b.disabled) return;
-  if (b.classList.contains('pad')) return choose(b);
-  react(b);
-  if (b.dataset.fx) effects.press(e.code, b.dataset.fx);
-  else b.click();
-}
-// Znaki, które działają, dopóki ktoś nie przypisał do nich czegoś innego: pomoc i poziom DNA.
-function helper(e, letter) {
-  if (letter === '/') toggleHelp();
-  else if (letter === ',' || letter === '.') setDna(state().dna + (letter === '.' ? 1 : -1));
-  else return false;
-  e.preventDefault();
-  return true;
-}
-function bindKeys() {
-  $('#keys').disabled = false;
-  $('#keys').onclick = () => setMapping(!mapping);
-  $('#doneKeys').onclick = () => setMapping(false);
-  $('#resetKeys').onclick = () => {
-    bindings = withToolKeys(withEffectKeys(withLoopKeys(defaultKeys(rows, count), rows, count), EFFECTS));
-    target = null;
-    showKeys();
-    save();
-    $('#keyStatus').textContent = 'Przywrócono domyślne klawisze.';
-  };
-  document.addEventListener(
-    'click',
-    (e) => {
-      if (!mapping) return;
-      const button = e.target.closest('[data-binding]');
-      if (!button) return;
-      e.preventDefault();
-      e.stopPropagation();
-      target = button;
-      showKeys();
-      $('#keyStatus').textContent =
-        (button.getAttribute('aria-label') || button.textContent.trim()) + ' · naciśnij klawisz';
-    },
-    true,
-  );
-  document.addEventListener('pointerdown', (e) => (clicked = e.target), true);
-  document.addEventListener('keydown', editKeys);
-  document.addEventListener('keyup', (e) => {
-    // Puszczenia klawisza trzymanego razem z Cmd macOS nie zgłasza.
-    if (e.key === 'Meta') effects.clear();
-    else effects.release(e.code);
+// Ekran otwiera się w ciszy. „Cofnij” włącza to, co grało ostatnio.
+function rememberLast() {
+  S.undo = S.mixes.map((mix, k) => {
+    const muted = S.decks.flatMap(({ played, rows }) => played[k] ?? rows.map(() => true));
+    return muted.every(Boolean) ? [] : [JSON.stringify({ ...mix, muted })];
   });
 }
 
 // Zapisz miks przed zmianą. `lost` to pętla, którą ta zmiana usuwa.
 function remember(lost) {
-  const h = undo[side];
-  h.push(JSON.stringify({ ...state(), lost }));
-  if (h.length > 60) h.shift();
+  touched = true;
+  const list = S.undo[S.side];
+  list.push(JSON.stringify({ ...state(), lost }));
+  if (list.length > 60) list.shift();
 }
 
-function save() {
-  const loops = rows.map((row) => row.slice(count));
-  played = remembered(mixes, played);
-  const flags = { autoLoopKeys: true, effectKeys: true, toolKeys: true };
-  try {
-    localStorage.setItem(key, JSON.stringify({ mixes, side, loops, bindings, played, ...flags }));
-  } catch {
-    say('Brak miejsca na zapis w przeglądarce. Pobierz WAV przed wyjściem.', true);
-  }
-}
+// --- to, co widać --------------------------------------------------------------------------
 
 // Rząd, w którym nie ma czego losować.
 const settled = (row, r) => state().muted[r] || state().locks[r] || row.filter(Boolean).length < 2;
-function update(previousDuration) {
+
+function update() {
   const s = state();
-  const take = recording?.r ?? null;
-  const played = recording?.hits.at(-1)?.[1]; // pad uderzony w trakcie nagrywania pętli
+  const take = S.recording?.r ?? null;
+  const struck = S.recording?.hits.at(-1)?.[1]; // pad uderzony w trakcie nagrywania pętli
   const shown = {
-    picks: s.picks.map((c, r) => (r === take ? (played ?? c) : c)),
-    muted: s.muted.map((off, r) => off && !(r === take && played !== undefined)),
+    picks: s.picks.map((c, r) => (r === take ? (struck ?? c) : c)),
+    muted: s.muted.map((off, r) => off && !(r === take && struck !== undefined)),
     locks: s.locks,
   };
+  updatePads(shown, take);
+  updateTools(s);
+  if (drawn !== s.dna) field.reshape();
+  drawn = s.dna;
+  field.follow(shown, take);
+  S.mixes.forEach((mix, i) => moveMap($(i ? '#b' : '#a'), mix));
+  save();
+  if (sound.running) sound.sync(S.recording?.hits.length ? S.recording.r : null);
+}
+
+function updatePads(shown, take) {
+  const { locks } = state();
   for (const p of pads) {
     const r = +p.dataset.r,
       c = +p.dataset.c;
     const picked = shown.picks[r] === c;
-    if (c >= count && picked && p.getAttribute('aria-pressed') !== 'true') reveal(p.parentElement);
+    const loop = isLoop(r, c);
+    if (loop && picked && p.getAttribute('aria-pressed') !== 'true') reveal(p.parentElement);
     p.setAttribute('aria-pressed', picked);
-    if (c >= count) p.disabled = r === take;
-    p.setAttribute('aria-disabled', (!mapping && s.locks[r]) || p.disabled);
+    if (loop) p.disabled = r === take;
+    p.setAttribute('aria-disabled', (!mapping && locks[r]) || p.disabled);
   }
-  tracks.forEach((track, r) => updateTrack(track, r));
-  $('#a').setAttribute('aria-pressed', side === 0);
-  $('#b').setAttribute('aria-pressed', side === 1);
-  $('#undo').disabled = !mapping && (!!recording || !undo[side].length);
-  $('#a').disabled = $('#b').disabled = !!recording;
-  $('#dna').disabled = !!recording || mapping;
-  $('#keys').disabled = !!recording || !!pending;
-  effects.enable(!recording || mapping);
-  $('#primary').disabled = $('#other').disabled = !!recording || mapping || songs.size < 2;
-  matrix.querySelectorAll('.remove').forEach((b) => (b.disabled = !!recording));
+  tracks.forEach(updateTrack);
+  for (const { el, from, rows } of S.decks) {
+    const own = rows.map((_, k) => from + k);
+    const on = own.filter((r) => !shown.muted[r]);
+    for (const head of el.querySelectorAll('.head')) {
+      head.disabled = !mapping && (!!S.recording || own.every((r) => locks[r]));
+      head.classList.toggle('whole', on.length > 0 && on.every((r) => shown.picks[r] === +head.dataset.col));
+    }
+  }
+}
 
-  $('#shuffle').disabled =
-    !mapping &&
-    (!!recording || (s.muted.every(Boolean) ? s.locks.every(Boolean) : rows.every(settled)));
-  $('#wav').disabled = !mapping && (!!recording || s.muted.every(Boolean));
+function updateTools(s) {
+  const busy = !!S.recording;
+  const silent = s.muted.every(Boolean);
+  $('#a').setAttribute('aria-pressed', S.side === 0);
+  $('#b').setAttribute('aria-pressed', S.side === 1);
+  $('#undo').disabled = !mapping && (busy || !S.undo[S.side].length);
+  $('#a').disabled = $('#b').disabled = busy;
+  $('#dna').disabled = busy || mapping;
+  $('#keys').disabled = busy || !!pending;
+  effects.enable(!busy || mapping);
+  $('#primary').disabled = $('#other').disabled = busy || mapping || songs.size < 2;
+  matrix.querySelectorAll('.remove, .eject').forEach((b) => (b.disabled = busy || mapping));
+  $('#shuffle').disabled = !mapping && (busy || (silent ? s.locks.every(Boolean) : S.rows.every(settled)));
+  $('#wav').disabled = !mapping && (busy || silent);
   $('#dna').value = s.dna;
   $('#dna').setAttribute('aria-valuetext', tr(dnaLabels[s.dna]));
-  for (const el of matrix.querySelectorAll('.head')) {
-    el.disabled = !mapping && (!!recording || s.locks.every(Boolean));
-    const on = shown.picks.filter((_, r) => !shown.muted[r]);
-    el.classList.toggle('whole', on.length > 0 && on.every((c) => c === +el.dataset.col));
-  }
-  if (drawn !== s.dna) field.reshape();
-  drawn = s.dna;
-  field.follow(shown, take);
-  mixes.forEach((mix, i) => moveMap($(i ? '#b' : '#a'), mix, count));
-  save();
-  if (running) sync(previousDuration);
 }
+
 // Przewiń nagrane pętle tak, żeby było widać tę, która gra.
 function reveal(tile) {
   const bank = tile.parentElement;
@@ -502,75 +281,57 @@ function reveal(tile) {
   if (left < bank.scrollLeft) bank.scrollLeft = left;
   else if (right > bank.scrollLeft + bank.clientWidth) bank.scrollLeft = right - bank.clientWidth;
 }
+
 function updateTrack(track, r) {
   const { muted, locks } = state();
+  const { recording } = S;
   const [m, l] = track.children;
-  const rec = matrix.querySelectorAll('.record')[r];
+  const rec = records[r];
   const active = recording?.r === r;
   const taking = active && recording.hits.length > 0;
   m.disabled = l.disabled = active;
   m.setAttribute('aria-pressed', !muted[r]);
   l.setAttribute('aria-pressed', locks[r]);
-  m.setAttribute('aria-label', (muted[r] ? 'Włącz ' : 'Wyłącz ') + names[r]);
-  l.setAttribute('aria-label', (locks[r] ? 'Odblokuj ' : 'Zablokuj ') + names[r]);
+  m.setAttribute('aria-label', (muted[r] ? 'Włącz ' : 'Wyłącz ') + nameAt(r));
+  l.setAttribute('aria-label', (locks[r] ? 'Odblokuj ' : 'Zablokuj ') + nameAt(r));
   rec.disabled = !!pending || (!mapping && (locks[r] || (!!recording && !active)));
   rec.classList.toggle('active', active);
   rec.classList.toggle('taking', taking);
   rec.setAttribute('aria-pressed', active);
-  rec.setAttribute('aria-label', (taking ? 'Zapisz' : active ? 'Czekam' : 'Nagraj pętlę') + ' · ' + names[r]);
+  rec.setAttribute('aria-label', (taking ? 'Zapisz' : active ? 'Czekam' : 'Nagraj pętlę') + ' · ' + nameAt(r));
 }
 
-function loopBuffer(i, loop, dna) {
-  const out = new AudioBuffer({ length: frames, sampleRate: rate, numberOfChannels: 2 });
-  for (let ch = 0; ch < 2; ch++) {
-    const cache = [];
-    const channel = renderLoop(
-      loop,
-      frames,
-      (col) => (cache[col] ??= mutate(rows[i][col].getChannelData(ch), dna)),
-    );
-    out.copyToChannel(channel, ch);
-  }
-  return out;
-}
-
-function soundAt(i, col = state().picks[i]) {
-  const original = rows[i][col],
-    dna = state().dna;
-  if (col >= count) return loopBuffer(i, original, dna);
-  if (!dna) return original;
-  const altered = new AudioBuffer({ length: frames, sampleRate: rate, numberOfChannels: 2 });
-  for (let c = 0; c < 2; c++) altered.copyToChannel(mutate(original.getChannelData(c), dna), c);
-  return altered;
-}
+// --- nagrywanie i usuwanie pętli ----------------------------------------------------------------
 
 function toggleRecord(r) {
-  if (recording) {
-    if (recording.r === r) finishRecording(!recording.hits.length);
+  if (S.recording) {
+    if (S.recording.r === r) finishRecording(!S.recording.hits.length);
     return;
   }
   if (state().locks[r]) return;
   effects.clear(); // pętla zapamiętuje same uderzenia
-  recording = { r, hits: [], start: null, phase: 0 };
+  S.recording = { r, hits: [], start: null, phase: 0 };
   $('#recStatus').hidden = false;
-  $('#recText').textContent = names[r] + ' · zagraj w tym rzędzie';
+  $('#recText').textContent = nameAt(r) + ' · zagraj w tym rzędzie';
   update();
 }
+
 function strike(c) {
-  if (!running) start();
-  const take = recording;
-  const when = soon();
+  start();
+  const take = S.recording;
+  const { frames, rate } = S.grid;
+  const when = sound.soon();
   if (take.start === null) {
     take.start = when;
     // W tle przeglądarka może wstrzymać animację, gdy dźwięk dalej gra.
     const checkEnd = () => {
-      if (recording !== take) return;
-      const left = take.start + frames / rate - ctx.currentTime;
+      if (S.recording !== take) return;
+      const left = take.start + sound.length - sound.ctx.currentTime;
       if (left <= 0) finishRecording(false);
       else take.timer = setTimeout(checkEnd, Math.max(10, left * 1000));
     };
     checkEnd();
-    take.phase = Math.round((when - started) * rate) % frames;
+    take.phase = Math.round((when - sound.started) * rate) % frames;
   }
   const at = Math.round((when - take.start) * rate);
   if (at >= frames) {
@@ -578,144 +339,96 @@ function strike(c) {
     return;
   }
   addHit(take.hits, at, c);
-  $('#recText').textContent = names[take.r] + ' · nagrywam (' + take.hits.length + ')';
-  replaceVoice(take.r, 'hit', soundAt(take.r, c), when, 0, 0.005, c);
+  $('#recText').textContent = nameAt(take.r) + ' · nagrywam (' + take.hits.length + ')';
+  sound.play(take.r, 'hit', sound.sound(take.r, c), { c, time: when, offset: 0 });
   update();
 }
 
 function finishRecording(cancel) {
-  const take = recording;
+  const take = S.recording;
   if (!take) return;
   clearTimeout(take.timer);
-  recording = null;
+  S.recording = null;
   $('#recStatus').hidden = true;
   const { r, hits, phase } = take;
-  matrix.querySelectorAll('.record')[r].style.removeProperty('--progress');
-  if (cancel || !hits.length) {
-    say('Nagranie anulowane.');
-  } else {
-    remember();
-    const c = rows[r].push({ phase, hits }) - 1;
-    if (auto && running) memory.hold[r] = lastBeat + 9;
-    const letter = freeKey(bindings, r);
-    if (letter) bindings[letter] = 'pad-' + r + '-' + c;
-    state().picks[r] = c;
-    state().muted[r] = false;
-    drawLoops();
-    showKeys();
-    say(
-      names[r] +
-        ' · pętla ' +
-        (c - count + 1) +
-        (letter
-          ? ' · klawisz ' + letter + '.'
-          : ' · brak wolnych klawiszy. Zmień przypisania w „Klawiszach”.'),
-    );
-    field.hit(r, c);
-  }
+  records[r].style.removeProperty('--progress');
+  if (cancel || !hits.length) say('Nagranie anulowane.');
+  else keepLoop(r, { phase, hits });
   update();
 }
 
-// Wszystkie zmiany startują w tej samej fazie pętli. Krótka rampa chroni przed trzaskiem.
-function sync(previousDuration) {
-  if (state().muted.every(Boolean)) hushEffects();
-  const liveRow = recording?.hits.length ? recording.r : null;
-  const changes = voiceChanges(voices, state(), !!previousDuration, liveRow).map(({ i, id }) => ({
-    i,
-    id,
-    buffer: id ? ahead(soundAt(i)) : null,
-  }));
-  const time = soon();
-  const duration = frames / rate;
-  const offset = loopOffset(time, started, previousDuration ?? duration, duration);
-  if (previousDuration) started = time - offset;
-  for (const { i, id, buffer } of changes)
-    replaceVoice(i, id, buffer, time, offset, previousDuration ? 0.015 : 0.005);
-  voices.length = rows.length;
+function keepLoop(r, loop) {
+  remember();
+  const deck = deckAt(r);
+  const k = r - deck.from;
+  const c = S.rows[r].push(loop) - 1;
+  if (auto && sound.running) memory.hold[r] = lastBeat + 9;
+  const letter = freeKey(deck.bindings, k);
+  if (letter) deck.bindings = assignKey(deck.bindings, `pad-${k}-${c}`, letter);
+  state().picks[r] = c;
+  state().muted[r] = false;
+  redrawLoops(deck);
+  const told = letter ? ' · klawisz ' + letter + '.' : ' · brak wolnych klawiszy. Zmień przypisania w „Klawiszach”.';
+  say(nameAt(r) + ' · pętla ' + (c - deck.count + 1) + told);
+  field.hit(r, c);
 }
 
-// Miejsce w pętli, od którego liczy się rytm efektu, gdy w chwili `time` gra jej sekunda `offset`.
-const effectStart = (time, offset) => (effect ? Math.round((effect.from - time + offset) * rate) : 0);
-// Przerób dźwięk przed wyznaczeniem chwili przełączenia, żeby się na nią nie spóźnić.
-const ahead = (buffer) => (dress(effect, buffer, effectStart(started, 0)), buffer);
-
-// Efekt wchodzi albo oddaje muzykę. Wszystkie głosy przeskakują w to samo miejsce pętli.
-function switchEffect(fx, time) {
-  const length = frames / rate;
-  effect = fx;
-  for (const v of voices) if (v) ahead(v.buffer);
-  switched = Math.max(time, soon() + 0.005); // zegar audio skacze co kilka milisekund
-  if (fx) effect = { ...fx, at: switched, from: fx.id === 'tape' ? switched : fx.from };
-  noteEffects(switched);
-  const offset = loopOffset(switched, started, length, length);
-  voices.forEach((v, i) => v && replaceVoice(i, v.id, v.buffer, switched, offset, 0.005, v.c));
-  return effect;
-}
-// Efekty w dzienniku rolki.
-const held = () => (effect || effects.lift ? { time: effect, lift: effects.lift?.at ?? null } : null);
-function noteEffects(time) {
-  log.effect(time, held(), recorder ? recorder.oldest / ctx.sampleRate : undefined);
-}
-// Gdy wszystko jest wyciszone, echo też ma milczeć.
-function hushEffects() {
-  if (!effect && !effects.sounding) return;
-  effects.stop();
-  effect = null;
-  noteEffects(soon());
+function redrawLoops(deck) {
+  drawTakes(deck, removeLoop);
+  pads.splice(0, pads.length, ...matrix.querySelectorAll('.pad'));
+  field.setPads(pads);
+  showKeys();
 }
 
-function replaceVoice(i, id, buffer, time, offset, fade = 0.005, c = state().picks[i]) {
-  // Rolka odtwarza z dziennika, który pad było słychać w której chwili.
-  const loop = c >= count ? rows[i][c] : null;
-  const oldest = recorder ? recorder.oldest / ctx.sampleRate : undefined;
-  log.voice(time, i, buffer && { c, start: time - offset, loop }, { scene, started, fx: held() }, oldest);
-  const old = voices[i];
-  if (old) {
-    old.gain.gain.setTargetAtTime(0, time, fade);
-    old.src.stop(time + 8 * fade);
-    voices[i] = null;
-  }
-  if (buffer) {
-    const src = ctx.createBufferSource(),
-      gain = ctx.createGain();
-    const at = place(effect, time, offset, frames / rate);
-    src.buffer = dress(effect, buffer, effectStart(time, offset));
-    src.loop = true;
-    if (at.loopEnd) Object.assign(src, { loopStart: at.loopStart, loopEnd: at.loopEnd });
-    gain.gain.value = 0;
-    gain.gain.setTargetAtTime(level(), time, fade);
-    if (effect?.id === 'tape') {
-      const end = Math.max(time, effect.from + effect.length);
-      src.playbackRate.setValueAtTime(speed(effect, time), time);
-      src.playbackRate.linearRampToValueAtTime(0, end);
-      gain.gain.setTargetAtTime(0, Math.max(time, end - 0.1), 0.03);
-    }
-    src.connect(gain).connect(master);
-    src.start(time, at.offset);
-    const was = old && { buffer: old.buffer, start: old.start, effect: old.effect };
-    voices[i] = { id, src, gain, buffer, c, effect, from: time, start: time - offset, was };
-  }
+// Pętla znika od razu z obu miksów, bo „Cofnij” ją oddaje.
+function removeLoop(r, c) {
+  if (S.recording || mapping) return;
+  const deck = deckAt(r);
+  const action = `pad-${r - deck.from}-${c}`;
+  const letter = Object.keys(deck.bindings).find((k) => deck.bindings[k] === action);
+  remember({ r, c, loop: S.rows[r][c], letter, users: S.mixes.map((mix) => mix.picks[r] === c) });
+  S.rows[r][c] = null;
+  S.mixes = S.mixes.map((mix) => repair(mix, S.rows));
+  deck.bindings = assignKey(deck.bindings, action, null);
+  redrawLoops(deck);
+  update();
+  tap($('#undo'));
+  say('Usunięto pętlę. „Cofnij” ją przywróci.');
 }
+
+function giveBack({ r, c, loop, letter, users }) {
+  const deck = deckAt(r);
+  const k = r - deck.from;
+  const first = S.rows[r].findIndex(Boolean);
+  S.rows[r][c] = loop;
+  // Drugi miks dostaje pętlę z powrotem, o ile ktoś nie wybrał tam już czegoś innego.
+  users.forEach((used, i) => used && S.mixes[i].picks[r] === first && (S.mixes[i].picks[r] = c));
+  const free = letter && !deck.bindings[letter] ? letter : freeKey(deck.bindings, k);
+  if (free) deck.bindings = assignKey(deck.bindings, `pad-${k}-${c}`, free);
+  redrawLoops(deck);
+}
+
+// --- Auto ----------------------------------------------------------------------------------------
+
 let auto = false,
   autoStart = 0,
   lastBeat = -1,
   autoTimer,
   memory;
+const instruments = () => S.decks.flatMap(({ names }) => names);
 function resetAuto(next = 0) {
   memory = { previous: [], hold: [] };
-  autoStart = Math.max(0, Math.floor(((ctx.currentTime - started) * rate * 8) / frames) + 1) - next;
+  autoStart = Math.max(0, Math.floor((sound.ctx.currentTime - sound.started) / sound.beat) + 1) - next;
   lastBeat = next - 1;
   tickAuto();
 }
 // Odmierzamy beaty według zegara audio, niezależnie od odświeżania ekranu.
 function tickAuto() {
   clearTimeout(autoTimer);
-  if (!running || !auto) return;
-  const beatSeconds = frames / rate / 8;
-  const elapsed = (ctx.currentTime - started) / beatSeconds;
-  const beat = Math.floor(elapsed);
+  if (!sound.running || !auto) return;
+  const beat = Math.floor((sound.ctx.currentTime - sound.started) / sound.beat);
   if (beat >= autoStart) advanceAuto(beat - autoStart);
-  const until = started + (beat + 1) * beatSeconds - ctx.currentTime;
+  const until = sound.started + (beat + 1) * sound.beat - sound.ctx.currentTime;
   autoTimer = setTimeout(tickAuto, Math.max(5, until * 1000));
 }
 function toggleAuto() {
@@ -723,57 +436,27 @@ function toggleAuto() {
   $('#auto').setAttribute('aria-pressed', auto);
   if (auto) {
     remember();
-    if (state().muted.every(Boolean)) shuffle(state(), rows, Math.random, names), update();
-    if (running) resetAuto();
+    if (state().muted.every(Boolean)) shuffle(state(), S.rows, Math.random, instruments()), update();
+    if (sound.running) resetAuto();
     else start();
     say('Auto gra. Zagraj pad, żeby przejąć rząd na dwa takty, albo zablokuj go kłódką.');
   } else {
     clearTimeout(autoTimer);
-    say(running ? 'Auto wyłączone. Miks gra dalej.' : 'Auto wyłączone.');
+    say(sound.running ? 'Auto wyłączone. Miks gra dalej.' : 'Auto wyłączone.');
   }
 }
 function advanceAuto(step) {
   if (step < 0 || step === lastBeat) return;
   lastBeat = step;
-  if (recording || mapping) return;
-  const move = autoMove(step, names, rows, state(), memory);
+  if (S.recording || mapping) return;
+  const move = autoMove(step, instruments(), S.rows, state(), memory);
   if (!move) return;
   state().picks[move.r] = move.c;
   field.hit(move.r, move.c, 0.6);
   update();
 }
 
-// Co słychać w każdym rzędzie w tej chwili. Z tego rusza się obraz.
-function hearing() {
-  // Dźwięk dochodzi do uszu chwilę po zegarze, a w słuchawkach bezprzewodowych nawet 0,2 s.
-  const late = Math.min(0.3, ctx.outputLatency || 0);
-  const now = Math.max(started, ctx.currentTime - late);
-  const pace = effect?.id === 'tape' && now > effect.at ? speed(effect, now) : 1;
-  const whole = frames / rate;
-  return {
-    beat: Math.floor(mod((now - started) / whole, 1) * 8),
-    rows: rows.map((_, r) => voices[r] && hearVoice(voices[r], now, whole, pace)),
-    speed: pace,
-    turn: effect?.id === 'back' ? -1 : pace,
-    kick: effect?.id === 'stutter' && now > effect.at ? Math.exp(-14 * (heard(effect, now) - effect.from)) : 0,
-    lift: !!effects.lift,
-  };
-}
-function hearVoice(voice, now, whole, power) {
-  // Po przełączeniu przez moment słychać jeszcze poprzedni dźwięk.
-  const v = now < voice.from && voice.was ? voice.was : voice;
-  const t = v === voice ? Math.max(now, voice.from) : now;
-  const at = (time) => mod((time - v.start) / whole, 1);
-  const fx = v.effect && t >= v.effect.at ? v.effect : null;
-  return {
-    ...listen(v.buffer),
-    pos: at(heard(fx, t)),
-    power,
-    back: fx?.id === 'back',
-    edge: fx?.id === 'stutter' ? at(fx.from) : null,
-    voice: v.start,
-  };
-}
+// --- obraz w rytm muzyki ----------------------------------------------------------------------------
 
 let raf = 0,
   seen = 0;
@@ -784,33 +467,33 @@ function wake() {
 }
 function frame(stamp) {
   raf = 0;
-  const live = running ? hearing() : null;
+  const live = sound.running ? sound.hearing() : null;
   const dt = Math.min(0.05, (stamp - seen) / 1000);
   seen = stamp;
   showBeat(live?.beat ?? -1);
-  if (recording?.hits.length) showTake();
+  if (S.recording?.hits.length) showTake();
   const spinning = spin(dt, live);
   const moving = field.draw(stamp / 1000, live);
-  field.rows.forEach(({ level }, r) => pulse(tracks[r].firstElementChild.firstElementChild, 0.26 * level));
-  if (running || spinning || moving) wake();
+  field.rows.forEach(({ level }, r) => pulse(tracks[r]?.firstElementChild.firstElementChild, 0.26 * level));
+  if (sound.running || spinning || moving) wake();
 }
 // Ikona instrumentu rośnie z głośnością swojego rzędu.
 function pulse(el, amount) {
   const scale = amount > 0.004 ? (1 + amount).toFixed(3) : '';
-  if (el.style.scale !== scale) el.style.scale = scale;
+  if (el && el.style.scale !== scale) el.style.scale = scale;
 }
-
+const beats = $('#beats');
 function showBeat(i) {
-  const now = beat.querySelector('.lit');
-  if (now === (beat.children[i] ?? null)) return;
+  const now = beats.querySelector('.lit');
+  if (now === (beats.children[i] ?? null)) return;
   now?.classList.remove('lit');
-  beat.children[i]?.classList.add('lit');
+  beats.children[i]?.classList.add('lit');
   $('#auto').style.setProperty('--nod', i < 0 ? 0 : i % 2 ? -1 : 1);
 }
 function showTake() {
-  const progress = Math.max(0, ((ctx.currentTime - recording.start) * rate) / frames);
+  const progress = Math.max(0, (sound.ctx.currentTime - S.recording.start) / sound.length);
   if (progress >= 1) finishRecording(false);
-  else matrix.querySelectorAll('.record')[recording.r].style.setProperty('--progress', progress * 100);
+  else records[S.recording.r].style.setProperty('--progress', progress * 100);
 }
 // Płyty kręcą się tak, jak gra muzyka: od tyłu w drugą stronę, a z taśmą zwalniają i stają.
 function spin(dt, live) {
@@ -824,51 +507,30 @@ function spin(dt, live) {
   return disc.speed !== 0;
 }
 
+// --- granie -------------------------------------------------------------------------------------------
+
 function start() {
-  if (running) {
-    ctx.resume(); // przeglądarka mogła wstrzymać dźwięk, na przykład na czas rozmowy
-    return;
-  }
-  if (!ctx) {
-    ctx = new AudioContext();
-    master = ctx.createGain();
-    const output = ctx.createGain();
-    effects.connect(ctx, master, output);
-    output.connect(ctx.destination);
-    tape = connectTape(ctx, output);
-    tape.then((ready) => (recorder = ready));
-  }
-  ctx.resume();
-  started = ctx.currentTime + (recording ? 0.01 : 0.05);
-  running = true;
+  if (!sound.start(S.recording ? 0.01 : 0.05)) return;
   if (auto) resetAuto();
-  sync();
+  sound.sync();
   play.classList.add('on');
   play.setAttribute('aria-label', 'Stop');
   wake();
 }
 function stop() {
-  running = false;
   clearTimeout(autoTimer);
-  if (recording) finishRecording(false);
-  effects.stop();
-  effect = null;
-  log.silence(ctx.currentTime);
-  for (const v of voices)
-    if (v) {
-      v.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.005);
-      v.src.stop(ctx.currentTime + 0.04);
-    }
-  voices.length = 0;
+  if (S.recording) finishRecording(false);
+  sound.stop();
   play.classList.remove('on');
   play.setAttribute('aria-label', 'Graj');
   wake();
 }
 play.onclick = () => {
-  if (running) return stop();
+  if (sound.running) return stop();
   start();
   if (state().muted.every(Boolean)) say('Wszystko jest wyłączone. Kliknij dowolny pad.', true);
 };
+
 // `slide`: palec przejeżdża po padach i tylko je włącza.
 function choose(p, slide = false) {
   if (p.disabled) return;
@@ -882,17 +544,17 @@ function choose(p, slide = false) {
     return;
   }
   field.hit(r, c);
-  if (recording?.r === r) {
-    if (c < count) strike(c);
+  if (S.recording?.r === r) {
+    if (!isLoop(r, c)) strike(c);
     return;
   }
-  if (auto && running) memory.hold[r] = lastBeat + 9;
-  if (running && !slide && s.picks[r] === c && !s.muted[r]) {
+  if (auto && sound.running) memory.hold[r] = lastBeat + 9;
+  if (sound.running && !slide && s.picks[r] === c && !s.muted[r]) {
     toggleMute(r);
     return;
   }
   if (s.picks[r] !== c || s.muted[r]) {
-    if (!gesture || !gesture.saved) remember();
+    if (!gesture?.saved) remember();
     if (gesture) gesture.saved = true;
     s.picks[r] = c;
     s.muted[r] = false;
@@ -902,9 +564,51 @@ function choose(p, slide = false) {
   start();
 }
 function toggleMute(r) {
-  if (recording?.r === r) finishRecording(!recording.hits.length);
+  if (S.recording?.r === r) finishRecording(!S.recording.hits.length);
   tracks[r].querySelector('.mute').click();
 }
+
+// Przyciski planszy. Numer rzędu może się zmienić, gdy zmieni się pierwsza piosenka.
+function bindDeck(deck) {
+  deck.el.querySelectorAll('.track').forEach((track, k) => {
+    const [m, l] = track.children;
+    m.onclick = () => {
+      const r = deck.from + k;
+      remember();
+      state().muted[r] = !state().muted[r];
+      update();
+      const told = state().muted[r] ? ' · wyłączono.' : ' · włączono.';
+      say(state().muted.every(Boolean) ? 'Wszystkie rzędy są wyłączone.' : nameAt(r) + told);
+      if (!state().muted[r]) start();
+    };
+    l.onclick = () => {
+      const r = deck.from + k;
+      remember();
+      state().locks[r] = !state().locks[r];
+      update();
+      say(nameAt(r) + (state().locks[r] ? ' · fragment zablokowany.' : ' · możesz znów zmieniać fragment.'));
+    };
+  });
+  deck.el.querySelectorAll('.record').forEach((b, k) => {
+    b.onclick = (e) => (e.shiftKey ? toggleMute : toggleRecord)(deck.from + k);
+  });
+  deck.el.querySelectorAll('.head').forEach((b, c) => {
+    b.onclick = () => {
+      const to = deck.from + deck.rows.length;
+      remember();
+      selectColumn(state(), S.rows, c, deck.from, to);
+      for (let r = deck.from; r < to; r++) if (!state().locks[r]) field.press(r);
+      update();
+      start();
+      const locked = state().locks.slice(deck.from, to).some(Boolean);
+      say('Fragment od ' + deck.times[c] + (locked ? ' z zachowaniem blokad.' : '.'));
+    };
+  });
+  deck.el.querySelector('.eject').onclick = () => removeSong(S.decks.indexOf(deck));
+}
+
+// --- przyciski i gesty ----------------------------------------------------------------------------------
+
 // Rząd pod kursorem pokazuje swoją kłódkę.
 const approach = (r) => tracks.forEach((track, i) => track.classList.toggle('near', i === r));
 
@@ -916,23 +620,28 @@ function react(b) {
   const power = waves[b.id] ?? (b.matches('.head, [data-fx]') ? 0.9 : 0);
   if (power) field.splashFrom(b, power);
 }
+
 function bind() {
-  bindKeys();
-  $('#cancel').onclick = () => finishRecording(true);
+  const cancel = () => finishRecording(true);
+  bindKeys({ choose, toggleMute, react, setDna, save, update, cancel, effects });
+  $('#cancel').onclick = cancel;
   document.addEventListener('pointerdown', (e) => {
     const b = e.target.closest('button');
     if (b && e.button === 0 && !b.matches('.pad')) react(b);
   });
   const deck = $('.deck');
   deck.addEventListener('pointermove', (e) => field.point(e.clientX, e.clientY));
-  deck.addEventListener('pointerover', ({ target: el }) =>
-    approach(+(el.closest('[data-r]')?.dataset.r ?? tracks.indexOf(el.closest('.track')))),
-  );
+  deck.addEventListener('pointerover', (e) => approach(+(e.target.closest('[data-r]')?.dataset.r ?? -1)));
   deck.addEventListener('pointerleave', () => {
     field.leave();
     approach(-1);
   });
   matrix.addEventListener('scroll', () => field.measure(), true);
+  bindPads();
+  bindTools();
+}
+
+function bindPads() {
   let pressed = false; // to samo naciśnięcie nie może zadziałać drugi raz jako kliknięcie
   matrix.onpointerdown = (e) => {
     const p = e.target.closest('.pad');
@@ -962,42 +671,8 @@ function bind() {
     if (e.shiftKey) toggleMute(+p.dataset.r);
     else if (!e.detail || (p.closest('.bank') && !pressed)) choose(p);
   });
-  bindControls();
 }
-function bindMatrix() {
-  tracks.forEach((track, r) => {
-    const [m, l] = track.children;
-    m.onclick = () => {
-      remember();
-      state().muted[r] = !state().muted[r];
-      update();
-      say(
-        state().muted.every(Boolean)
-          ? 'Wszystkie rzędy są wyłączone.'
-          : names[r] + (state().muted[r] ? ' · wyłączono.' : ' · włączono.'),
-      );
-      if (!state().muted[r]) start();
-    };
-    l.onclick = () => {
-      remember();
-      state().locks[r] = !state().locks[r];
-      update();
-      say(names[r] + (state().locks[r] ? ' · fragment zablokowany.' : ' · możesz znów zmieniać fragment.'));
-    };
-  });
 
-  document.querySelectorAll('.head').forEach(
-    (el, c) =>
-      (el.onclick = () => {
-        remember();
-        selectColumn(state(), rows, c);
-        rows.forEach((_, r) => state().locks[r] || field.press(r));
-        update();
-        start();
-        say('Fragment od ' + times[c] + (state().locks.some(Boolean) ? ' z zachowaniem blokad.' : '.'));
-      }),
-  );
-}
 function setDna(level) {
   if ($('#dna').disabled || level < 0 || level >= dnaLabels.length) return;
   remember();
@@ -1005,96 +680,105 @@ function setDna(level) {
   flash('DNA: ' + tr(dnaLabels[level]));
   update();
 }
+
 // Cichy miks zaczyna się od kopii drugiego, żeby przełączenie nie urwało muzyki.
 function switchTo(next) {
-  if (next === side) return;
-  if (mixes[next].muted.every(Boolean) && !state().muted.every(Boolean)) {
+  if (next === S.side) return;
+  if (S.mixes[next].muted.every(Boolean) && !state().muted.every(Boolean)) {
     const now = structuredClone(state());
-    undo[next].push(JSON.stringify(mixes[next]));
-    mixes[next] = now;
+    S.undo[next].push(JSON.stringify(S.mixes[next]));
+    S.mixes[next] = now;
   }
-  side = next;
+  S.side = next;
   update();
 }
-function bindControls() {
+
+function undoLast() {
+  const list = S.undo[S.side];
+  if (!list.length) return;
+  touched = true;
+  if (auto) toggleAuto();
+  const { lost, ...mix } = JSON.parse(list.pop());
+  if (lost) giveBack(lost);
+  S.mixes[S.side] = repair(mix, S.rows);
+  update();
+  say('Przywrócono poprzedni miks.');
+}
+
+function bindTools() {
   $('#auto').onclick = toggleAuto;
   $('#shuffle').onclick = () => {
     remember();
-    shuffle(state(), rows, Math.random, names);
+    shuffle(state(), S.rows, Math.random, instruments());
     update();
     start();
     say('Nowy miks.');
   };
   $('#dna').oninput = (e) => setDna(+e.target.value);
-  $('#undo').onclick = () => {
-    if (undo[side].length) {
-      if (auto) toggleAuto();
-      const { lost, ...mix } = JSON.parse(undo[side].pop());
-      if (lost) giveBack(lost);
-      mixes[side] = repair(mix, rows);
-      update();
-      say('Przywrócono poprzedni miks.');
-    }
-  };
-  ['a', 'b'].forEach(
-    (id, i) =>
-      ($('#' + id).onclick = () => {
-        switchTo(i);
-        say('Wersja ' + id.toUpperCase());
-      }),
-  );
-
+  $('#undo').onclick = undoLast;
+  ['a', 'b'].forEach((id, i) => {
+    $('#' + id).onclick = () => {
+      switchTo(i);
+      say('Wersja ' + id.toUpperCase());
+    };
+  });
   document.addEventListener('click', (e) => {
     if (e.detail && document.activeElement?.tagName === 'BUTTON') document.activeElement.blur();
   });
-
-  $('#wav').onclick = () => {
-    const out = new AudioBuffer({ length: frames, sampleRate: rate, numberOfChannels: 2 });
-    rows.forEach((_, i) => {
-      if (state().muted[i]) return;
-      const sound = soundAt(i);
-      const gain = level();
-      for (let c = 0; c < 2; c++) {
-        const dst = out.getChannelData(c),
-          src = sound.getChannelData(c);
-        for (let j = 0; j < frames; j++) dst[j] += gain * src[j];
-      }
-    });
-    downloadWav(out, pack.title + ' - ' + tr('Na skos') + ' ' + (side ? 'B' : 'A') + ' ' + pack.bpm + 'bpm');
-  };
-  $('#saveLive').onclick = async () => {
-    if (!tape) {
-      say('Najpierw zagraj kilka dźwięków.', true);
-      return;
-    }
-    const rec = await tape;
-    const answer = !rec
-      ? 'Ta przeglądarka nie obsługuje magnetofonu.'
-      : rec.save(pack.title)
-        ? 'Zapisano ostatni fragment gry.'
-        : 'Zagraj przez chwilę i spróbuj ponownie.';
-    say(answer, true);
-  };
+  $('#wav').onclick = saveLoop;
+  $('#saveLive').onclick = saveLive;
   $('#reel').onclick = saveReel;
+}
+
+// --- pliki ------------------------------------------------------------------------------------------------
+
+const titles = () => S.decks.map(({ song }) => song.title).join(' × ');
+
+// Dwa takty, które teraz grają w kółko, tak głośno jak na żywo.
+function saveLoop() {
+  const { frames, rate } = S.grid;
+  const out = new AudioBuffer({ length: frames, sampleRate: rate, numberOfChannels: 2 });
+  const playing = S.rows.map((_, i) => i).filter((i) => !state().muted[i]);
+  const clips = playing.map((i) => sound.sound(i));
+  for (let ch = 0; ch < 2; ch++) {
+    const mixed = out.getChannelData(ch);
+    for (const clip of clips) clip.getChannelData(ch).forEach((v, j) => (mixed[j] += LEVEL * v));
+    mixed.forEach((v, j) => (mixed[j] = soften(v)));
+  }
+  downloadWav(out, titles() + ' - ' + tr('Na skos') + ' ' + (S.side ? 'B' : 'A') + ' ' + S.grid.song.bpm + 'bpm');
+}
+
+async function saveLive() {
+  if (!sound.tape) {
+    say('Najpierw zagraj kilka dźwięków.', true);
+    return;
+  }
+  const tape = await sound.tape;
+  const answer = !tape
+    ? 'Ta przeglądarka nie obsługuje magnetofonu.'
+    : tape.save(titles())
+      ? 'Zapisano ostatni fragment gry.'
+      : 'Zagraj przez chwilę i spróbuj ponownie.';
+  say(answer, true);
 }
 
 // Pionowe wideo z tego, co przed chwilą było słychać. Muzyka może grać dalej.
 async function saveReel() {
-  const take = (await tape)?.take();
+  const take = (await sound.tape)?.take();
   if (!take || !longEnough(take)) {
     say('Pograj chociaż 3 sekundy, a zrobię z tego rolkę.', true);
     return;
   }
-  const file = pack.title + ' - ' + tr('Na skos') + '.mp4'; // w trakcie można zmienić piosenkę
+  const file = titles() + ' - ' + tr('Na skos') + '.mp4'; // w trakcie można zmienić piosenkę
   const button = $('#reel'),
     label = button.querySelector('span'),
     name = label.textContent;
   button.disabled = true;
   say('Robię rolkę z ostatnich sekund. Możesz grać dalej.', true);
   try {
-    const video = await makeReel(take, log.copy(), (part) => {
+    const video = await makeReel(take, sound.log.copy(), (part) => {
       label.textContent = 'Rolka ' + Math.round(100 * part) + '%';
-      $('#reel').style.setProperty('--done', part);
+      button.style.setProperty('--done', part);
     });
     downloadFile(video, file);
     say('Rolka gotowa. Jest w Pobranych.', true);
@@ -1103,179 +787,133 @@ async function saveReel() {
   }
   label.textContent = name;
   button.disabled = false;
-  $('#reel').style.removeProperty('--done');
+  button.style.removeProperty('--done');
 }
 
-const songOption = (song, id) => Object.assign(new Option(song.title, id), { translate: false });
+// --- wybór piosenek ------------------------------------------------------------------------------------------
 
-function showSongs(second, shift) {
-  const first = $('#primary'),
-    guest = $('#other');
-  first.value = jid;
-  guest.replaceChildren(new Option('Bez drugiej piosenki', ''));
-  for (const [id, song] of songs) if (id !== jid) guest.add(songOption(song, id));
-  guest.value = other;
-  document.title = pack.title + (second ? ' × ' + second.title : '') + ' — Na skos';
-  $('#editor').href = '/graj/' + jid;
-  for (const [i, song] of [pack, second].entries()) {
-    const source = document.querySelectorAll('.source')[i];
-    const title = song?.title ?? tr(songs.size > 1 ? 'Dodaj drugą piosenkę' : 'Brak drugiej paczki');
+const songOption = (id) => Object.assign(new Option(songs.get(id).title, id), { translate: false });
+
+// Jedna piosenka ma tytuł na górze. Przy dwóch każdy tytuł stoi nad swoimi padami.
+function showSongs() {
+  document.title = titles() + ' — Na skos';
+  $('#editor').href = '/graj/' + S.decks[0].id;
+  sources.forEach((source, i) => {
+    const deck = S.decks[i];
+    const place = two() ? deck.el.querySelector('.title') : $('.sources');
+    if (source.parentElement !== place) two() ? place.prepend(source) : place.append(source);
+    const select = source.querySelector('select');
+    const taken = S.decks[1 - i]?.id;
+    const free = [...songs.keys()].filter((id) => id !== taken);
+    select.replaceChildren(...(i ? [new Option('Bez drugiej piosenki', '')] : []), ...free.map(songOption));
+    select.value = deck?.id ?? '';
+    const title = deck?.song.title ?? tr(songs.size > 1 ? 'Dodaj drugą piosenkę' : 'Brak drugiej paczki');
     source.querySelector('.song').textContent = title;
-    source.querySelector('.art').innerHTML = song ? cover(song) : icon('plus');
-    source.classList.toggle('empty', !song);
-    const tuning = i === 1 && shift ? ' · ' + (shift > 0 ? '+' : '') + shift + ' półt.' : '';
-    source.querySelector('.stats').textContent = song
-      ? song.bpm +
-        (i && pack.bpm !== song.bpm ? ' → ' + pack.bpm : '') +
-        ' BPM · ' +
-        (song.key || '–') +
-        tuning
-      : '';
-  }
-  if (pack.steady === false || second?.steady === false)
-    say('Zmienne tempo. Niektóre uderzenia mogą się rozchodzić.', true);
-}
-
-async function loadAudio(first, second, signal) {
-  const url =
-    '/api/skos/' + encodeURIComponent(first) + (second ? '?other=' + encodeURIComponent(second) : '');
-  const res = await fetch(url, { signal });
-  if (!res.ok) throw Error((await res.json()).detail);
-  const info = JSON.parse(res.headers.get('X-Skos'));
-  const data = unpack(info, await res.arrayBuffer());
-  return { ...data, shift: info.shift };
-}
-
-function install(first, guest, data) {
-  effects.clear();
-  const previousDuration = running ? frames / rate : undefined;
-  jid = first;
-  other = guest;
-  pack = songs.get(jid);
-  const second = songs.get(other);
-  ({ rows, frames, rate, count } = data);
-  side = 0;
-  undo[0].length = undo[1].length = 0;
-  scene = {
-    frames,
-    rate,
-    count,
-    rows: data.parts.map((part, r) => ({
-      name: tr(labels[part]),
-      color: partInfo(partOf(part)).color,
-      peaks: rows[r].map((clip) => clip && peaksOf(clip)),
-    })),
-    effects: EFFECTS.map(({ id, key, name }) => ({ id, key, name: tr(name) })),
-    songs: [pack, second].filter(Boolean).map((song) => ({
-      title: song.title,
-      info: song.bpm + ' BPM' + (song.key ? ' · ' + song.key : ''),
-      art: cover(song),
-    })),
-  };
-  shapes = rows.map((row) => row.map((clip) => clip && barsOf(clip)));
-  drawMatrix(data);
-  showSongs(second, data.shift);
-  key = 'skos1:' + JSON.stringify([pack.folder, second?.folder, data.columns]);
-  mixes = [makeMix(rows), makeMix(rows)];
-  drawn = null;
-  field.setRows(
-    data.parts.map((part) => ({ color: colorOf(part), beat: part === 'Drums' })),
-    pads,
-    barsAt,
-  );
-  let saved = null;
-  try {
-    saved = JSON.parse(localStorage.getItem(key));
-  } catch {}
-  restoreTools(saved);
-  if (Array.isArray(saved?.mixes) && saved.mixes.length === 2 && saved.mixes.every((m) => valid(m, rows))) {
-    mixes = saved.mixes;
-    side = saved.side === 1 ? 1 : 0;
-  }
-  quietStart(saved);
-  bindMatrix();
-  $('#loading').hidden = true;
-  $('#studio').hidden = false;
-  if (auto) remember();
-  update(previousDuration);
-  if (auto && running) resetAuto(lastBeat + 1);
-}
-
-// Każde otwarcie zaczyna się w ciszy. „Cofnij” włącza to, co grało ostatnio.
-function quietStart(saved) {
-  const fits = (list) => Array.isArray(list) && list.length === rows.length;
-  mixes.forEach((mix, i) => {
-    const muted = fits(saved?.played?.[i]) ? saved.played[i].map(Boolean) : mix.muted;
-    if (saved && !muted.every(Boolean)) undo[i].push(JSON.stringify({ ...mix, muted }));
+    source.querySelector('.art').innerHTML = deck ? cover(deck.song) : icon('plus');
+    source.querySelector('.stats').textContent = deck ? stats(deck) : '';
+    source.classList.toggle('empty', !deck);
+    deck?.el.querySelector('.eject').setAttribute('aria-label', 'Zdejmij piosenkę · ' + deck.song.title);
   });
-  played = remembered(mixes, saved?.played);
-  mixes = mixes.map(silence);
+}
+function stats({ song, shift }) {
+  const { bpm } = S.grid.song;
+  const tempo = song.bpm === bpm ? bpm : song.bpm + ' → ' + bpm;
+  return tempo + ' BPM · ' + (song.key || '–') + (shift ? ' · ' + (shift > 0 ? '+' : '') + shift + ' półt.' : '');
 }
 
-async function changeSongs(event) {
-  event.target.blur();
+const steadyWarning = (id) => {
+  if (songs.get(id).steady === false) say('Zmienne tempo. Niektóre uderzenia mogą się rozchodzić.', true);
+};
+function settle() {
+  arrange();
+  drawn = null;
+  update();
+  // Adres pamięta, co jest na ekranie, więc odświeżenie strony niczego nie gubi.
+  const url = new URL(location.href);
+  url.pathname = '/skos/' + S.decks[0].id;
+  const set = (name, value) => (value ? url.searchParams.set(name, value) : url.searchParams.delete(name));
+  set('other', S.decks[1]?.id);
+  set('tempo', S.grid.id === S.decks[0].id ? '' : S.grid.id);
+  history.replaceState(null, '', url);
+}
+
+function forget() {
   pending?.abort();
   pending = null;
-  const first = $('#primary').value;
-  let guest = $('#other').value;
-  if (first === guest) guest = jid;
-  for (const item of document.querySelectorAll('.source')) item.removeAttribute('aria-busy');
-  if (first === jid && guest === other) {
+  for (const source of sources) source.removeAttribute('aria-busy');
+}
+
+async function changeSong(i, id) {
+  forget();
+  if (!id) return removeSong(i);
+  if (S.decks[i]?.id === id) {
     say('');
     update();
     return;
   }
-  const request = new AbortController();
-  pending = request;
-  const source = event.target.closest('.source');
-  source.setAttribute('aria-busy', 'true');
-  const title = [songs.get(first).title, songs.get(guest)?.title].filter(Boolean).join(' × ');
-  say('Wczytuję ' + title + '…');
+  const alone = i === 0 && !two(); // jedyna piosenka przynosi własne tempo
+  const request = (pending = new AbortController());
+  sources[i].setAttribute('aria-busy', 'true');
+  say('Wczytuję ' + songs.get(id).title + '…');
   update();
   let data;
   try {
-    data = await loadAudio(first, guest, request.signal);
+    data = await loadSong(id, alone ? id : S.grid.id, request.signal);
   } catch (error) {
     if (request.signal.aborted) return;
-    pending = null;
-    source.removeAttribute('aria-busy');
-    $('#primary').value = jid;
-    $('#other').value = other;
-    say('Nie udało się zmienić miksu. ' + error.message, true);
+    forget();
+    showSongs();
     update();
+    say('Nie udało się wczytać piosenki. ' + error.message, true);
     return;
   }
   if (request.signal.aborted) return;
-  pending = null;
-  source.removeAttribute('aria-busy');
-  say('');
-  install(first, guest, data);
-  const url = new URL(location.href);
-  url.pathname = '/skos/' + jid;
-  if (other) url.searchParams.set('other', other);
-  else url.searchParams.delete('other');
-  history.replaceState(null, '', url);
+  forget();
+  if (alone) fresh(id, data);
+  else putDeck(i, id, data);
+  settle();
+  say(alone ? 'Kliknij dowolny pad.' : 'Nowe rzędy są wyłączone. Kliknij pad, żeby je włączyć.', true);
+  steadyWarning(id);
+}
+
+function removeSong(i) {
+  if (S.recording || mapping || !two() || !S.decks[i]) return;
+  forget();
+  const { title } = S.decks[i].song;
+  putDeck(i, null);
+  settle();
+  say('Zdjęto piosenkę · ' + title);
 }
 
 async function boot() {
+  const query = new URLSearchParams(location.search);
   const jobs = await fetch('/api/zadania').then((r) => r.json());
-  for (const job of jobs)
-    if (job.result) {
-      songs.set(job.id, job.result);
-      $('#primary').add(songOption(job.result, job.id));
-    }
-  if (!songs.has(jid)) throw Error('Nie znaleziono paczki.');
-  if (!songs.has(other) || other === jid) other = '';
-  const data = await loadAudio(jid, other);
-  $('#primary').onchange = $('#other').onchange = changeSongs;
+  for (const job of jobs) if (job.result) songs.set(job.id, job.result);
+  const first = location.pathname.split('/').pop();
+  if (!songs.has(first)) throw Error('Nie znaleziono paczki.');
+  const known = (id) => (songs.has(id) ? id : null);
+  const grid = known(query.get('tempo')) ?? first;
+  const other = known(query.get('other'));
+  const data = await loadSong(first, grid);
+  $('#primary').onchange = $('#other').onchange = (e) => {
+    e.target.blur();
+    changeSong(e.target.id === 'other' ? 1 : 0, e.target.value);
+  };
   bind();
-  install(jid, other, data);
+  $('#loading').hidden = true;
+  $('#studio').hidden = false;
+  fresh(first, data, grid);
+  settle();
+  steadyWarning(first);
+  if (!other || other === first) return;
+  await changeSong(1, other);
+  if (two() && !touched) rememberLast(), update();
 }
 boot().catch((error) => {
   const back = document.createElement('a');
-  back.href = other ? '/skos/' + jid : '/';
-  back.textContent = other ? 'Wróć do jednej paczki' : 'Wróć do biblioteki';
+  back.href = '/';
+  back.textContent = 'Wróć do biblioteki';
   $('#failed').append(error.message, back);
-  $('#loading').hidden = true;
+  $('#loading').hidden = $('#studio').hidden = true;
   $('#failed').hidden = false;
 });

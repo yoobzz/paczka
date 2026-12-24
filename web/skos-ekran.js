@@ -200,18 +200,28 @@ export function hideLetters() {
 // --- miniatury miksów A i B --------------------------------------------------------------------
 
 const DOT = 10;
-export function drawMap(button, colors, count) {
-  const grid = colors.flatMap((_, r) =>
-    Array.from({ length: count }, (_, c) => `<circle cx="${DOT * (c + 0.5)}" cy="${DOT * (r + 0.5)}" r="1.700"/>`),
-  );
-  const picks = colors.map((color) => `<circle class="pick" r="4.200" style="--c: ${color}"/>`);
-  const size = `0 0 ${DOT * count} ${DOT * colors.length}`;
-  button.innerHTML = `<svg viewBox="${size}" aria-hidden="true">${grid.join('')}${picks.join('')}</svg>`;
+// Druga piosenka stoi obok pierwszej, tak jak na szerokim ekranie.
+export function drawMap(button, decks) {
+  const dots = [],
+    picks = [];
+  let left = 0;
+  for (const { colors, count } of decks) {
+    colors.forEach((color, r) => {
+      for (let c = 0; c < count; c++)
+        dots.push(`<circle cx="${left + DOT * (c + 0.5)}" cy="${DOT * (r + 0.5)}" r="1.700"/>`);
+      const place = `data-left="${left}" data-row="${r}" data-count="${count}"`;
+      picks.push(`<circle class="pick" r="4.200" ${place} style="--c: ${color}"/>`);
+    });
+    left += DOT * (count + 0.6);
+  }
+  const size = `0 0 ${left - 0.6 * DOT} ${DOT * Math.max(...decks.map(({ colors }) => colors.length))}`;
+  button.innerHTML = `<svg viewBox="${size}" aria-hidden="true">${dots.join('')}${picks.join('')}</svg>`;
 }
 // Pętle nie mają własnej kolumny, więc stoją przy prawym brzegu.
-export function moveMap(button, { picks, muted }, count) {
+export function moveMap(button, { picks, muted }) {
   button.querySelectorAll('.pick').forEach((dot, r) => {
-    const x = DOT * (Math.min(count - 0.35, picks[r] + 0.5) || 0.5);
-    dot.style.transform = `translate(${x}px, ${DOT * (r + 0.5)}px) scale(${muted[r] ? 0 : 1})`;
+    const { left, row, count } = dot.dataset;
+    const x = +left + DOT * (Math.min(count - 0.35, picks[r] + 0.5) || 0.5);
+    dot.style.transform = `translate(${x}px, ${DOT * (+row + 0.5)}px) scale(${muted[r] ? 0 : 1})`;
   });
 }

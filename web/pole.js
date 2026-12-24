@@ -17,7 +17,6 @@ import {
 } from './pole-logika.js';
 
 const WHITE = '#ffffff';
-const INK = '#17151c';
 const RED = '#ff3b5c'; // rząd, w którym nagrywasz
 export const MARGIN = 28; // tyle płótno wystaje poza pady, żeby klocki miały gdzie odskoczyć
 const SIDE = 0.075; // margines fali w padzie, część szerokości
@@ -50,41 +49,22 @@ export class Field {
 
   // --- co jest na ekranie -----------------------------------------------------------
 
-  // rows: [{ color, beat }], pads: przyciski, bars(r, c): słupki fragmentu.
-  setRows(rows, pads, bars) {
-    const old = this.rows;
+  // Rzędy nowej piosenki wchodzą na miejsce `n` rzędów od `from`. Pozostałe ruszają się dalej.
+  // rows: [{ color, ink, beat, order }], bars(r, c): słupki fragmentu. Potem trzeba podać pady.
+  exchange(from, n, rows, bars) {
     this.bars = bars;
-    this.rows = rows.map(({ color, beat }, r) => ({
-      color,
-      beat,
-      pale: blend(color, WHITE, 0.13),
-      ready: blend(color, WHITE, 0.34), // wybrany pad wyłączonego rzędu
-      shades: [0.46, 0.62, 0.8, 1].map((part) => blend(color, WHITE, part)),
-      pads: [],
-      at: null,
-      wave: old[r]?.wave ?? new Float32Array(STEPS),
-      level: 0,
-      last: null,
-      dx: new Spring(0, { stiff: 950, damp: 41, fine: 0.05 }),
-      dw: new Spring(0, { stiff: 950, damp: 50, fine: 0.05 }),
-      press: new Spring(0, { stiff: 800, damp: 17 }),
-      open: new Spring(1, { stiff: 620, damp: 27 }),
-      dim: new Spring(1, { stiff: 300, damp: 35 }),
-      arm: new Spring(0, { stiff: 300, damp: 35 }),
-      shaken: -9,
-    }));
-    this.ripples = [];
-    this.born = null; // wejście zaczyna się od pierwszej klatki
-    this.setPads(pads);
+    this.rows.splice(from, n, ...rows.map(newRow));
   }
 
-  // Po dodaniu albo usunięciu pętli zmienia się tylko lista padów.
+  // Przyciski, pod którymi leżą fale. Po nagraniu albo usunięciu pętli zmienia się tylko ta lista.
   setPads(pads) {
+    const old = new Map(this.rows.flatMap((row) => row.pads.map((pad) => [pad.el, pad.shown])));
     for (const row of this.rows) row.pads = [];
     for (const el of pads) {
       const r = +el.dataset.r,
         c = +el.dataset.c;
-      this.rows[r].pads.push({ c, el, empty: el.classList.contains('empty'), shown: new Float32Array(STEPS) });
+      const shown = old.get(el) ?? new Float32Array(STEPS);
+      this.rows[r].pads.push({ c, el, empty: el.classList.contains('empty'), shown });
     }
     this.measure();
     this.reshape();
@@ -195,29 +175,28 @@ export class Field {
     if (this.scale !== density()) this.measure(); // okno trafiło na inny ekran
     const dt = clamp(time - this.time, 0, 0.05);
     this.time = time;
-    this.born ??= time;
     this.lift.to = live?.lift ? 1 : 0;
     for (const s of [this.near, this.lift]) s.step(dt);
     for (const wave of this.ripples) wave.age += dt;
     this.ripples = this.ripples.filter((wave) => wave.age < RIPPLE_LIFE);
     let moving = !this.near.still || !this.lift.still || this.near.value > 0 || this.ripples.length > 0;
     this.rows.forEach((row, r) => {
+      row.born ??= time; // wejście zaczyna się od pierwszej klatki
       for (const s of [row.dx, row.dw, row.press, row.open, row.dim, row.arm]) {
         s.step(dt);
         moving ||= !s.still;
       }
       this.hear(row, live?.rows[r], dt);
-      moving ||= row.level > 0.005 || row.arm.value > 0 || time - row.shaken < 0.6;
+      moving ||= row.level > 0.005 || row.arm.value > 0 || time - row.shaken < 0.6 || time - row.born < 1.2;
       moving = this.settle(row, dt) || moving;
     });
-    moving ||= time - this.born < 1.2;
 
     const { g, scale } = this;
     g.setTransform(scale, 0, 0, scale, 0, 0);
     g.clearRect(0, 0, this.w, this.h);
     g.translate(MARGIN, MARGIN);
-    this.rows.forEach((row, r) => row.pads.forEach((pad) => this.drawPad(row, r, pad)));
-    this.rows.forEach((row, r) => this.drawBlock(row, r, live));
+    for (const row of this.rows) for (const pad of row.pads) this.drawPad(row, pad);
+    for (const row of this.rows) this.drawBlock(row, live);
     return moving;
   }
 
@@ -283,9 +262,9 @@ export class Field {
     g.restore();
   }
 
-  drawPad(row, r, pad) {
+  drawPad(row, pad) {
     const { x, y, w, h } = pad;
-    const grown = calm.matches ? 1 : pop(clamp((this.time - this.born - 0.045 * (r + Math.min(5, pad.c))) / 0.42));
+    const grown = calm.matches ? 1 : pop(clamp((this.time - row.born - 0.045 * (row.order + Math.min(5, pad.c))) / 0.42));
     if (w < 4 || grown <= 0) return;
     this.within(pad, (g) => {
       g.globalAlpha = row.dim.value * clamp(grown);
@@ -334,10 +313,10 @@ export class Field {
     });
   }
 
-  drawBlock(row, r, live) {
+  drawBlock(row, live) {
     const pad = row.pads.find((p) => p.c === row.at);
     if (!pad || pad.w < 4) return;
-    const born = calm.matches ? 1 : pop(clamp((this.time - this.born - 0.16 - 0.06 * r) / 0.45));
+    const born = calm.matches ? 1 : pop(clamp((this.time - row.born - 0.16 - 0.06 * row.order) / 0.45));
     const open = clamp(row.open.value, 0, 1.15);
     if (born <= 0 || open < 0.02) return;
     const w = pad.w + row.dw.value;
@@ -364,7 +343,7 @@ export class Field {
     });
   }
 
-  // Fala na klocku: to, co już zagrało, jest czarne. Słupek, który gra, wyskakuje.
+  // Fala na klocku: to, co już zagrało, ma pełny kolor. Słupek, który gra, wyskakuje.
   drawWave(g, row, pad, w, open, level) {
     const { h } = pad;
     const { bars, step, ...at } = wave(pad, w, row.wave);
@@ -373,7 +352,7 @@ export class Field {
     const head = row.pos === null ? bars.length : row.pos * bars.length;
     for (const played of [false, true]) {
       g.globalAlpha *= played ? 1 : 0.3;
-      g.fillStyle = INK;
+      g.fillStyle = row.ink;
       g.beginPath();
       for (let i = 0; i < bars.length; i++) {
         if (i + 0.5 <= head !== played) continue;
@@ -387,6 +366,29 @@ export class Field {
     }
   }
 }
+
+const newRow = ({ color, ink, beat, order }) => ({
+  color,
+  ink,
+  beat,
+  order,
+  pale: blend(color, WHITE, 0.13),
+  ready: blend(color, WHITE, 0.34), // wybrany pad wyłączonego rzędu
+  shades: [0.46, 0.62, 0.8, 1].map((part) => blend(color, WHITE, part)),
+  pads: [],
+  at: null,
+  wave: new Float32Array(STEPS),
+  level: 0,
+  last: null,
+  dx: new Spring(0, { stiff: 950, damp: 41, fine: 0.05 }),
+  dw: new Spring(0, { stiff: 950, damp: 50, fine: 0.05 }),
+  press: new Spring(0, { stiff: 800, damp: 17 }),
+  open: new Spring(0, { stiff: 620, damp: 27 }),
+  dim: new Spring(1, { stiff: 300, damp: 35 }),
+  arm: new Spring(0, { stiff: 300, damp: 35 }),
+  shaken: -9,
+  born: null,
+});
 
 // Nagrana pętla ma okrągłe boki, fragment piosenki zwykłe rogi.
 const radius = ({ h, loop }) => (loop ? h / 2 : Math.min(18, h * 0.2));

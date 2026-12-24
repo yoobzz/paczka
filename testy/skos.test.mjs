@@ -14,8 +14,10 @@ import {
   assignKey,
   autoMove,
   autoLength,
-  loopOffset,
   voiceChanges,
+  exchange,
+  portion,
+  soften,
   shortcut,
   freeKey,
   withLoopKeys,
@@ -296,22 +298,65 @@ test('Narzędzia mają swoje klawisze i nie zabierają ich pętlom', () => {
   assert.ok(!Object.keys(withLoopKeys(defaultKeys(full, 5), full, 5)).some((k) => "[];',./".includes(k)));
 });
 
-test('Zmiana tempa zachowuje położenie w pętli również po wielu obrotach', () => {
-  assert.equal(loopOffset(12, 2, 4, 6), 3);
-  assert.equal(loopOffset(14, 2, 4, 6), 0);
-  assert.equal(loopOffset(15, 2, 4, 4), 1);
-  assert.equal(loopOffset(1.99, 2, 4, 5), 0);
-});
-test('Zmiana utworu wymienia identyczne numery padów i wygasza zbędne ścieżki', () => {
-  const old = [{ id: '0-0' }, { id: '1-0' }, { id: '2-0' }];
-  const mix = { picks: [0, 1], muted: [false, true], dna: 0 };
-  assert.deepEqual(voiceChanges(old, mix, true), [
-    { i: 0, id: '0-0' },
+test('Zmieniają się tylko rzędy, które mają zagrać coś innego', () => {
+  const voices = [{ id: '0-0' }, { id: '1-0' }, null];
+  const mix = { picks: [0, 1, 2], muted: [false, true, false], dna: 0 };
+  assert.deepEqual(voiceChanges(voices, mix), [
     { i: 1, id: null },
-    { i: 2, id: null },
+    { i: 2, id: '2-0' },
   ]);
-  assert.deepEqual(voiceChanges(old.slice(0, 2), mix, false, 1), []);
-  assert.deepEqual(voiceChanges([], mix, true), [{ i: 0, id: '0-0' }]);
+  assert.deepEqual(voiceChanges(voices, mix, 2), [{ i: 1, id: null }]);
+  assert.deepEqual(voiceChanges(voices, { ...mix, dna: 1 }), [
+    { i: 0, id: '0-1' },
+    { i: 1, id: null },
+    { i: 2, id: '2-1' },
+  ]);
+});
+
+// --- dwie piosenki -----------------------------------------------------------------------
+
+const playing = { picks: [0, 3, 1], muted: [false, true, false], locks: [false, false, true], dna: 2 };
+const guest = { picks: [4, 2], muted: [true, true], locks: [false, true], dna: 0 };
+
+test('Dołożona piosenka nie zmienia niczego w tym, co już gra', () => {
+  const both = exchange(playing, 3, 0, guest);
+  assert.deepEqual(portion(both, 0, 3), playing);
+  assert.deepEqual(portion(both, 3, 2), { ...guest, dna: 2 }, 'DNA jest wspólne');
+  assert.deepEqual(exchange(both, 3, 2), playing, 'zdjęta zostawia pierwszą taką, jaka była');
+});
+
+test('Wymiana pierwszej piosenki przesuwa rzędy drugiej, ale ich nie zmienia', () => {
+  const both = exchange(playing, 3, 0, guest);
+  const next = { picks: [1], muted: [true], locks: [false] };
+  const swapped = exchange(both, 0, 3, next);
+  assert.deepEqual(swapped.picks, [1, 4, 2]);
+  assert.deepEqual(portion(swapped, 1, 2), portion(both, 3, 2));
+  assert.deepEqual(playing.picks, [0, 3, 1], 'stary miks zostaje nietknięty');
+});
+
+test('Pętla czekająca pod „Cofnij” idzie za swoją piosenką albo znika razem z nią', () => {
+  const both = { ...exchange(playing, 3, 0, guest), lost: { r: 4, c: 5 } };
+  assert.equal(exchange(both, 0, 3, { picks: [0], muted: [true], locks: [false] }).lost.r, 2);
+  assert.equal(exchange(both, 3, 2).lost, undefined);
+  assert.deepEqual(exchange({ ...both, lost: { r: 1, c: 5 } }, 3, 2).lost, { r: 1, c: 5 });
+});
+
+test('Kolumna włącza tylko swoją piosenkę', () => {
+  const pads = [...rows, ...rows];
+  const mix = silence(makeMix(pads));
+  selectColumn(mix, pads, 0, 3, 6);
+  assert.deepEqual(mix.muted, [true, true, true, false, true, false]);
+});
+
+test('Głośny miks z dwóch piosenek się nie przesterowuje, a zwykły przechodzi bez zmian', () => {
+  for (const x of [0, 0.3, -0.79, 0.8]) assert.equal(soften(x), x);
+  let last = 0.8;
+  for (let x = 0.81; x < 4; x += 0.01) {
+    const y = soften(x);
+    assert.ok(y >= last && y <= 1, x + ' → ' + y);
+    assert.equal(soften(-x), -y);
+    last = y;
+  }
 });
 
 test('Auto trzyma rytm, wraca do poprzedniego wokalu i przeplata go z gitarą', () => {

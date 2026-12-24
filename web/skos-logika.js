@@ -12,13 +12,47 @@ export function makeMix(rows, column = null) {
   };
 }
 
-export function selectColumn(mix, rows, col) {
+// Włącz całe miejsce piosenki, której rzędy leżą od `from` do `to`.
+export function selectColumn(mix, rows, col, from = 0, to = rows.length) {
   rows.forEach((row, i) => {
-    if (mix.locks[i]) return;
+    if (i < from || i >= to || mix.locks[i]) return;
     mix.muted[i] = !row[col];
     if (row[col]) mix.picks[i] = col;
   });
 }
+
+// --- dwie piosenki ---------------------------------------------------------------------
+
+const LISTS = ['picks', 'muted', 'locks'];
+
+// Miks, w którym `n` rzędów od miejsca `from` ustąpiło rzędom `extra`: piosenka doszła, zmieniła się
+// albo zeszła z ekranu. Reszta miksu zostaje bez zmian. `lost` to pętla, którą odda „Cofnij”.
+export function exchange(mix, from, n, extra = null) {
+  const next = { ...mix };
+  for (const name of LISTS) next[name] = mix[name].toSpliced(from, n, ...(extra?.[name] ?? []));
+  if (mix.lost && mix.lost.r >= from) {
+    const r = mix.lost.r + next.picks.length - mix.picks.length;
+    next.lost = mix.lost.r < from + n ? undefined : { ...mix.lost, r };
+  }
+  return next;
+}
+
+// Rzędy jednej piosenki. Tak zapisuje się każda z osobna.
+export const portion = (mix, from, n) => ({
+  ...mix,
+  ...Object.fromEntries(LISTS.map((name) => [name, mix[name].slice(from, from + n)])),
+});
+
+// Każdy rząd gra tak samo głośno bez względu na to, ile ich jest, więc nowa piosenka nie ścisza
+// starej. Do KNEE dźwięk przechodzi bez zmian, a głośniejszy zagina się łagodnie poniżej 1.
+export const LEVEL = 0.4;
+const KNEE = 0.8;
+export function soften(x) {
+  const over = Math.abs(x) - KNEE;
+  return over <= 0 ? x : Math.sign(x) * (KNEE + (1 - KNEE) * Math.tanh(over / (1 - KNEE)));
+}
+
+// --- wspólne dla miksów ------------------------------------------------------------------
 
 // Ekran otwiera się w ciszy. Wybrane pady zostają, żeby było co włączyć.
 export const silence = (mix) => ({ ...mix, muted: mix.muted.map(() => true) });
@@ -221,22 +255,13 @@ function withKeys(keys, wanted) {
 export const withEffectKeys = (keys, effects) => withKeys(keys, effects.map(({ id, key }) => ['fx-' + id, key]));
 export const withToolKeys = (keys) => withKeys(keys, Object.entries(tools));
 
-// Dwa takty pozostają w tej samej fazie także po zmianie tempa utworu bazowego.
-export function loopOffset(time, started, oldDuration, newDuration) {
-  const elapsed = Math.max(0, time - started);
-  return ((elapsed % oldDuration) / oldDuration) * newDuration;
-}
-
-// Przy zmianie paczki wymień także głosy, których numery padów są identyczne.
-// Puste końcowe wiersze gaszą instrumenty nieobecne w nowej paczce.
-export function voiceChanges(voices, mix, force, liveRow) {
+// Które rzędy mają zagrać coś innego niż teraz. `liveRow` gra akurat na żywo do nagrywanej pętli.
+export function voiceChanges(voices, mix, liveRow = null) {
   const changes = [];
-  for (let i = 0; i < Math.max(voices.length, mix.picks.length); i++) {
-    if (i === liveRow) continue;
-    const id = i >= mix.picks.length || mix.muted[i] ? null : mix.picks[i] + '-' + mix.dna;
-    const old = voices[i]?.id ?? null;
-    if (id !== old || (force && id !== null)) changes.push({ i, id });
-  }
+  mix.picks.forEach((c, i) => {
+    const id = mix.muted[i] ? null : c + '-' + mix.dna;
+    if (i !== liveRow && id !== (voices[i]?.id ?? null)) changes.push({ i, id });
+  });
   return changes;
 }
 
