@@ -282,7 +282,9 @@ function reveal(tile) {
   const left = tile.offsetLeft,
     right = left + tile.offsetWidth;
   if (left < bank.scrollLeft) bank.scrollLeft = left;
-  else if (right > bank.scrollLeft + bank.clientWidth) bank.scrollLeft = right - bank.clientWidth;
+  if (right <= bank.scrollLeft + bank.clientWidth) return;
+  // Pasek zatrzymuje się tylko na początku którejś pętli, więc inne miejsce by nie przetrwało.
+  bank.scrollLeft = [...bank.children].find((x) => x.offsetLeft >= right - bank.clientWidth).offsetLeft;
 }
 
 function updateTrack(track, r) {

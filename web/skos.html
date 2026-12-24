@@ -1483,7 +1483,7 @@
           --track: 42px;
           --rec: 26px;
           --disc: 46px;
-          --rest: 282px;
+          --rest: 290px;
         }
         .track {
           display: grid;
@@ -1613,12 +1613,29 @@
           justify-self: end;
           height: 46px;
         }
+        .help #effects button {
+          flex-direction: column;
+          align-items: center;
+          gap: 2px;
+        }
+        .help #effects button::before {
+          font-size: 12px;
+        }
+        .help #effects svg {
+          width: 23px;
+          height: 23px;
+        }
         /* Przy stylach zostaje nazwa tej części, która właśnie gra. */
         #modes {
           gap: 4px;
         }
         #section {
           margin: 0 4px;
+          line-height: 1.1;
+          white-space: normal;
+        }
+        #section b {
+          font-size: 13px;
         }
         #section span {
           display: none;

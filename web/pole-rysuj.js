@@ -120,7 +120,7 @@ export class Paint {
     for (const s of [this.near, this.lift]) s.step(dt);
     for (const wave of this.ripples) wave.age += dt;
     this.ripples = this.ripples.filter((wave) => wave.age < RIPPLE_LIFE);
-    let moving = !this.near.still || !this.lift.still || this.near.value > 0 || this.ripples.length > 0;
+    let moving = !this.near.still || !this.lift.still || this.ripples.length > 0;
     this.rows.forEach((row, r) => {
       row.born ??= time; // wejście zaczyna się od pierwszej klatki
       for (const s of [row.dx, row.dw, row.press, row.open, row.dim, row.arm]) {
