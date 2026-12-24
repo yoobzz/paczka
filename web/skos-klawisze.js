@@ -53,7 +53,11 @@ export function savedKeys({ rows, count }, saved) {
 
 // Wypisz klawisze na przyciskach.
 export function showKeys() {
-  $('#help').dataset.shortcut = FIXED.help;
+  // Klawisz pomocy i DNA znika, gdy ktoś dał go padowi.
+  const taken = S.decks[0]?.bindings ?? {};
+  if (taken[FIXED.help]) delete $('#help').dataset.shortcut;
+  else $('#help').dataset.shortcut = FIXED.help;
+  for (const key of document.querySelectorAll('.dna kbd')) key.hidden = !!taken[key.textContent];
   for (const b of document.querySelectorAll('[data-binding]')) {
     const song = songOf(b);
     const keys = S.decks[song]?.bindings ?? {};

@@ -116,7 +116,7 @@ export function removeLoop(r, c) {
   redrawLoops(deck);
   app.update();
   tap($('#undo'));
-  say('Usunięto pętlę. „Cofnij” ją przywróci.');
+  say('Usunięto pętlę. „Cofnij” ją przywróci.', true);
 }
 
 export function giveBack({ r, c, loop, letter, users }) {

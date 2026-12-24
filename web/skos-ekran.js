@@ -6,6 +6,7 @@ import { tr } from './jezyk.js';
 
 const $ = (s) => document.querySelector(s);
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const APART = 9; // odstęp dymka od przycisku i od brzegu okna
 
 // --- ikony -------------------------------------------------------------------------
 
@@ -74,9 +75,19 @@ function nameOf(el) {
 
 let naming, leaving, last;
 function write(text, key, tip) {
+  const name = $('#name');
   const add = (tag, textContent) => Object.assign(document.createElement(tag), { textContent, translate: false });
-  $('#name').replaceChildren(add('b', text), ...(key ? [add('kbd', key)] : []), ...(tip ? [add('span', tip)] : []));
-  $('#name').classList.add('on');
+  name.replaceChildren(add('b', text), ...(key ? [add('kbd', key)] : []), ...(tip ? [add('span', tip)] : []));
+  name.classList.toggle('tip', !!tip);
+  name.classList.add('on');
+  name.style.left = name.style.top = '';
+}
+// Zdanie pomocy staje w dymku nad przyciskiem, a gdy nie ma tam miejsca, pod nim.
+function place(el) {
+  const { style, offsetWidth: w, offsetHeight: h } = $('#name');
+  const { left, top, bottom, width } = el.getBoundingClientRect();
+  style.left = Math.max(APART, Math.min(innerWidth - w - APART, left + (width - w) / 2)) + 'px';
+  style.top = (top - h > 2 * APART ? top - h - APART : bottom + APART) + 'px';
 }
 function hide() {
   clearTimeout(naming);
@@ -96,7 +107,9 @@ function show(el, wait) {
   last = el;
   naming = setTimeout(() => {
     const text = el.isConnected && nameOf(el);
-    if (text) write(text, el.dataset.shortcut, helping() && el.dataset.tip);
+    const tip = helping() && el.dataset.tip;
+    if (text) write(text, el.dataset.shortcut, tip);
+    if (text && tip) place(el);
   }, wait);
 }
 

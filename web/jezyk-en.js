@@ -235,6 +235,7 @@ const HELP = {
   'Klik w pad włącza, drugi klik wyłącza.': 'Click a pad to turn it on, click again to turn it off.',
   'Kliknij, żeby zmienić piosenkę.': 'Click to change the song.',
   'Kliknij, żeby dołożyć drugą piosenkę.': 'Click to add a second song.',
+  Dodaj: 'Add',
   'Włącza cały ten moment piosenki.': 'Turns on this whole moment of the song.',
   'Włącza i wyłącza ten rząd.': 'Turns this row on and off.',
   'Auto i losowanie nie ruszą tego rzędu.': 'Auto and Shuffle will leave this row alone.',
