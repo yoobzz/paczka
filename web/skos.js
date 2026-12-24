@@ -658,7 +658,8 @@ function replaceVoice(i, id, buffer, time, offset, fade = 0.005, c = state().pic
     }
     src.connect(gain).connect(master);
     src.start(time, at.offset);
-    voices[i] = { id, src, gain, buffer, c, start: time - offset };
+    const was = old && { buffer: old.buffer, start: old.start, effect: old.effect };
+    voices[i] = { id, src, gain, buffer, c, effect, from: time, start: time - offset, was };
   }
 }
 let auto = false,
@@ -709,22 +710,33 @@ function advanceAuto(step) {
 
 // Co słychać w każdym rzędzie w tej chwili. Z tego rusza się obraz.
 function hearing() {
-  // Dźwięk dociera do uszu chwilę po zegarze, a w słuchawkach bezprzewodowych nawet 0,2 s.
+  // Dźwięk dochodzi do uszu chwilę po zegarze, a w słuchawkach bezprzewodowych nawet 0,2 s.
   const late = Math.min(0.3, ctx.outputLatency || 0);
   const now = Math.max(started, ctx.currentTime - late);
-  const at = heard(effect, now);
   const pace = effect?.id === 'tape' && now > effect.at ? speed(effect, now) : 1;
   const whole = frames / rate;
   return {
     beat: Math.floor(mod((now - started) / whole, 1) * 8),
-    rows: rows.map((_, r) => {
-      const v = voices[r];
-      return v ? { ...listen(v.buffer), pos: mod((at - v.start) / whole, 1), power: pace } : null;
-    }),
+    rows: rows.map((_, r) => voices[r] && hearVoice(voices[r], now, whole, pace)),
     speed: pace,
     turn: effect?.id === 'back' ? -1 : pace,
-    kick: effect?.id === 'stutter' && now > effect.at ? Math.exp(-28 * (at - effect.from)) : 0,
+    kick: effect?.id === 'stutter' && now > effect.at ? Math.exp(-28 * (heard(effect, now) - effect.from)) : 0,
     lift: !!effects.lift,
+  };
+}
+function hearVoice(voice, now, whole, power) {
+  // Po przełączeniu przez moment słychać jeszcze poprzedni dźwięk.
+  const v = now < voice.from && voice.was ? voice.was : voice;
+  const t = v === voice ? Math.max(now, voice.from) : now;
+  const at = (time) => mod((time - v.start) / whole, 1);
+  const fx = v.effect && t >= v.effect.at ? v.effect : null;
+  return {
+    ...listen(v.buffer),
+    pos: at(heard(fx, t)),
+    power,
+    back: fx?.id === 'back',
+    edge: fx?.id === 'stutter' ? at(fx.from) : null,
+    voice: v.start,
   };
 }
 

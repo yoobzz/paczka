@@ -95,11 +95,14 @@ test('Uderzenia: skoki głośności, nie długie dźwięki', () => {
 
 test('Minięte uderzenia liczą się raz, też przez koniec pętli i od tyłu', () => {
   const list = [{ at: 0.02 }, { at: 0.5 }, { at: 0.98 }];
-  const at = (from, to) => crossed(list, from, to).map((hit) => hit.at);
+  const at = (from, to, back) => crossed(list, from, to, back).map((hit) => hit.at);
   assert.deepEqual(at(0.49, 0.51), [0.5]);
   assert.deepEqual(at(0.51, 0.53), []);
   assert.deepEqual(at(0.97, 0.03), [0.02, 0.98]);
-  assert.deepEqual(at(0.51, 0.49), [0.5], 'od tyłu');
+  assert.deepEqual(at(0.51, 0.49, true), [0.5], 'od tyłu');
+  assert.deepEqual(at(0.03, 0.97, true), [0.02, 0.98], 'od tyłu przez początek pętli');
+  assert.deepEqual(at(0.51, 0.49), [], 'powrót zacinki na początek kawałka to nie granie od tyłu');
+  assert.deepEqual(at(0.49, 0.51, true), []);
   assert.deepEqual(at(0.1, 0.6), [], 'skok w inne miejsce to nie granie');
   assert.deepEqual(at(null, 0.5), []);
 });

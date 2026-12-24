@@ -573,6 +573,7 @@
         animation: none;
       }
       .bank {
+        position: relative; /* względem niego liczy się miejsce pętli przy przewijaniu */
         gap: 6px;
         min-width: 0;
         overflow-x: auto;
@@ -584,6 +585,10 @@
         flex: 1 0 calc((100% - 6px) / 2);
         min-width: 0;
         scroll-snap-align: start;
+      }
+      /* Trzecia pętla wystaje zza krawędzi, żeby było widać, że jest ich więcej. */
+      .bank:has(.take:nth-child(3)) .take {
+        flex-basis: calc((100% - 24px) / 2);
       }
       .take .pad {
         touch-action: pan-x;

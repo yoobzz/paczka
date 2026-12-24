@@ -10,6 +10,7 @@ import {
   fit,
   levelAt,
   loudness,
+  mod,
   onsets,
   ripple,
   swell,
@@ -184,7 +185,7 @@ export class Field {
 
   // --- klatka -----------------------------------------------------------------------
 
-  // live: { rows: [{ env, hits, pos, power } | null], speed, kick, lift } albo null, gdy cisza.
+  // live: { rows: [{ env, hits, pos, power, back, edge, voice } | null], speed, kick, lift } albo null, gdy cisza.
   // Zwraca, czy coś się jeszcze rusza.
   draw(time, live) {
     this.live = live;
@@ -224,11 +225,19 @@ export class Field {
     row.pos = sound ? sound.pos : null;
     const pad = row.pads.find((p) => p.c === row.at);
     if (sound && pad && row.beat && sound.hits.length < 40)
-      for (const { power } of crossed(sound.hits, row.last, sound.pos)) {
+      for (const { power } of crossed(sound.hits, this.before(row, sound), sound.pos, sound.back)) {
         const { left, width } = wave(pad, pad.w);
         this.splash(pad.x + left + width * sound.pos, pad.y + pad.h / 2, 0.42 * power);
       }
     row.last = row.pos;
+    row.voice = sound?.voice;
+  }
+
+  // Skąd do tego miejsca doszedł dźwięk od poprzedniej klatki. Zacinka co chwilę wraca na `edge`.
+  before({ voice, last }, sound) {
+    if (voice !== sound.voice) return null;
+    const jumped = last !== null && sound.edge !== null && mod(sound.pos - last, 1) > 0.5;
+    return jumped ? sound.edge - 1e-4 : last;
   }
 
   // Słupki dochodzą do swoich wysokości.
@@ -284,12 +293,20 @@ export class Field {
         g.fill();
         return;
       }
-      const pulse = row.arm.value * (0.5 + 0.5 * Math.sin(this.time * 7));
+      const arm = clamp(row.arm.value);
       const size = 0.9 + 0.1 * grown;
-      g.fillStyle = row.arm.value > 0.01 ? blend(RED, WHITE, 0.1 + 0.16 * pulse) : row.pale;
+      const solid = g.globalAlpha;
       g.beginPath();
       g.roundRect(x + (w * (1 - size)) / 2, y + (h * (1 - size)) / 2, w * size, h * size, radius(pad));
+      g.fillStyle = row.pale;
+      g.globalAlpha = solid * (1 - arm);
       g.fill();
+      if (arm) {
+        g.fillStyle = RED;
+        g.globalAlpha = solid * arm * (0.18 + 0.08 * Math.sin(this.time * 7));
+        g.fill();
+      }
+      g.globalAlpha = solid;
       const { bars, step, ...at } = wave(pad, w, pad.shown);
       const thick = Math.max(1.4, step * 0.56);
       const left = x + at.left + (step - thick) / 2;

@@ -80,15 +80,13 @@ export function onsets(env) {
   return out;
 }
 
-// Uderzenia minięte między dwiema klatkami. Miejsca w pętli 0..1, w przód albo od tyłu.
-export function crossed(list, from, to) {
+// Uderzenia minięte między dwiema klatkami. Miejsca w pętli 0..1, `back`, gdy muzyka gra od tyłu.
+export function crossed(list, from, to, back = false) {
   if (from === null || from === to) return [];
-  const forward = mod(to - from, 1);
-  const back = mod(from - to, 1);
-  if (Math.min(forward, back) > 0.12) return []; // skok w inne miejsce, a nie granie
-  return list.filter(({ at }) =>
-    forward <= back ? mod(at - from, 1) <= forward && at !== from : mod(from - at, 1) <= back && at !== from,
-  );
+  const way = (a, b) => (back ? mod(a - b, 1) : mod(b - a, 1));
+  const gone = way(from, to);
+  if (gone > 0.12) return []; // skok w inne miejsce, a nie granie
+  return list.filter(({ at }) => at !== from && way(from, at) <= gone);
 }
 
 // --- ruch -------------------------------------------------------------------------
