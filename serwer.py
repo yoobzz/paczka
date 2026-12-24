@@ -196,12 +196,14 @@ def _done(jid: str) -> Job:
     return job
 
 
-def _page(jid: str, name: str) -> Response:
-    """Ekran paczki. Gdy paczki już nie ma, wracamy na listę zamiast pokazywać surowy błąd."""
+def _page(screen: str, jid: str) -> Response:
+    """Ekran paczki. Stary numer prowadzi pod nowy, a nieznany na listę zamiast do surowego błędu."""
     job = _find(jid)
     if not job or not job.result:
         return RedirectResponse("/")
-    return HTMLResponse((ROOT / "web" / name).read_text(encoding="utf-8"))
+    if job.id != jid:
+        return RedirectResponse(f"/{screen}/{job.id}")
+    return HTMLResponse((ROOT / "web" / f"{screen}.html").read_text(encoding="utf-8"))
 
 
 @app.get("/api/probka/{jid}/{rel:path}")
@@ -234,12 +236,12 @@ def sound_features(jid: str) -> dict:
 
 @app.get("/graj/{jid}")
 def play_page(jid: str) -> Response:
-    return _page(jid, "graj.html")
+    return _page("graj", jid)
 
 
 @app.get("/skos/{jid}")
 def skos_page(jid: str) -> Response:
-    return _page(jid, "skos.html")
+    return _page("skos", jid)
 
 
 @app.get("/api/skos/{jid}")

@@ -144,8 +144,12 @@ def test_open_page_survives_a_restart(monkeypatch, tmp_path):
     monkeypatch.setattr(serwer, "ADDRESSES", tmp_path / "robocze" / "adresy.json")
     folder = str(tmp_path / "Piosenka - Sample Pack")
     serwer.remember("abcd1234", folder)
-    monkeypatch.setattr(serwer, "JOBS", {serwer.folder_id(folder): SimpleNamespace(result={"folder": folder})})
+    now = serwer.folder_id(folder)
+    monkeypatch.setattr(serwer, "JOBS", {now: SimpleNamespace(id=now, result={"folder": folder})})
     assert serwer._done("abcd1234").result["folder"] == folder
+    assert serwer.skos_page("abcd1234").headers["location"] == f"/skos/{now}"
+    assert serwer.play_page("abcd1234").headers["location"] == f"/graj/{now}"
+    assert serwer.skos_page(now).status_code == 200
     with pytest.raises(HTTPException):
         serwer._done("ffffffff")
 
