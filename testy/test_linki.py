@@ -135,3 +135,24 @@ def test_update_takes_both_parts_of_ytdlp(tmp_path, monkeypatch):
                         lambda cmd, **kw: calls.append(cmd) or SimpleNamespace(returncode=0))
     assert pobierz._update(lambda _: None)
     assert {"yt-dlp", "yt-dlp-ejs", "yt-dlp[default]"} <= set(calls[0])
+
+
+# --- adres paczki po ponownym uruchomieniu --------------------------------------------
+
+def test_open_page_survives_a_restart(monkeypatch, tmp_path):
+    """Zadanie dostaje losowy numer, a po restarcie paczka wraca pod numerem z folderu. Stary adres ma działać dalej."""
+    monkeypatch.setattr(serwer, "ADDRESSES", tmp_path / "robocze" / "adresy.json")
+    folder = str(tmp_path / "Piosenka - Sample Pack")
+    serwer.remember("abcd1234", folder)
+    monkeypatch.setattr(serwer, "JOBS", {serwer.folder_id(folder): SimpleNamespace(result={"folder": folder})})
+    assert serwer._done("abcd1234").result["folder"] == folder
+    with pytest.raises(HTTPException):
+        serwer._done("ffffffff")
+
+
+def test_unknown_pack_page_goes_back_to_the_list(monkeypatch, tmp_path):
+    monkeypatch.setattr(serwer, "ADDRESSES", tmp_path / "adresy.json")
+    monkeypatch.setattr(serwer, "JOBS", {})
+    for page in (serwer.skos_page, serwer.play_page):
+        answer = page("ffffffff")
+        assert answer.status_code == 307 and answer.headers["location"] == "/"

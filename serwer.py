@@ -19,7 +19,7 @@ from urllib.parse import urlsplit
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, Query, UploadFile
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel
 from starlette.background import BackgroundTask
 
@@ -27,6 +27,7 @@ from paczka import cechy, potok, rolka, skos
 
 ROOT = Path(__file__).resolve().parent
 UPLOADS = potok.WORK / "wgrane"
+ADDRESSES = potok.WORK / "adresy.json"  # numer zadania -> folder paczki, dla stron otwartych przed restartem
 PORT = int(os.environ.get("PACZKA_PORT", "8960"))
 AUDIO_EXT = {".wav", ".mp3", ".m4a", ".aac", ".flac", ".ogg", ".opus", ".aif", ".aiff",
              ".mp4", ".mov", ".webm", ".mkv", ".qta", ".wma"}
@@ -82,10 +83,36 @@ def worker() -> None:
             job.result = potok.build(job.source, report, title_override=job.label if job.label != job.source else "")
             job.state, job.message, job.fraction = "gotowe", "Gotowe", 1.0
             job.label = job.result["title"]
+            remember(jid, job.result["folder"])
         except Exception as exc:  # błąd pokazujemy w oknie, szczegóły w terminalu
             traceback.print_exc()
             job.state, job.error = "błąd", str(exc) or exc.__class__.__name__
             job.message = "Nie udało się"
+
+
+def folder_id(folder: str) -> str:
+    """Pod tym numerem paczka wraca na listę po ponownym uruchomieniu serwera."""
+    return hashlib.sha1(folder.encode()).hexdigest()[:8]
+
+
+def _addresses() -> dict[str, str]:
+    try:
+        return json.loads(ADDRESSES.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def remember(jid: str, folder: str) -> None:
+    try:
+        ADDRESSES.parent.mkdir(parents=True, exist_ok=True)
+        ADDRESSES.write_text(json.dumps({**_addresses(), jid: folder}, ensure_ascii=False), encoding="utf-8")
+    except OSError:  # paczka jest gotowa, przepadnie najwyżej stary adres
+        traceback.print_exc()
+
+
+def _find(jid: str) -> Job | None:
+    folder = "" if jid in JOBS else _addresses().get(jid, "")
+    return JOBS.get(folder_id(folder) if folder else jid)
 
 
 def _public(job: Job) -> dict:
@@ -123,7 +150,8 @@ def _own_page(url: str) -> str | None:
     if f"{parts.scheme}://{parts.netloc}".lower() not in OWN_ORIGINS:
         return None
     m = re.fullmatch(r"/(?:skos|graj)/([0-9a-z]+)", parts.path)
-    if m and m[1] in JOBS and JOBS[m[1]].result:
+    job = _find(m[1]) if m else None
+    if job and job.result:
         return parts.path
     raise HTTPException(400, "To adres samej PACZKI. Wklej link do piosenki, np. z YouTube'a, albo wrzuć plik.")
 
@@ -162,10 +190,18 @@ def jobs() -> list[dict]:
 
 
 def _done(jid: str) -> Job:
-    job = JOBS.get(jid)
+    job = _find(jid)
     if not job or not job.result:
         raise HTTPException(404, "Nie ma takiej paczki")
     return job
+
+
+def _page(jid: str, name: str) -> Response:
+    """Ekran paczki. Gdy paczki już nie ma, wracamy na listę zamiast pokazywać surowy błąd."""
+    job = _find(jid)
+    if not job or not job.result:
+        return RedirectResponse("/")
+    return HTMLResponse((ROOT / "web" / name).read_text(encoding="utf-8"))
 
 
 @app.get("/api/probka/{jid}/{rel:path}")
@@ -196,16 +232,14 @@ def sound_features(jid: str) -> dict:
     return cechy.pack_features(Path(res["folder"]), res.get("files", []), ROOT / "robocze" / "cechy")
 
 
-@app.get("/graj/{jid}", response_class=HTMLResponse)
-def play_page(jid: str) -> str:
-    _done(jid)
-    return (ROOT / "web" / "graj.html").read_text(encoding="utf-8")
+@app.get("/graj/{jid}")
+def play_page(jid: str) -> Response:
+    return _page(jid, "graj.html")
 
 
-@app.get("/skos/{jid}", response_class=HTMLResponse)
-def skos_page(jid: str) -> str:
-    _done(jid)
-    return (ROOT / "web" / "skos.html").read_text(encoding="utf-8")
+@app.get("/skos/{jid}")
+def skos_page(jid: str) -> Response:
+    return _page(jid, "skos.html")
 
 
 @app.get("/api/skos/{jid}")
@@ -267,7 +301,7 @@ def load_history() -> None:
         info.update(folder=str(folder), zip=str(folder.with_name(folder.name + ".zip")))
         info.setdefault("seconds", 0)
         info.setdefault("duration", max((f["at"] + f["seconds"] for f in info["files"]), default=1))
-        jid = hashlib.sha1(str(folder).encode()).hexdigest()[:8]
+        jid = folder_id(str(folder))
         JOBS[jid] = Job(id=jid, source=info.get("source", ""), label=info["title"], state="gotowe",
                         message="Gotowe", fraction=1.0, created=meta.stat().st_mtime, result=info)
 
