@@ -23,6 +23,7 @@ export const MARGIN = 28; // tyle płótno wystaje poza pady, żeby klocki miał
 const SIDE = 0.075; // margines fali w padzie, część szerokości
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
+const density = () => Math.min(2, devicePixelRatio || 1);
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const pop = (x) => (x >= 1 ? 1 : 1 + 2.2 * (x - 1) ** 3 + 1.2 * (x - 1) ** 2); // wejście z odbiciem
 
@@ -99,7 +100,7 @@ export class Field {
   measure() {
     const { box, canvas } = this;
     const base = box.getBoundingClientRect();
-    this.scale = Math.min(2, devicePixelRatio || 1);
+    this.scale = density();
     this.w = base.width + 2 * MARGIN;
     this.h = base.height + 2 * MARGIN;
     const [w, h] = [this.w, this.h].map((v) => Math.round(v * this.scale));
@@ -183,6 +184,7 @@ export class Field {
   // live: { rows: [{ env, hits, pos, power } | null], speed, kick, lift } albo null, gdy cisza.
   // Zwraca, czy coś się jeszcze rusza.
   draw(time, live) {
+    if (this.scale !== density()) this.measure(); // okno trafiło na inny ekran
     const dt = clamp(time - this.time, 0, 0.05);
     this.time = time;
     this.born ??= time;
