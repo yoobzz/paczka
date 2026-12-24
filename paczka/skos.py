@@ -47,7 +47,13 @@ def _stems(pack):
     return stems
 
 
-def _windows(pack, duration, count):
+def bars_for(guest, base):
+    """Ile taktów gościa zagrać w dwóch taktach bazy. Dzięki temu 149 i 86 BPM spotykają się
+    w połowie tempa i żadnej piosenki nie trzeba rozciągać prawie dwa razy."""
+    return min((2, 4, 1), key=lambda bars: abs(np.log2(tempo(guest) * 2 / bars / tempo(base))))
+
+
+def _windows(pack, duration, count, bars=2):
     """Stare paczki nie mają siatki. W nich początki pętli wskazują pierwszy beat."""
     bar = 240 / tempo(pack)
     grid = pack.get("downbeats", [])
@@ -56,9 +62,9 @@ def _windows(pack, duration, count):
         starts = np.arange(starts[0] % bar if starts else 0, duration, bar)
     windows = []
     for i, t in enumerate(starts):
-        length = 2 * bar
-        if not pack.get("steady") and i + 2 < len(grid):
-            actual = grid[i + 2] - t
+        length = bars * bar
+        if not pack.get("steady") and i + bars < len(grid):
+            actual = grid[i + bars] - t
             if abs(actual - length) < 0.18 * length:
                 length = actual
         if t >= 0 and t + length <= duration + 0.005:
@@ -96,7 +102,8 @@ def _select(stems, windows, count):
         chosen.append(best)
     if not chosen:
         raise ValueError("Nie znalazłem słyszalnego fragmentu.")
-    return [(windows[i], [part for part, ok in zip(stems, audible[i]) if ok]) for i in sorted(chosen)]
+    return [(windows[i], {part: float(level) for part, level, ok in zip(stems, relative[i], audible[i]) if ok})
+            for i in sorted(chosen)]
 
 
 def _fit(audio, frames, shift):
@@ -131,26 +138,62 @@ def _fit(audio, frames, shift):
     return fade(audio[:frames], .002, .005)
 
 
-def build(first, other=None):
-    """Kolejność PCM określają kolejne kolumny i ich listy instrumentów."""
-    bpm = tempo(first)
-    frames = round(SR * 480 / bpm)
-    columns, chunks = [], []
-    shift = transpose(other.get("key"), first.get("key")) if other else 0
-    sources = [(first, 3), (other, 2)] if other else [(first, 5)]
-    for index, (pack, count) in enumerate(sources):
-        stems = _stems(pack)
-        duration = min(sf.info(path).duration for path in stems.values())
-        windows = _windows(pack, duration, count)
-        for (start, length), parts in _select(stems, windows, count):
-            columns.append({"at": round(start, 2), "source": index, "parts": parts})
-            for part in parts:
-                audio, _ = sf.read(stems[part], start=round(start * SR), frames=round(length * SR),
-                                   dtype="float32", always_2d=True)
-                if audio.shape[1] == 1:
-                    audio = np.repeat(audio, 2, axis=1)
-                sound = _fit(audio, frames, shift if index and part != "Drums" else 0)
-                rms = float(np.sqrt(np.mean(sound ** 2)))
-                gain = min(.085 / max(rms, 1e-6), .8 / max(float(abs(sound).max()), 1e-6), 12)
-                chunks.append((sound * gain * 32767).astype("<i2").tobytes())
-    return {"columns": columns, "frames": frames, "rate": SR, "shift": shift}, b"".join(chunks)
+def _notes(sound):
+    """Które dźwięki skali słychać w kolejnych połowach taktu: 4 razy 12 cyfr od 0 do 9."""
+    step, size = 8, 2048
+    low = sound[:len(sound) // step * step].reshape(-1, step, 2).mean(axis=1)
+    at = np.arange(0, len(low) - size + 1, size // 2)
+    frames = np.stack([low[i:i + size] for i in at]) * np.hanning(size)[None, :, None]
+    power = np.sqrt((abs(np.fft.rfft(frames, axis=1)) ** 2).sum(axis=2))
+    freq = np.fft.rfftfreq(size, step / SR)
+    # Liczą się same wierzchołki widma, bo ich boki rozlewają się na sąsiednie dźwięki.
+    peaks = np.zeros_like(power)
+    middle = power[:, 1:-1]
+    peaks[:, 1:-1] = middle * ((middle > power[:, :-2]) & (middle >= power[:, 2:]))
+    band = (freq > 75) & (freq < 1400)
+    tone = np.round(69 + 12 * np.log2(freq[band] / 440)).astype(int) % 12
+    quarter = np.minimum(3, (at + size / 2) * 4 // len(low)).astype(int)
+    out = np.zeros((4, 12))
+    for row, q in zip(peaks[:, band], quarter):
+        out[q] += np.bincount(tone, row, 12)
+    out /= np.maximum(out.max(axis=1, keepdims=True), 1e-3)
+    return "".join(str(int(v)) for v in np.round(9 * out).ravel())
+
+
+def _clips(pack, count, base):
+    """Do `count` miejsc piosenki w tempie i tonacji `base`: kolejno (start, instrument, głośność, dźwięk)."""
+    stems = _stems(pack)
+    frames = round(SR * 480 / tempo(base))
+    shift = transpose(pack.get("key"), base.get("key"))
+    duration = min(sf.info(path).duration for path in stems.values())
+    windows = _windows(pack, duration, count, bars_for(pack, base))
+    for (start, length), parts in _select(stems, windows, count):
+        for part, level in parts.items():
+            audio, _ = sf.read(stems[part], start=round(start * SR), frames=round(length * SR),
+                               dtype="float32", always_2d=True)
+            if audio.shape[1] == 1:
+                audio = np.repeat(audio, 2, axis=1)
+            sound = _fit(audio, frames, shift if part != "Drums" else 0)
+            rms = float(np.sqrt(np.mean(sound ** 2)))
+            gain = min(.085 / max(rms, 1e-6), .8 / max(float(abs(sound).max()), 1e-6), 12)
+            yield round(start, 2), part, level, sound * gain
+
+
+def build(first, other=None, base=None, count=5):
+    """Pady piosenki `first`. Z `base` w tempie i tonacji tamtej piosenki.
+    Kolejność PCM określają kolejne kolumny i ich listy instrumentów."""
+    base = base or first
+    columns, levels, notes, chunks = [], [], [], []
+    for source, (pack, n) in enumerate([(first, 3), (other, 2)] if other else [(first, count)]):
+        last = None
+        for start, part, level, sound in _clips(pack, n, base):
+            if start != last:
+                columns.append({"at": start, "source": source, "parts": []})
+                last = start
+            columns[-1]["parts"].append(part)
+            levels.append(round(level, 2))
+            notes.append("" if part == "Drums" else _notes(sound))
+            chunks.append((sound * 32767).astype("<i2").tobytes())
+    guest = other or first
+    return {"columns": columns, "frames": round(SR * 480 / tempo(base)), "rate": SR,
+            "shift": transpose(guest.get("key"), base.get("key")), "levels": levels, "notes": notes}, b"".join(chunks)

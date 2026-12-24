@@ -18,7 +18,6 @@ import {
 
 const WHITE = '#ffffff';
 const INK = '#17151c';
-const REST = '#c9c6d2'; // wyciszony klocek
 const RED = '#ff3b5c'; // rząd, w którym nagrywasz
 export const MARGIN = 28; // tyle płótno wystaje poza pady, żeby klocki miały gdzie odskoczyć
 const SIDE = 0.075; // margines fali w padzie, część szerokości
@@ -59,6 +58,7 @@ export class Field {
       color,
       beat,
       pale: blend(color, WHITE, 0.13),
+      ready: blend(color, WHITE, 0.34), // wybrany pad wyłączonego rzędu
       shades: [0.46, 0.62, 0.8, 1].map((part) => blend(color, WHITE, part)),
       pads: [],
       at: null,
@@ -134,7 +134,7 @@ export class Field {
       row.at = next?.c ?? null;
       row.open.to = muted[r] ? 0 : 1;
       row.arm.to = take === r ? 1 : 0;
-      row.dim.to = take !== null && take !== r ? 0.22 : locks[r] ? 0.4 : muted[r] ? 0.5 : 1;
+      row.dim.to = take !== null && take !== r ? 0.22 : locks[r] ? 0.4 : 1;
       if (calm.matches) for (const s of [row.open, row.arm, row.dim]) Object.assign(s, { value: s.to, speed: 0 });
     });
     this.wake();
@@ -301,7 +301,7 @@ export class Field {
       const solid = g.globalAlpha;
       g.beginPath();
       g.roundRect(x + (w * (1 - size)) / 2, y + (h * (1 - size)) / 2, w * size, h * size, radius(pad));
-      g.fillStyle = row.pale;
+      g.fillStyle = pad.c === row.at && !row.open.to ? row.ready : row.pale;
       g.globalAlpha = solid * (1 - arm);
       g.fill();
       if (arm) {
@@ -338,8 +338,8 @@ export class Field {
     const pad = row.pads.find((p) => p.c === row.at);
     if (!pad || pad.w < 4) return;
     const born = calm.matches ? 1 : pop(clamp((this.time - this.born - 0.16 - 0.06 * r) / 0.45));
-    if (born <= 0) return;
     const open = clamp(row.open.value, 0, 1.15);
+    if (born <= 0 || open < 0.02) return;
     const w = pad.w + row.dw.value;
     const h = pad.h;
     const level = row.level * clamp(open);
@@ -355,12 +355,12 @@ export class Field {
       g.translate(pad.x + w / 2 + row.dx.value + shake + 14 * kick, pad.y + h / 2 - 0.13 * h * up + 0.1 * h * slow);
       g.rotate(-0.035 * up);
       g.scale(size * (1 + rush), size * (1 - 0.55 * rush) * (1 - 0.3 * slow));
-      const tall = h * Math.max(0.075, open);
-      g.fillStyle = open >= 1 && !slow ? row.color : blend(row.color, REST, clamp(open) * (1 - 0.45 * slow));
+      const tall = h * open;
+      g.fillStyle = slow ? blend(row.color, WHITE, 1 - 0.45 * slow) : row.color;
       g.beginPath();
       g.roundRect(-w / 2, -tall / 2, w, tall, Math.min(tall / 2, radius(pad)));
       g.fill();
-      if (open > 0.05) this.drawWave(g, row, pad, w, open, level);
+      this.drawWave(g, row, pad, w, open, level);
     });
   }
 

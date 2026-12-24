@@ -10,7 +10,7 @@ import { EN, GENERAL } from './jezyk-en.js';
 import { EN_GRAJ } from './jezyk-en-graj.js';
 
 const KEY = 'paczka-jezyk';
-const ATTRIBUTES = ['title', 'aria-label', 'placeholder'];
+const ATTRIBUTES = ['title', 'aria-label', 'placeholder', 'data-name', 'data-tip'];
 const SKIP = 'script, style, [translate="no"]';
 
 // Wybór z pierwszego wejścia zostaje na stałe, dopóki ktoś nie kliknie przełącznika.
@@ -137,7 +137,7 @@ function translate(root) {
   if (root.nodeType === Node.TEXT_NODE) return translateText(root);
   if (root.nodeType !== Node.ELEMENT_NODE) return;
   translateAttributes(root);
-  root.querySelectorAll('[title], [aria-label], [placeholder]').forEach(translateAttributes);
+  root.querySelectorAll(ATTRIBUTES.map((name) => `[${name}]`).join()).forEach(translateAttributes);
   (root.matches('p') ? [root] : root.querySelectorAll('p')).forEach(translateParagraph);
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   while (walker.nextNode()) translateText(walker.currentNode);

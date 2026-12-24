@@ -21,6 +21,9 @@ import {
   withLoopKeys,
   isArrow,
   withEffectKeys,
+  withToolKeys,
+  silence,
+  remembered,
 } from '../web/skos-logika.js';
 import { EFFECTS } from '../web/efekty-logika.js';
 import { Tape } from '../web/magnetofon.js';
@@ -58,6 +61,39 @@ test('Na skos: pion, kłódki, wyciszenia i losowanie', () => {
   selectColumn(mix, rows, 2);
   assert.deepEqual(mix.muted, [false, false, false]);
   assert.ok(valid(mix, rows));
+});
+test('Start w ciszy: wszystko wyłączone, a ostatni układ czeka pod „Cofnij”', () => {
+  const mix = { ...makeMix(rows), locks: [true, false, false], dna: 2 };
+  const quiet = silence(mix);
+  assert.deepEqual(quiet, { ...mix, muted: [true, true, true] });
+  assert.deepEqual(mix.muted, [false, false, false], 'oryginał bez zmian');
+  // Zapis pamięta ostatni układ, w którym coś grało, także po kilku otwarciach w ciszy.
+  const first = remembered([mix, quiet], undefined);
+  assert.deepEqual(first, [[false, false, false], null]);
+  assert.deepEqual(remembered([quiet, quiet], first), first);
+  const one = { ...mix, muted: [true, false, true] };
+  assert.deepEqual(remembered([one, mix], first), [[true, false, true], [false, false, false]]);
+  assert.deepEqual(remembered([quiet, quiet], [[true], 'x']), [null, null], 'zepsuty zapis');
+});
+test('Mieszanie w ciszy włącza po jednym rzędzie na instrument i omija kłódki', () => {
+  const two = [...rows, ...rows]; // dwie piosenki, te same instrumenty
+  const parts = ['Bębny', 'Bas', 'Wokal', 'Bębny', 'Bas', 'Wokal'];
+  for (const pick of [0, 0.99]) {
+    const mix = silence(makeMix(two));
+    shuffle(mix, two, () => pick, parts);
+    const on = parts.filter((_, r) => !mix.muted[r]);
+    assert.deepEqual([...on].sort(), ['Bas', 'Bębny', 'Wokal']);
+    assert.equal(mix.muted[0], pick > 0);
+    assert.ok(valid(mix, two));
+  }
+  const locked = { ...silence(makeMix(rows)), locks: [true, false, false] };
+  shuffle(locked, rows, () => 0, ['Bębny', 'Bas', 'Wokal']);
+  assert.deepEqual(locked.muted, [true, false, false]);
+  // Gdy coś już gra, mieszanie zmienia tylko to, co gra.
+  const playing = { ...makeMix(rows), muted: [false, true, true] };
+  shuffle(playing, rows, () => 0, ['Bębny', 'Bas', 'Wokal']);
+  assert.deepEqual(playing.muted, [false, true, true]);
+  assert.deepEqual(playing.picks, [1, 1, 2]);
 });
 test('DNA nie zmienia długości pętli i nie modyfikuje źródła', () => {
   const input = Float32Array.from({ length: 209583 }, (_, i) => Math.sin(i * 0.15));
@@ -231,11 +267,13 @@ test('Efekty dostają strzałki raz, bez ruszania własnych ustawień', () => {
 test('Loop i nowe kafelki dostają wolne klawisze, także przy sześciu rzędach', () => {
   const full = Array.from({ length: 6 }, () => [1, 1, 1, 1, 1, { hits: [[0, 0]] }]);
   const keys = withLoopKeys(defaultKeys(full, 5), full, 5);
-  assert.equal(new Set(Object.values(keys)).size, 42);
-  for (let r = 0; r < 6; r++) {
-    assert.ok(Object.values(keys).includes('loop-' + r));
-    assert.ok(Object.values(keys).includes('pad-' + r + '-5'));
-  }
+  for (let r = 0; r < 6; r++) assert.ok(Object.values(keys).includes('loop-' + r));
+  assert.equal(new Set(Object.values(keys)).size, 38, 'pady, nagrywanie i tyle pętli, ile zostało klawiszy');
+  const five = full.slice(0, 5);
+  const enough = withLoopKeys(defaultKeys(five, 5), five, 5);
+  for (let r = 0; r < 5; r++) assert.ok(Object.values(enough).includes('pad-' + r + '-5'));
+  assert.equal(freeKey(keys, 0), undefined, 'gdy klawiszy zabraknie, nie ma fałszywej litery');
+  assert.equal(freeKey({}, 9), '6', 'rząd spoza układu dostaje pierwszy wolny');
   for (const key of Object.keys(keys)) assert.equal(shortcut({ key }), key);
   const custom = { K: 'pad-0-5', L: 'loop-0', 6: 'shuffle' };
   const restored = withLoopKeys(custom, full, 5);
@@ -245,6 +283,17 @@ test('Loop i nowe kafelki dostają wolne klawisze, także przy sześciu rzędach
   assert.equal(new Set(Object.values(restored)).size, Object.keys(restored).length);
   const next = freeKey(restored, 0);
   assert.ok(next && !Object.hasOwn(restored, next));
+});
+
+test('Narzędzia mają swoje klawisze i nie zabierają ich pętlom', () => {
+  const tools = withToolKeys({ Q: 'pad-1-0' });
+  assert.deepEqual(tools, { Q: 'pad-1-0', '[': 'a', ']': 'b', ';': 'auto', "'": 'shuffle' });
+  for (const letter of Object.keys(tools)) assert.equal(shortcut({ key: letter }), letter);
+  assert.equal(shortcut({ key: '"', code: 'Quote', shiftKey: true }), "'");
+  const own = withToolKeys({ '[': 'pad-4-5', H: 'auto' });
+  assert.deepEqual(own, { '[': 'pad-4-5', H: 'auto', ']': 'b', "'": 'shuffle' });
+  const full = Array.from({ length: 6 }, () => [1, 1, 1, 1, 1, 1, 1]);
+  assert.ok(!Object.keys(withLoopKeys(defaultKeys(full, 5), full, 5)).some((k) => "[];',./".includes(k)));
 });
 
 test('Zmiana tempa zachowuje położenie w pętli również po wielu obrotach', () => {

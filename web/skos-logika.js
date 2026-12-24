@@ -20,7 +20,25 @@ export function selectColumn(mix, rows, col) {
   });
 }
 
-export function shuffle(mix, rows, random = Math.random) {
+// Ekran otwiera się w ciszy. Wybrane pady zostają, żeby było co włączyć.
+export const silence = (mix) => ({ ...mix, muted: mix.muted.map(() => true) });
+
+// Co grało ostatnio w każdym miksie: do zapisu, bo ciche otwarcie nie może tego skasować.
+export const remembered = (mixes, before) =>
+  mixes.map(({ muted }, i) => {
+    if (!muted.every(Boolean)) return muted;
+    const old = before?.[i];
+    return Array.isArray(old) && old.length === muted.length ? old : null;
+  });
+
+// `parts` to instrumenty rzędów. W ciszy zaczyna grać po jednym rzędzie na instrument,
+// więc z dwóch piosenek nie zagrają naraz dwa basy ani dwa wokale.
+export function shuffle(mix, rows, random = Math.random, parts = rows.map((_, r) => r)) {
+  if (mix.muted.every(Boolean))
+    for (const part of new Set(parts)) {
+      const same = parts.map((_, r) => r).filter((r) => parts[r] === part && !mix.locks[r]);
+      if (same.length) mix.muted[same[Math.floor(random() * same.length)]] = false;
+    }
   rows.forEach((row, i) => {
     if (mix.locks[i] || mix.muted[i]) return;
     const options = row.map((_, c) => c).filter((c) => row[c] && c !== mix.picks[i]);
@@ -152,8 +170,12 @@ const symbols = {
   Comma: ',',
   Period: '.',
   Slash: '/',
+  Quote: "'",
 };
-const available = '67890YUIOPHJKLMN12345QWERTASDFGZXCVB' + Object.values(symbols).join('');
+const known = '67890YUIOPHJKLMN12345QWERTASDFGZXCVB' + Object.values(symbols).join('');
+// Pętle dostają same litery, cyfry, minus i równa się. Reszta znaków należy do narzędzi.
+const available = '67890YUIOPHJKLMN12345QWERTASDFGZXCVB-=';
+const tools = { a: '[', b: ']', auto: ';', shuffle: "'" };
 // Strzałki trzymają efekty, więc nowe pętle ich nie dostają.
 const arrows = { ArrowLeft: '←', ArrowDown: '↓', ArrowUp: '↑', ArrowRight: '→' };
 export const isArrow = (letter) => Object.values(arrows).includes(letter);
@@ -163,12 +185,12 @@ export function shortcut({ key, code, shiftKey }) {
   if (shiftKey && /^Digit[0-9]$/.test(code)) return code.at(-1);
   if (shiftKey && Object.hasOwn(symbols, code)) return symbols[code];
   const letter = key.toUpperCase();
-  return letter.length === 1 && available.includes(letter) ? letter : null;
+  return letter.length === 1 && known.includes(letter) ? letter : null;
 }
 
 export function freeKey(keys, r, record = false) {
-  const preferred = record ? '0PLM-='[r] : ['6789', 'YUIO', 'HJK', 'N', '-=', '[]'][r];
-  return [...(preferred + available)].find((k) => !Object.hasOwn(keys, k));
+  const preferred = record ? '0PLM-='[r] : ['6789', 'YUIO', 'HJK', 'N', '-='][r];
+  return [...((preferred ?? '') + available)].find((k) => !Object.hasOwn(keys, k));
 }
 
 // Przy wczytywaniu starszego miksu zachowaj własne przypisania.
@@ -188,13 +210,16 @@ export function withLoopKeys(keys, rows, count) {
   return next;
 }
 
-// Efekty dostają strzałki, o ile nie robią one już czegoś innego.
-export function withEffectKeys(keys, effects) {
+// Dopisz stałe klawisze, o ile nie robią już czegoś innego.
+function withKeys(keys, wanted) {
   const next = { ...keys };
-  for (const { id, key } of effects)
-    if (!Object.hasOwn(next, key) && !Object.values(next).includes('fx-' + id)) next[key] = 'fx-' + id;
+  for (const [action, key] of wanted)
+    if (!Object.hasOwn(next, key) && !Object.values(next).includes(action)) next[key] = action;
   return next;
 }
+// Efekty dostają strzałki, a miksy A i B, Auto i mieszanie znaki obok Entera.
+export const withEffectKeys = (keys, effects) => withKeys(keys, effects.map(({ id, key }) => ['fx-' + id, key]));
+export const withToolKeys = (keys) => withKeys(keys, Object.entries(tools));
 
 // Dwa takty pozostają w tej samej fazie także po zmianie tempa utworu bazowego.
 export function loopOffset(time, started, oldDuration, newDuration) {

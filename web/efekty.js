@@ -116,8 +116,9 @@ export class Effects {
     box.insertAdjacentHTML(
       'beforeend',
       EFFECTS.map(
-        ({ id, name }) =>
-          `<button data-fx="${id}" data-binding="fx-${id}" aria-pressed="false" aria-label="${name}">` +
+        ({ id, name, tip }) =>
+          `<button data-fx="${id}" data-binding="fx-${id}" aria-pressed="false" ` +
+          `aria-label="${name}" data-name="${name}" data-tip="Trzymaj. ${tip}">` +
           `${icon(id)}</button>`,
       ).join(''),
     );

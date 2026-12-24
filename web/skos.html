@@ -7,13 +7,14 @@
     <title>Paczka — Na skos</title>
     <script type="module" src="/web/jezyk.js" blocking="render"></script>
     <style>
-      /* Biało, bez ramek, cieni i gradientów. Kolor ma tylko to, co gra. */
+      /* Biało, bez ramek, cieni i gradientów. Pełny kolor ma tylko to, co gra. */
       :root {
         color-scheme: light;
         --ink: #17151c;
         --soft: #f4f2f8;
-        --quiet: #a5a1b0;
+        --grey: #6f6a80;
         --faint: #d6d3df;
+        --key: #e9e4f6;
         --lav: #b79cff;
         --deep: #6f4fb0;
         --red: #ff3b5c;
@@ -124,32 +125,54 @@
         stroke: none;
         transition: transform 0.35s var(--bounce);
       }
+      .sources {
+        display: flex;
+        gap: 22px;
+        min-width: 0;
+      }
       .source {
         position: relative;
-        width: var(--disc);
-        height: var(--disc);
-        border-radius: 50%;
-        transition: transform 0.35s var(--bounce);
-      }
-      .source:active {
-        transform: scale(0.92);
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        min-width: 0;
+        border-radius: 27px;
       }
       .source:focus-within:has(:focus-visible) {
         outline: 3px solid var(--ink);
         outline-offset: 2px;
       }
-      .sources {
-        display: flex;
-        gap: 8px;
+      .about {
+        min-width: 0;
+        max-width: 190px;
+        line-height: 1.25;
+        white-space: nowrap;
+      }
+      .song {
+        margin: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        font-size: 14px;
+        font-weight: 700;
+      }
+      .stats {
+        font-size: 12px;
+        color: var(--grey);
       }
       .art {
-        width: 100%;
-        height: 100%;
+        position: relative;
+        flex: none;
+        width: var(--disc);
+        height: var(--disc);
         border-radius: 50%;
         overflow: hidden;
         display: grid;
         place-items: center;
         will-change: transform;
+        transition: scale 0.35s var(--bounce);
+      }
+      .source:active .art {
+        scale: 0.92;
       }
       .art svg {
         width: 100%;
@@ -186,12 +209,14 @@
         font: inherit;
       }
       .source[aria-busy='true'] {
+        opacity: 0.45;
+      }
+      .source[aria-busy='true'] .art {
         animation: waiting 0.6s ease-in-out infinite alternate;
       }
       @keyframes waiting {
         to {
-          transform: scale(0.72);
-          opacity: 0.55;
+          scale: 0.72;
         }
       }
       #spot {
@@ -205,11 +230,27 @@
         max-width: 100%;
         margin: 0;
       }
-      #name {
+      #name,
+      #lead {
         display: flex;
         align-items: center;
         gap: 9px;
+        color: var(--grey);
+        font-size: 14px;
+      }
+      #name b {
+        color: var(--ink);
+        font-size: 15px;
         font-weight: 600;
+      }
+      #lead,
+      #name.on ~ #lead {
+        visibility: hidden;
+      }
+      .help #lead {
+        visibility: visible;
+      }
+      #name {
         opacity: 0;
         transform: translateY(5px);
         transition:
@@ -219,17 +260,26 @@
         overflow: hidden;
         white-space: nowrap;
       }
-      #name span {
+      #name > :is(b, span) {
         overflow: hidden;
         text-overflow: ellipsis;
+      }
+      #name b {
+        flex: none;
+        max-width: 100%;
       }
       #name.on {
         opacity: 1;
         transform: none;
       }
       /* Komunikat i pasek nagrywania stoją w tym samym miejscu, więc nazwa im ustępuje. */
-      #spot:has(.loud, .pill:not([hidden])) #name {
+      #spot:has(.loud, .pill:not([hidden])) :is(#name, #lead) {
         visibility: hidden;
+      }
+      /* Przy nagrywaniu najważniejszy jest krzyżyk, który je anuluje. */
+      #spot:has(.pill:not([hidden])) #hint {
+        opacity: 0;
+        pointer-events: none;
       }
       kbd {
         font:
@@ -298,6 +348,7 @@
         }
       }
       #more {
+        display: none;
         width: 48px;
         height: 48px;
         border-radius: 50%;
@@ -305,16 +356,40 @@
       #more path {
         stroke-width: 3.4;
       }
-      #more[aria-expanded='true'] {
-        background: var(--soft);
+      #menu {
+        display: flex;
+        gap: 2px;
       }
-      /* Pasek postępu rolki obiega menu. */
-      #more::before {
+      #menu > *,
+      #help {
+        position: relative;
+        display: grid;
+        place-items: center;
+        align-content: center;
+        gap: 3px;
+        min-width: 46px;
+        height: 50px;
+        border-radius: 16px;
+      }
+      #menu span {
+        display: none;
+      }
+      #menu svg,
+      #help svg {
+        width: 23px;
+        height: 23px;
+      }
+      #help[aria-pressed='true'] {
+        background: var(--ink);
+        color: #fff;
+      }
+      /* Pasek postępu rolki. */
+      #reel::after {
         content: '';
         position: absolute;
         left: 8px;
         right: 8px;
-        bottom: 6px;
+        bottom: 3px;
         height: 4px;
         border-radius: 2px;
         background: var(--lav);
@@ -322,38 +397,11 @@
         transform-origin: left;
         transition: transform 0.2s;
       }
-      #menu {
-        position: absolute;
-        right: 0;
-        top: calc(100% + 6px);
-        width: 236px;
-        padding: 8px;
-        border-radius: 22px;
-        background: var(--soft);
-        animation: unfold 0.28s var(--bounce);
-        transform-origin: top right;
-      }
       @keyframes unfold {
         from {
           transform: scale(0.8);
           opacity: 0;
         }
-      }
-      #menu > * {
-        display: flex;
-        align-items: center;
-        gap: 14px;
-        width: 100%;
-        min-height: 46px;
-        padding: 0 13px;
-        border-radius: 15px;
-        font-weight: 600;
-        text-align: left;
-      }
-      #menu svg {
-        width: 22px;
-        height: 22px;
-        color: var(--deep);
       }
 
       /* --- środek: pady --- */
@@ -456,39 +504,29 @@
         display: flex;
         align-items: center;
         gap: 2px;
+        container: row / size;
       }
       .mute {
         width: 54px;
         height: min(54px, 100%);
         color: color-mix(in oklab, var(--c) 72%, #000);
-        border-radius: 50%;
-        transition: color 0.15s;
+        border-radius: 17px;
+        transition:
+          background 0.12s,
+          color 0.12s;
       }
       .mute svg {
-        width: 32px;
-        height: 32px;
+        width: 31px;
+        height: 31px;
         transition: transform 0.3s var(--bounce);
       }
       .mute:disabled {
         opacity: 1; /* nagrywany rząd jest teraz najważniejszy */
       }
-      /* Wyciszony: przekreślony na skos. */
-      .mute::before {
-        content: '';
-        position: absolute;
-        z-index: 1;
-        width: 42px;
-        height: 3px;
-        border-radius: 2px;
-        background: var(--ink);
-        transform: rotate(45deg) scaleX(0);
-        transition: transform 0.25s var(--bounce);
-      }
+      /* Świeci to, co gra. */
       .mute[aria-pressed='true'] {
-        color: var(--faint);
-      }
-      .mute[aria-pressed='true']::before {
-        transform: rotate(45deg);
+        background: var(--c);
+        color: var(--ink);
       }
       .lock {
         width: 34px;
@@ -516,8 +554,7 @@
           opacity: 0;
           transition: opacity 0.15s;
         }
-        .near .lock:not([aria-pressed='true']),
-        .mapping .lock:not([aria-pressed='true']) {
+        :is(.near, .help, .mapping) .lock:not([aria-pressed='true']) {
           opacity: 1;
         }
       }
@@ -660,6 +697,13 @@
         height: 36px;
         stroke: none;
       }
+      .help .map {
+        gap: 0;
+        align-content: center;
+      }
+      .help .map svg {
+        height: 32px;
+      }
       .map circle {
         fill: #d9d6e2;
         transition: transform 0.35s var(--bounce);
@@ -795,45 +839,56 @@
         height: 31px;
       }
 
-      /* --- litery klawiszy: tylko gdy grasz z klawiatury albo zmieniasz skróty --- */
+      /* --- klawisze: przy pomocy zawsze, bez niej tylko gdy grasz z klawiatury --- */
       [data-shortcut]::after {
         content: attr(data-shortcut);
         position: absolute;
         top: 7px;
-        left: 10px;
+        left: 8px;
+        min-width: 19px;
+        padding: 3px 5px;
+        border-radius: 6px;
+        background: #fff;
+        color: var(--ink);
         font:
-          700 13px/1 'Helvetica Neue',
+          700 12px/1.1 'Helvetica Neue',
           Arial,
           sans-serif;
-        color: var(--ink);
+        letter-spacing: 0;
+        text-align: center;
         opacity: 0;
-        transform: translateY(4px);
-        transition:
-          opacity 0.12s,
-          transform 0.25s var(--bounce);
+        transition: opacity 0.12s;
         pointer-events: none;
       }
-      .letters [data-shortcut]::after {
-        opacity: 0.6;
-        transform: none;
+      :is(.letters, .help) [data-shortcut]::after {
+        opacity: 1;
       }
-      :is(.head, .mute, .lock)[data-shortcut]::after {
-        top: 0;
-        left: 2px;
+      /* Na białym tle klawisz musi mieć własne. */
+      :is(.record, .bar button, #menu > *, #help, .head, .mute, .lock)[data-shortcut]::after {
+        top: -5px;
+        left: -3px;
+        background: var(--key);
         font-size: 11px;
       }
-      .record[data-shortcut]::after {
-        inset: auto auto calc(50% + 13px);
-        font-size: 11px;
+      #matrix .record[data-shortcut]::after {
+        inset: auto auto calc(50% + 11px);
       }
-      .right [data-shortcut]::after,
-      #play::after {
-        top: -2px;
-        left: 2px;
+      #help[data-shortcut]::after {
+        top: 37px;
+        left: 14px;
       }
-      #menu [data-shortcut]::after {
-        position: static;
-        margin-left: auto;
+      #play[data-shortcut]::after {
+        inset: auto auto -9px;
+      }
+      .dna kbd {
+        display: none;
+        background: var(--key);
+      }
+      .help .dna kbd {
+        display: block;
+      }
+      .help .dna::before {
+        order: 0;
       }
       .mapping [data-binding] {
         cursor: crosshair;
@@ -842,9 +897,6 @@
         background: var(--ink);
         color: #fff;
         opacity: 1;
-      }
-      .target[data-shortcut]::after {
-        color: inherit;
       }
       .mapping .remove {
         display: none;
@@ -894,93 +946,86 @@
         font-size: 16px;
       }
 
-      /* --- pomoc --- */
-      dialog {
-        width: min(560px, 94vw);
-        max-height: 92dvh;
-        padding: 0;
-        border: 0;
-        border-radius: 28px;
-        color: var(--ink);
-        background: #fff;
-      }
-      dialog::backdrop {
-        background: #17151c66;
-      }
-      dialog p {
-        display: grid;
-        grid-template-columns: 30px 1fr;
-        gap: 16px;
-        align-items: center;
-        margin: 0;
-        padding: 0 28px 13px;
-      }
-      dialog p:first-child {
-        padding-top: 26px;
-      }
-      dialog p svg {
-        color: var(--deep);
-      }
-      /* Efekty wyglądają tu tak samo jak pod padami. */
-      .holds {
-        display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-        gap: 7px;
-        padding: 0 28px 15px;
-      }
-      .holds > span {
-        grid-column: 1 / -1;
-        padding-left: 46px;
-      }
-      .holds kbd {
-        background: #fff;
-      }
-      .holds b {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: center;
-        align-items: center;
-        gap: 3px 6px;
-        padding: 9px 0 7px;
-        border-radius: 14px;
-        background: #f3eeff;
-        font-size: 12.5px;
+      /* --- pomoc: nazwa pod każdym przyciskiem, klawisz w jego rogu --- */
+      .help [data-name]::before {
+        content: attr(data-name);
+        order: 1;
+        font-size: 11px;
         font-weight: 600;
+        line-height: 1.15;
+        letter-spacing: 0;
+        white-space: nowrap;
       }
-      .holds svg {
-        flex: 0 0 24px;
-        margin: 0 30%; /* ikona ma swój wiersz, pod nią nazwa i strzałka */
-        color: var(--deep);
+      .help #menu span {
+        display: block;
+        font-size: 11px;
+        font-weight: 600;
+        line-height: 1.15;
+        letter-spacing: 0;
+        white-space: nowrap;
       }
-      /* Na małym ekranie pomoc się przewija, a przycisk zostaje na dole. */
-      dialog form {
-        position: sticky;
-        bottom: 0;
-        padding: 8px 28px 24px;
-        background: #fff;
+      .help #menu > * {
+        padding: 0 7px;
       }
-      dialog form button {
-        width: 100%;
-        height: 50px;
-        border-radius: 25px;
-        background: var(--ink);
-        color: #fff;
+      .help .mute svg {
+        width: 25px;
+        height: 25px;
       }
-      [data-icon='pads'] path,
-      [data-icon='maps'] path {
-        stroke-width: 4.6;
+      .help .mute {
+        align-content: center;
+        gap: 2px;
       }
-      [data-icon='dot'] i {
-        width: 15px;
-        height: 15px;
-        margin: auto;
-        border-radius: 50%;
-        background: var(--red);
+      /* W niskim rzędzie nazwa zostaje, a ikona się zmniejsza. */
+      @container row (max-height: 46px) {
+        .help .mute {
+          gap: 0;
+          font-size: 0;
+        }
+        .help .mute svg {
+          width: 18px;
+          height: 18px;
+        }
       }
-      [data-icon='line'] i {
-        height: 6px;
-        border-radius: 3px;
-        background: var(--ink);
+      .corner {
+        visibility: hidden;
+        align-self: start;
+        text-align: center;
+      }
+      .help .corner {
+        visibility: visible;
+      }
+      .head b {
+        display: none;
+      }
+      .corner {
+        color: var(--grey);
+        font-size: 11px;
+        font-weight: 600;
+        line-height: 1;
+        white-space: nowrap;
+      }
+      .help .head b {
+        display: block;
+        color: var(--grey);
+        font-size: 11px;
+        font-weight: 600;
+        line-height: 1;
+      }
+      .help .head {
+        grid-auto-flow: row;
+        gap: 5px;
+      }
+      .help #effects button {
+        display: flex;
+        justify-content: center;
+        gap: 9px;
+      }
+      .help #effects button::before {
+        font-size: 13px;
+      }
+      .help #effects button::after {
+        position: static;
+        order: 2;
       }
 
       /* --- mysz: najechanie. Na dotyku zostawałoby po puszczeniu palca. --- */
@@ -988,15 +1033,15 @@
         .logo:hover svg {
           transform: translateY(-3px);
         }
-        .source:hover:not(:active) {
-          transform: scale(1.08);
+        .source:hover:not(:active) .art {
+          scale: 1.07;
         }
         #more:hover,
-        .right button:hover:enabled {
+        #menu > :hover:not(:disabled),
+        #help:hover:not([aria-pressed='true']),
+        .mute:hover:enabled:not([aria-pressed='true']),
+        .right button:hover:enabled:not([aria-pressed='true']) {
           background: var(--soft);
-        }
-        #menu > :hover:not(:disabled) {
-          background: #fff;
         }
         .head:hover:enabled i {
           height: 12px;
@@ -1048,6 +1093,56 @@
         .dna {
           margin-left: 6px;
         }
+        .sources {
+          gap: 8px;
+        }
+        .about {
+          position: absolute;
+          clip-path: inset(50%);
+        }
+      }
+      /* Nie ma miejsca na narzędzia obok siebie, więc chowają się pod trzema kropkami. */
+      @media (max-width: 1000px), (max-height: 520px) {
+        #more {
+          display: grid;
+        }
+        #menu {
+          display: none;
+          position: absolute;
+          right: 0;
+          top: calc(100% + 6px);
+          width: 236px;
+          padding: 8px;
+          border-radius: 22px;
+          background: var(--soft);
+          transform-origin: top right;
+        }
+        #menu.open {
+          display: block;
+          animation: unfold 0.28s var(--bounce);
+        }
+        #menu > * {
+          display: flex;
+          gap: 14px;
+          width: 100%;
+          height: 46px;
+          padding: 0 13px;
+          text-align: left;
+        }
+        #menu > * span,
+        .help #menu > * span {
+          display: block;
+          font-size: 15px;
+        }
+        #menu > [data-shortcut]::after {
+          position: static;
+          margin-left: auto;
+          background: #fff;
+        }
+        #help {
+          min-width: 46px;
+          height: 46px;
+        }
       }
       /* Telefon pionowo i bardzo wąskie okno. */
       @media (max-width: 559px), (max-width: 760px) and (min-height: 521px) {
@@ -1074,19 +1169,6 @@
           width: 27px;
           height: 27px;
         }
-        .mute::before {
-          width: 34px;
-        }
-        .holds {
-          gap: 5px;
-          padding: 0 18px 15px;
-        }
-        .holds > span {
-          padding-left: 56px;
-        }
-        .holds b {
-          font-size: 12px;
-        }
         /* Pętla jest tu wąska: krzyżyk u góry, a środek zostaje do grania. */
         .remove {
           top: 1px;
@@ -1096,6 +1178,18 @@
           width: 42px;
           height: 100%;
           max-height: 32px;
+        }
+        @container row (max-height: 78px) {
+          .help .mute {
+            gap: 0;
+          }
+          .help .mute svg {
+            width: 19px;
+            height: 19px;
+          }
+          .help .mute::before {
+            font-size: 10px;
+          }
         }
         .record svg {
           width: 28px;
@@ -1107,9 +1201,14 @@
         header {
           gap: 10px;
         }
+        #lead {
+          font-size: 13px;
+          line-height: 1.25;
+        }
         #hint.loud,
         .pill {
           position: absolute;
+          z-index: 2; /* nad trzema kropkami, bo tam wypada krzyżyk */
           inset: 0;
           justify-content: center;
           border-radius: 23px;
@@ -1294,9 +1393,6 @@
           width: 25px;
           height: 25px;
         }
-        .mute::before {
-          width: 32px;
-        }
         .lock {
           width: 30px;
         }
@@ -1352,7 +1448,8 @@
         .dna {
           margin: 0;
         }
-        .dna > svg {
+        .dna > svg,
+        .help .dna::before {
           display: none;
         }
         .steps {
@@ -1370,8 +1467,10 @@
       }
       /* Dotyk nie zna najechania, więc usunąć można tę pętlę, która właśnie gra. */
       @media (hover: none) {
-        .keyed {
-          display: none !important; /* bez klawiatury nie ma o czym pisać */
+        /* Bez klawiatury nie ma o czym pisać. Litery wrócą, gdy ktoś zacznie na niej grać. */
+        .keyed,
+        body:not(.letters, .mapping) [data-shortcut]::after {
+          display: none !important;
         }
         .take:has(.pad[aria-pressed='true']) .remove {
           transform: none;
@@ -1400,21 +1499,26 @@
               <path d="M0 8 17 0l17 8-17 8zM0 12l17 8 17-8v6l-17 8L0 18zM0 22l17 8 17-8v3l-17 8L0 25z" /></svg
           ></a>
           <div class="sources">
-            <div class="source">
+            <div class="source" data-tip="Kliknij, żeby zmienić piosenkę.">
               <div class="art" aria-hidden="true"></div>
-              <h1 class="song sr" translate="no"></h1>
-              <span class="stats sr"></span>
+              <div class="about">
+                <h1 class="song" translate="no"></h1>
+                <span class="stats"></span>
+              </div>
               <select id="primary" aria-label="Pierwsza piosenka"></select>
             </div>
-            <div class="source">
+            <div class="source" data-tip="Kliknij, żeby dołożyć drugą piosenkę.">
               <div class="art" aria-hidden="true"></div>
-              <h2 class="song sr" translate="no"></h2>
-              <span class="stats sr"></span>
-              <select id="other" aria-label="Połącz z drugą paczką"></select>
+              <div class="about">
+                <h2 class="song" translate="no"></h2>
+                <span class="stats"></span>
+              </div>
+              <select id="other" aria-label="Druga piosenka"></select>
             </div>
           </div>
           <div id="spot">
             <div id="name" aria-hidden="true"></div>
+            <p id="lead">Klik w pad włącza, drugi klik wyłącza.</p>
             <p id="hint" role="status"></p>
             <div id="recStatus" class="pill" hidden>
               <i></i><span role="status" id="recText"></span><button id="cancel" aria-label="Anuluj"></button>
@@ -1425,15 +1529,16 @@
             </div>
           </div>
           <button id="more" aria-label="Więcej" aria-expanded="false" aria-controls="menu"></button>
-          <div id="menu" hidden>
-            <button id="reel"><span>Zrób rolkę</span></button>
-            <button id="saveLive"><span>Ostatnie 30 s</span></button>
-            <button id="wav"><span>Zapisz WAV</span></button>
-            <button id="keys" aria-pressed="false"><span>Klawisze</span></button>
-            <button id="help"><span>Jak grać?</span></button>
-            <a id="editor"><span>Edytor GRAJ</span></a>
-            <button id="language" data-jezyk><span>English version</span></button>
+          <div id="menu">
+            <button id="saveLive" data-tip="Zapisuje dźwięk z ostatnich 30 sekund grania."><span>Ostatnie 30 s</span></button>
+            <button id="reel" data-tip="Pionowe wideo z ostatnich 30 sekund grania."><span>Rolka</span></button>
+            <button id="wav" data-tip="Zapisuje dwa takty, które teraz grają w kółko."><span>Pętla WAV</span></button>
+            <button id="keys" aria-pressed="false" data-tip="Zmienia klawisze: kliknij przycisk, potem naciśnij klawisz."
+              ><span>Klawisze</span></button>
+            <a id="editor" data-tip="Ta sama piosenka w edytorze GRAJ."><span>GRAJ</span></a>
+            <button id="language" data-jezyk data-tip="Zmienia język na angielski."><span>English</span></button>
           </div>
+          <button id="help" aria-pressed="false" aria-label="Pomoc" data-tip="Pokazuje nazwy i klawisze wszystkich przycisków."></button>
         </header>
         <div class="deck">
           <canvas id="field" aria-hidden="true"></canvas>
@@ -1443,58 +1548,31 @@
         <div class="bar">
           <div class="left">
             <div class="maps">
-              <button id="a" class="map" aria-label="Wersja A"></button>
-              <button id="b" class="map" aria-label="Wersja B"></button>
+              <button id="a" class="map" aria-label="Wersja A" data-name="A" data-tip="Dwa osobne miksy. Przełączaj je w trakcie grania."></button>
+              <button id="b" class="map" aria-label="Wersja B" data-name="B" data-tip="Dwa osobne miksy. Przełączaj je w trakcie grania."></button>
             </div>
-            <div class="dna">
+            <div class="dna" aria-label="DNA" data-name="DNA" data-tip="Tnie i przestawia dźwięki. Im dalej w prawo, tym mocniej.">
+              <kbd class="keyed">,</kbd>
               <div class="steps">
                 <i style="--i: 0"></i><i style="--i: 1"></i><i style="--i: 2"></i><i style="--i: 3"></i
                 ><i style="--i: 4"></i>
                 <input type="range" min="0" max="4" value="0" id="dna" aria-label="DNA" />
               </div>
+              <kbd class="keyed">.</kbd>
             </div>
           </div>
           <div class="transport">
             <div id="beats" aria-hidden="true"></div>
-            <button id="play" aria-label="Graj"></button>
+            <button id="play" aria-label="Graj" data-tip="Włącza i zatrzymuje muzykę."></button>
           </div>
           <div class="right">
-            <button id="auto" aria-label="Auto" aria-pressed="false"></button>
-            <button id="undo" aria-label="Cofnij"></button>
-            <button id="shuffle" aria-label="Pomieszaj"></button>
+            <button id="auto" aria-label="Auto" aria-pressed="false" data-name="Auto" data-tip="Gra samo. Twój pad przejmuje rząd na dwa takty."></button>
+            <button id="undo" aria-label="Cofnij" data-name="Cofnij" data-tip="Cofa ostatnią zmianę."></button>
+            <button id="shuffle" aria-label="Losuj" data-name="Losuj" data-tip="Losuje nowy miks. Rzędy z kłódką zostają."></button>
           </div>
         </div>
       </div>
     </main>
-    <dialog aria-label="Jak grać?">
-      <p data-icon="pads">Rząd to instrument, kolumna to miejsce w piosence. Przeciągaj na skos.</p>
-      <p class="keyed" data-icon="play">Spacja gra i zatrzymuje.</p>
-      <p data-icon="line">Cały ten moment piosenki.</p>
-      <p data-icon="Drums">
-        <span>Wycisza rząd. <span class="keyed">Szybciej: Shift + klawisz.</span></span>
-      </p>
-      <p data-icon="lock">Zostaje przy mieszaniu.</p>
-      <p data-icon="dot">
-        <span>
-          Nagrywa pętlę: graj w tym rzędzie przez dwa takty. Klik zapisuje wcześniej.
-          <span class="keyed">Esc anuluje.</span>
-        </span>
-      </p>
-      <div class="holds">
-        <span>Trzymaj:</span>
-        <b data-icon="back"><span>Od tyłu</span> <kbd class="keyed">←</kbd></b>
-        <b data-icon="tape"><span>Taśma</span> <kbd class="keyed">↓</kbd></b>
-        <b data-icon="lift"><span>Odlot</span> <kbd class="keyed">↑</kbd></b>
-        <b data-icon="stutter"><span>Zacinka</span> <kbd class="keyed">→</kbd></b>
-      </div>
-      <p data-icon="maps">Dwa osobne miksy.</p>
-      <p data-icon="dna">Tnie i przestawia dźwięki.</p>
-      <p data-icon="auto">Gra samo. Twój pad przejmuje rząd na dwa takty.</p>
-      <p data-icon="disc">Zmienia piosenkę albo dokłada drugą.</p>
-      <p data-icon="reel">Ostatnie 30 sekund jako rolka albo dźwięk.</p>
-      <p class="keyed" data-icon="keys">Zmienia skróty: kliknij przycisk, naciśnij klawisz. Backspace usuwa.</p>
-      <form method="dialog"><button>Wracam do gry</button></form>
-    </dialog>
     <script type="module" src="/web/skos.js"></script>
   </body>
 </html>

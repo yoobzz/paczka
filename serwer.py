@@ -17,7 +17,7 @@ from pathlib import Path
 from queue import Queue
 from urllib.parse import urlsplit
 
-from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, Query, UploadFile
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel
@@ -209,11 +209,13 @@ def skos_page(jid: str) -> str:
 
 
 @app.get("/api/skos/{jid}")
-def skos_audio(jid: str, other: str | None = None) -> Response:
-    first = _done(jid).result
-    second = _done(other).result if other and other != jid else None
+def skos_audio(jid: str, other: str | None = None, baza: str | None = None,
+               ile: int = Query(5, ge=1, le=5)) -> Response:
+    """Pady piosenki `jid`. Z `baza` najwyżej `ile` miejsc w tempie i tonacji tamtej piosenki."""
+    first, second, base = (_done(x).result if x and x != skip else None
+                           for x, skip in ((jid, None), (other, jid), (baza, jid)))
     try:
-        info, audio = skos.build(first, second)
+        info, audio = skos.build(first, second, base, ile)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     except (OSError, RuntimeError, subprocess.SubprocessError) as exc:

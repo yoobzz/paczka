@@ -1,7 +1,8 @@
-// EKRAN Na skos bez napisów: ikony, jedno miejsce na słowa, menu, litery klawiszy i miniatury miksów.
+// EKRAN Na skos: ikony, jedno miejsce na słowa, pomoc z nazwami i klawiszami, menu i miniatury miksów.
 // Muzyką zajmuje się skos.js, a falami pole.js.
 
 import { icon } from './ikony.js';
+import { tr } from './jezyk.js';
 
 const $ = (s) => document.querySelector(s);
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -33,7 +34,7 @@ export function drawIcons() {
 export function tap(el) {
   if (calm.matches || !el.animate) return;
   const icons = [...el.querySelectorAll('svg, i')];
-  for (const x of icons.length && !el.matches('#play, #shuffle, .map, #menu *') ? icons : [el])
+  for (const x of icons.length && !el.matches('#play, #shuffle, .map') ? icons : [el])
     x.animate([{ scale: 0.72 }, { scale: 1.16, offset: 0.45 }, { scale: 1 }], { duration: 300, easing: 'ease-out' });
 }
 
@@ -52,6 +53,7 @@ let quiet;
 // Komunikat. Cichy słyszy tylko czytnik ekranu, bo resztę widać. Głośny pokazuje się na chwilę.
 export function say(text, loud = false, stay = false) {
   const hint = $('#hint');
+  if (!loud && text && hint.classList.contains('loud')) return; // ostrzeżenie ma zostać do końca
   clearTimeout(quiet);
   hint.textContent = text;
   hint.classList.toggle('loud', loud && !!text);
@@ -59,7 +61,7 @@ export function say(text, loud = false, stay = false) {
 }
 
 function nameOf(el) {
-  if (!el.matches('.source')) return el.getAttribute('aria-label');
+  if (!el.matches('.source')) return el.getAttribute('aria-label') || el.textContent.trim();
   return [...el.querySelectorAll('.song, .stats')]
     .map((x) => x.textContent)
     .filter(Boolean)
@@ -67,9 +69,9 @@ function nameOf(el) {
 }
 
 let naming, leaving, last;
-function write(text, key) {
+function write(text, key, tip) {
   const add = (tag, textContent) => Object.assign(document.createElement(tag), { textContent, translate: false });
-  $('#name').replaceChildren(add('span', text), ...(key ? [add('kbd', key)] : []));
+  $('#name').replaceChildren(add('b', text), ...(key ? [add('kbd', key)] : []), ...(tip ? [add('span', tip)] : []));
   $('#name').classList.add('on');
 }
 function hide() {
@@ -81,7 +83,7 @@ function hide() {
 // Krótko pokaż, co właśnie wybierasz, np. poziom DNA.
 export function flash(text) {
   hide();
-  write(text);
+  write(tr(text));
   leaving = setTimeout(hide, 1100);
 }
 function show(el, wait) {
@@ -90,15 +92,16 @@ function show(el, wait) {
   last = el;
   naming = setTimeout(() => {
     const text = el.isConnected && nameOf(el);
-    if (text) write(text, el.dataset.shortcut);
+    if (text) write(text, el.dataset.shortcut, helping() && el.dataset.tip);
   }, wait);
 }
 
 // Nazwa tego, czego dotykasz: myszą po chwili, palcem od razu i jeszcze moment po puszczeniu.
+// Przy włączonej pomocy jest też zdanie, co to robi.
 export function showNames() {
   const spot = $('#name');
   let focused = false;
-  const named = (e) => e.target.closest?.('button[aria-label], a[aria-label], .source');
+  const named = (e) => e.target.closest?.('button, header a, .source, .dna');
   document.addEventListener('pointerover', (e) => {
     if (e.pointerType !== 'mouse' || e.buttons) return;
     const el = named(e);
@@ -110,7 +113,7 @@ export function showNames() {
     const el = named(e);
     if (e.pointerType === 'mouse' || !el || el.matches('.pad, #more')) return hide();
     show(el, 0);
-    leaving = setTimeout(hide, 1500);
+    leaving = setTimeout(hide, helping() ? 3500 : 1500);
   });
   document.addEventListener('focusin', (e) => {
     const el = named(e);
@@ -126,17 +129,41 @@ export function showNames() {
   $('#hint').onclick = () => $('#hint').classList.remove('loud');
 }
 
+// --- pomoc --------------------------------------------------------------------------------
+
+const HELP = 'skos-pomoc';
+export const helping = () => document.body.classList.contains('help');
+export function toggleHelp(on = !helping()) {
+  document.body.classList.toggle('help', on);
+  $('#help').setAttribute('aria-pressed', on);
+  if (!on) hide();
+  try {
+    localStorage.setItem(HELP, on ? 1 : 0);
+  } catch {} // bez zapisu pomoc po prostu włączy się znowu
+}
+// Za pierwszym razem nazwy i klawisze widać od razu. Potem tak, jak ktoś zostawił.
+export function bindHelp() {
+  let saved = null;
+  try {
+    saved = localStorage.getItem(HELP);
+  } catch {}
+  toggleHelp(saved !== '0');
+  $('#help').onclick = () => toggleHelp();
+}
+
 // --- menu ------------------------------------------------------------------------------
 
+// Na szerokim ekranie narzędzia stoją obok siebie, a na wąskim chowają się pod trzema kropkami.
 export function bindMenu() {
   const menu = $('#menu'),
     more = $('#more');
-  const toggle = (open) => {
-    menu.hidden = !open;
-    more.setAttribute('aria-expanded', open);
+  const open = () => menu.classList.contains('open');
+  const toggle = (on) => {
+    menu.classList.toggle('open', on);
+    more.setAttribute('aria-expanded', on);
   };
-  more.onclick = () => toggle(menu.hidden);
-  document.addEventListener('pointerdown', (e) => menu.hidden || e.target.closest('#menu, #more') || toggle(false));
+  more.onclick = () => toggle(!open());
+  document.addEventListener('pointerdown', (e) => open() && !e.target.closest('#menu, #more') && toggle(false));
   // Przy zmianie skrótów menu zostaje, bo jego przyciski też mają klawisze.
   menu.addEventListener('click', (e) => {
     const item = e.target.closest('button, a');
@@ -146,10 +173,11 @@ export function bindMenu() {
   document.addEventListener(
     'keydown',
     (e) => {
-      if (e.key !== 'Escape' || menu.hidden) return;
+      if (e.key !== 'Escape' || !open()) return;
       e.stopImmediatePropagation();
+      const inside = menu.contains(document.activeElement);
       toggle(false);
-      more.focus();
+      if (inside) more.focus(); // inaczej spacja otwierałaby menu, zamiast zatrzymać muzykę
     },
     true,
   );

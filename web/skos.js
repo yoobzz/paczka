@@ -18,7 +18,10 @@ import {
   freeKey,
   withLoopKeys,
   withEffectKeys,
+  withToolKeys,
   isArrow,
+  silence,
+  remembered,
 } from './skos-logika.js';
 import { EFFECTS, heard, place, speed } from './efekty-logika.js';
 import { Effects, dress } from './efekty.js';
@@ -31,6 +34,7 @@ import { longEnough, makeReel } from './rolka.js';
 import { loopBars, mod, scramble } from './pole-logika.js';
 import { Field, barsOf, listen } from './pole.js';
 import {
+  bindHelp,
   bindMenu,
   drawIcons,
   drawMap,
@@ -42,6 +46,7 @@ import {
   showLetters,
   showNames,
   tap,
+  toggleHelp,
 } from './skos-ekran.js';
 
 const $ = (s) => document.querySelector(s),
@@ -51,6 +56,7 @@ const $ = (s) => document.querySelector(s),
 drawIcons();
 showNames();
 bindMenu();
+bindHelp();
 
 let jid = location.pathname.split('/').pop();
 let other = new URLSearchParams(location.search).get('other') || '';
@@ -79,7 +85,8 @@ let side = 0,
   gesture,
   tape,
   recorder, // ta sama taśma, gdy jest już gotowa
-  scene; // układ i kształty fal dla rolki
+  scene, // układ i kształty fal dla rolki
+  played; // co grało ostatnio w miksach A i B, zanim ekran otworzył się w ciszy
 const log = new Dziennik();
 const undo = [[], []],
   voices = [],
@@ -144,22 +151,23 @@ function drawMatrix({ parts, columns }) {
   const head = (at, c) => {
     const { duration = columns.at(-1).at + (2 * frames) / rate } = songOf(c);
     const [from, size] = [at, frames / rate].map((x) => ((100 * x) / duration).toFixed(1) + '%');
-    return `<button class="head" data-col="${c}" style="--from: ${from}; --size: ${size}">${
+    return `<button class="head" data-col="${c}" data-tip="Włącza cały ten moment piosenki." style="--from: ${from}; --size: ${size}">${
       other ? `<span class="mini">${cover(songOf(c))}</span>` : ''
-    }<i></i></button>`;
+    }<b translate="no">${times[c]}</b><i></i></button>`;
   };
   const pad = (clip, r, c) =>
     `<button class="pad${clip ? '' : ' empty'}" data-r="${r}" data-c="${c}"${clip ? '' : ' disabled'}></button>`;
   const line = (row, r) => `
     <div class="track" style="--c: ${colorOf(parts[r])}">
-      <button class="mute">${icon(parts[r])}</button>
-      <button class="lock">${icon('open', 'loose')}${icon('lock', 'shut')}</button>
+      <button class="mute" data-name="${names[r]}" data-tip="Włącza i wyłącza ten rząd.">${icon(parts[r])}</button>
+      <button class="lock" data-tip="Auto i losowanie nie ruszą tego rzędu.">${icon('open', 'loose')}${icon('lock', 'shut')}</button>
     </div>
     ${row.map((clip, c) => pad(clip, r, c)).join('')}
     <div class="bank" style="--c: ${colorOf(parts[r])}"></div>
-    <button class="record"><i></i>${ring}</button>`;
+    <button class="record" data-tip="Nagrywa Twoją pętlę: graj w tym rzędzie przez dwa takty."><i></i>${ring}</button>`;
   const heads = columns.map((col, c) => head(col.at, c)).join('');
-  matrix.innerHTML = '<div></div>' + heads + '<div class="bank-label"></div><div></div>' + rows.map(line).join('');
+  const corners = '<div class="bank-label corner">Twoje pętle</div><div class="corner">Pętla</div>';
+  matrix.innerHTML = '<div></div>' + heads + corners + rows.map(line).join('');
   for (const el of matrix.querySelectorAll('.head, .pad')) {
     const c = +(el.dataset.col ?? el.dataset.c);
     const label = el.dataset.col ? 'Zagraj fragment od ' + times[c] : names[el.dataset.r] + ' ' + times[c];
@@ -224,6 +232,7 @@ function restoreTools(saved) {
   }
   if (!saved?.autoLoopKeys) bindings = withLoopKeys(bindings, rows, count);
   if (!saved?.effectKeys) bindings = withEffectKeys(bindings, EFFECTS);
+  if (!saved?.toolKeys) bindings = withToolKeys(bindings);
   showKeys();
 }
 
@@ -284,12 +293,18 @@ function giveBack({ r, c, loop, letter, users }) {
   showKeys();
 }
 
+// Klawisze, których nie trzeba przypisywać.
+const FIXED = { play: 'spacja', undo: '⌫', help: '/' };
 function showKeys() {
+  $('#help').dataset.shortcut = FIXED.help;
   for (const b of document.querySelectorAll('[data-binding]')) {
     const letter = Object.keys(bindings).find((k) => bindings[k] === b.dataset.binding);
     if (letter) {
       b.dataset.shortcut = letter;
       b.setAttribute('aria-keyshortcuts', b.dataset.r !== undefined ? letter + ' Shift+' + letter : letter);
+    } else if (FIXED[b.id]) {
+      b.dataset.shortcut = tr(FIXED[b.id]);
+      b.removeAttribute('aria-keyshortcuts');
     } else {
       delete b.dataset.shortcut;
       b.removeAttribute('aria-keyshortcuts');
@@ -311,7 +326,7 @@ function setMapping(on) {
   update();
 }
 function editKeys(e) {
-  if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing || $('dialog').open) return;
+  if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
   if (e.key === 'Escape') {
     if (mapping) setMapping(false);
     else if (recording) finishRecording(true);
@@ -347,6 +362,12 @@ function editKeys(e) {
     if (!e.repeat) react(play), play.click();
     return;
   }
+  if (e.key === 'Backspace') {
+    e.preventDefault();
+    if (!$('#undo').disabled) react($('#undo')), $('#undo').click();
+    return;
+  }
+  if (!Object.hasOwn(bindings, letter) && helper(e, letter)) return;
   if (!letter || !Object.hasOwn(bindings, letter)) return;
   e.preventDefault();
   if (e.repeat) return;
@@ -363,12 +384,20 @@ function editKeys(e) {
   if (b.dataset.fx) effects.press(e.code, b.dataset.fx);
   else b.click();
 }
+// Znaki, które działają, dopóki ktoś nie przypisał do nich czegoś innego: pomoc i poziom DNA.
+function helper(e, letter) {
+  if (letter === '/') toggleHelp();
+  else if (letter === ',' || letter === '.') setDna(state().dna + (letter === '.' ? 1 : -1));
+  else return false;
+  e.preventDefault();
+  return true;
+}
 function bindKeys() {
   $('#keys').disabled = false;
   $('#keys').onclick = () => setMapping(!mapping);
   $('#doneKeys').onclick = () => setMapping(false);
   $('#resetKeys').onclick = () => {
-    bindings = withEffectKeys(withLoopKeys(defaultKeys(rows, count), rows, count), EFFECTS);
+    bindings = withToolKeys(withEffectKeys(withLoopKeys(defaultKeys(rows, count), rows, count), EFFECTS));
     target = null;
     showKeys();
     save();
@@ -407,13 +436,17 @@ function remember(lost) {
 
 function save() {
   const loops = rows.map((row) => row.slice(count));
+  played = remembered(mixes, played);
+  const flags = { autoLoopKeys: true, effectKeys: true, toolKeys: true };
   try {
-    localStorage.setItem(key, JSON.stringify({ mixes, side, loops, bindings, autoLoopKeys: true, effectKeys: true }));
+    localStorage.setItem(key, JSON.stringify({ mixes, side, loops, bindings, played, ...flags }));
   } catch {
     say('Brak miejsca na zapis w przeglądarce. Pobierz WAV przed wyjściem.', true);
   }
 }
 
+// Rząd, w którym nie ma czego losować.
+const settled = (row, r) => state().muted[r] || state().locks[r] || row.filter(Boolean).length < 2;
 function update(previousDuration) {
   const s = state();
   const take = recording?.r ?? null;
@@ -445,13 +478,14 @@ function update(previousDuration) {
 
   $('#shuffle').disabled =
     !mapping &&
-    (!!recording || rows.every((row, i) => s.muted[i] || s.locks[i] || row.filter(Boolean).length < 2));
+    (!!recording || (s.muted.every(Boolean) ? s.locks.every(Boolean) : rows.every(settled)));
   $('#wav').disabled = !mapping && (!!recording || s.muted.every(Boolean));
   $('#dna').value = s.dna;
   $('#dna').setAttribute('aria-valuetext', tr(dnaLabels[s.dna]));
   for (const el of matrix.querySelectorAll('.head')) {
     el.disabled = !mapping && (!!recording || s.locks.every(Boolean));
-    el.classList.toggle('whole', shown.picks.every((c, r) => shown.muted[r] || c === +el.dataset.col));
+    const on = shown.picks.filter((_, r) => !shown.muted[r]);
+    el.classList.toggle('whole', on.length > 0 && on.every((c) => c === +el.dataset.col));
   }
   if (drawn !== s.dna) field.reshape();
   drawn = s.dna;
@@ -475,9 +509,9 @@ function updateTrack(track, r) {
   const active = recording?.r === r;
   const taking = active && recording.hits.length > 0;
   m.disabled = l.disabled = active;
-  m.setAttribute('aria-pressed', muted[r]);
+  m.setAttribute('aria-pressed', !muted[r]);
   l.setAttribute('aria-pressed', locks[r]);
-  m.setAttribute('aria-label', (muted[r] ? 'Włącz ' : 'Wycisz ') + names[r]);
+  m.setAttribute('aria-label', (muted[r] ? 'Włącz ' : 'Wyłącz ') + names[r]);
   l.setAttribute('aria-label', (locks[r] ? 'Odblokuj ' : 'Zablokuj ') + names[r]);
   rec.disabled = !!pending || (!mapping && (locks[r] || (!!recording && !active)));
   rec.classList.toggle('active', active);
@@ -574,7 +608,7 @@ function finishRecording(cancel) {
         ' · pętla ' +
         (c - count + 1) +
         (letter
-          ? ' · klawisz ' + letter + '. Shift + ' + letter + ' wycisza ścieżkę.'
+          ? ' · klawisz ' + letter + '.'
           : ' · brak wolnych klawiszy. Zmień przypisania w „Klawiszach”.'),
     );
     field.hit(r, c);
@@ -689,9 +723,10 @@ function toggleAuto() {
   $('#auto').setAttribute('aria-pressed', auto);
   if (auto) {
     remember();
+    if (state().muted.every(Boolean)) shuffle(state(), rows, Math.random, names), update();
     if (running) resetAuto();
     else start();
-    say('Auto gra w rytmie. Zagraj pad, żeby przejąć rząd na dwa takty, albo zablokuj go kłódką.');
+    say('Auto gra. Zagraj pad, żeby przejąć rząd na dwa takty, albo zablokuj go kłódką.');
   } else {
     clearTimeout(autoTimer);
     say(running ? 'Auto wyłączone. Miks gra dalej.' : 'Auto wyłączone.');
@@ -829,8 +864,13 @@ function stop() {
   play.setAttribute('aria-label', 'Graj');
   wake();
 }
-play.onclick = () => (running ? stop() : start());
-function choose(p) {
+play.onclick = () => {
+  if (running) return stop();
+  start();
+  if (state().muted.every(Boolean)) say('Wszystko jest wyłączone. Kliknij dowolny pad.', true);
+};
+// `slide`: palec przejeżdża po padach i tylko je włącza.
+function choose(p, slide = false) {
   if (p.disabled) return;
   const r = +p.dataset.r,
     c = +p.dataset.c,
@@ -847,6 +887,10 @@ function choose(p) {
     return;
   }
   if (auto && running) memory.hold[r] = lastBeat + 9;
+  if (running && !slide && s.picks[r] === c && !s.muted[r]) {
+    toggleMute(r);
+    return;
+  }
   if (s.picks[r] !== c || s.muted[r]) {
     if (!gesture || !gesture.saved) remember();
     if (gesture) gesture.saved = true;
@@ -889,13 +933,16 @@ function bind() {
     approach(-1);
   });
   matrix.addEventListener('scroll', () => field.measure(), true);
+  let pressed = false; // to samo naciśnięcie nie może zadziałać drugi raz jako kliknięcie
   matrix.onpointerdown = (e) => {
     const p = e.target.closest('.pad');
+    pressed = false;
     // Kolejny palec gra, gdy pierwszy trzyma efekt, ale nie wtedy, gdy inny już gra na padach.
     if (mapping || e.shiftKey || !p || p.disabled || e.button !== 0 || (gesture && !e.isPrimary)) return;
     if (p.closest('.bank') && e.pointerType === 'touch' && e.isPrimary) return;
     gesture = { id: e.pointerId, saved: false, last: p };
     matrix.setPointerCapture(e.pointerId);
+    pressed = true;
     choose(p);
   };
   matrix.onpointermove = (e) => {
@@ -903,7 +950,7 @@ function bind() {
     const p = document.elementFromPoint(e.clientX, e.clientY)?.closest('.pad');
     if (p && p !== gesture.last) {
       gesture.last = p;
-      choose(p);
+      choose(p, true);
     }
   };
   matrix.onlostpointercapture = (e) => {
@@ -913,7 +960,7 @@ function bind() {
     const p = e.target.closest('.pad');
     if (!p) return;
     if (e.shiftKey) toggleMute(+p.dataset.r);
-    else if (!e.detail || p.closest('.bank')) choose(p);
+    else if (!e.detail || (p.closest('.bank') && !pressed)) choose(p);
   });
   bindControls();
 }
@@ -926,9 +973,10 @@ function bindMatrix() {
       update();
       say(
         state().muted.every(Boolean)
-          ? 'Wszystkie ścieżki są wyciszone.'
-          : names[r] + (state().muted[r] ? ' · wyciszono.' : ' · włączono.'),
+          ? 'Wszystkie rzędy są wyłączone.'
+          : names[r] + (state().muted[r] ? ' · wyłączono.' : ' · włączono.'),
       );
+      if (!state().muted[r]) start();
     };
     l.onclick = () => {
       remember();
@@ -950,22 +998,34 @@ function bindMatrix() {
       }),
   );
 }
+function setDna(level) {
+  if ($('#dna').disabled || level < 0 || level >= dnaLabels.length) return;
+  remember();
+  state().dna = level;
+  flash('DNA: ' + tr(dnaLabels[level]));
+  update();
+}
+// Cichy miks zaczyna się od kopii drugiego, żeby przełączenie nie urwało muzyki.
+function switchTo(next) {
+  if (next === side) return;
+  if (mixes[next].muted.every(Boolean) && !state().muted.every(Boolean)) {
+    const now = structuredClone(state());
+    undo[next].push(JSON.stringify(mixes[next]));
+    mixes[next] = now;
+  }
+  side = next;
+  update();
+}
 function bindControls() {
   $('#auto').onclick = toggleAuto;
   $('#shuffle').onclick = () => {
     remember();
-    shuffle(state(), rows);
+    shuffle(state(), rows, Math.random, names);
     update();
     start();
     say('Nowy miks.');
   };
-  $('#dna').oninput = (e) => {
-    remember();
-    state().dna = +e.target.value;
-    flash(dnaLabels[state().dna]);
-    update();
-    start();
-  };
+  $('#dna').oninput = (e) => setDna(+e.target.value);
   $('#undo').onclick = () => {
     if (undo[side].length) {
       if (auto) toggleAuto();
@@ -979,8 +1039,7 @@ function bindControls() {
   ['a', 'b'].forEach(
     (id, i) =>
       ($('#' + id).onclick = () => {
-        side = i;
-        update();
+        switchTo(i);
         say('Wersja ' + id.toUpperCase());
       }),
   );
@@ -1035,7 +1094,7 @@ async function saveReel() {
   try {
     const video = await makeReel(take, log.copy(), (part) => {
       label.textContent = 'Rolka ' + Math.round(100 * part) + '%';
-      $('#more').style.setProperty('--done', part);
+      $('#reel').style.setProperty('--done', part);
     });
     downloadFile(video, file);
     say('Rolka gotowa. Jest w Pobranych.', true);
@@ -1044,15 +1103,8 @@ async function saveReel() {
   }
   label.textContent = name;
   button.disabled = false;
-  $('#more').style.removeProperty('--done');
+  $('#reel').style.removeProperty('--done');
 }
-
-$('#help').onclick = () => {
-  $('dialog').showModal();
-  $('dialog').scrollTop = 0; // aktywny przycisk jest na dole i przewinąłby pomoc do końca
-};
-// Klik obok pomocy też ją zamyka.
-$('dialog').onclick = (e) => e.target === e.currentTarget && e.currentTarget.close();
 
 const songOption = (song, id) => Object.assign(new Option(song.title, id), { translate: false });
 
@@ -1124,7 +1176,7 @@ function install(first, guest, data) {
   drawMatrix(data);
   showSongs(second, data.shift);
   key = 'skos1:' + JSON.stringify([pack.folder, second?.folder, data.columns]);
-  mixes = [makeMix(rows), makeMix(rows, Math.floor(count / 2))];
+  mixes = [makeMix(rows), makeMix(rows)];
   drawn = null;
   field.setRows(
     data.parts.map((part) => ({ color: colorOf(part), beat: part === 'Drums' })),
@@ -1140,12 +1192,24 @@ function install(first, guest, data) {
     mixes = saved.mixes;
     side = saved.side === 1 ? 1 : 0;
   }
+  quietStart(saved);
   bindMatrix();
   $('#loading').hidden = true;
   $('#studio').hidden = false;
   if (auto) remember();
   update(previousDuration);
   if (auto && running) resetAuto(lastBeat + 1);
+}
+
+// Każde otwarcie zaczyna się w ciszy. „Cofnij” włącza to, co grało ostatnio.
+function quietStart(saved) {
+  const fits = (list) => Array.isArray(list) && list.length === rows.length;
+  mixes.forEach((mix, i) => {
+    const muted = fits(saved?.played?.[i]) ? saved.played[i].map(Boolean) : mix.muted;
+    if (saved && !muted.every(Boolean)) undo[i].push(JSON.stringify({ ...mix, muted }));
+  });
+  played = remembered(mixes, saved?.played);
+  mixes = mixes.map(silence);
 }
 
 async function changeSongs(event) {

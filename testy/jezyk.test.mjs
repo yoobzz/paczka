@@ -19,7 +19,7 @@ function missing(texts) {
 
 test('Bez przeglądarki teksty zostają po polsku', () => {
   assert.equal(lang, 'pl');
-  assert.equal(tr('Pomieszaj'), 'Pomieszaj');
+  assert.equal(tr('Losuj'), 'Losuj');
 });
 
 // --- słownik -----------------------------------------------------------------------
@@ -49,20 +49,22 @@ for (const page of ['index', 'skos', 'graj'])
   test('Wszystkie stałe teksty strony ' + page + ' mają tłumaczenie', () => {
     const html = visible(read(`web/${page}.html`));
     const texts = html.split(/<[^>]+>/).map(clean).filter(Boolean);
-    const labels = [...html.matchAll(/\s(?:title|aria-label|placeholder)="([^"]+)"/g)].map((m) => clean(m[1]));
+    const labels = [...html.matchAll(/\s(?:title|aria-label|placeholder|data-name|data-tip)="([^"]+)"/g)].map((m) => clean(m[1]));
     assert.ok(texts.length > 1);
     assert.deepEqual(missing([...texts, ...labels]), []);
   });
 
 test('Nazwa i opis każdego efektu mają tłumaczenie', () => {
-  assert.deepEqual(missing(EFFECTS.flatMap(({ name, tip }) => [name, tip])), []);
+  assert.deepEqual(missing(EFFECTS.flatMap(({ name, tip }) => [name, tip, 'Trzymaj. ' + tip])), []);
   assert.notEqual(english('Od tyłu'), english('Wstecz'), 'efekt i poziom DNA muszą się różnić');
 });
 
 test('Każdy komunikat ekranu Na skos ma tłumaczenie', () => {
   const said = [...read('web/skos.js').matchAll(/(?:say|flash)\(\s*'([^']+)'(?:, true)?\)/g)].map((m) => m[1]);
   assert.ok(said.length > 10, 'znalezione komunikaty: ' + said.length);
-  assert.deepEqual(missing(said), []);
+  const tips = [...read('web/skos.js').matchAll(/data-tip="([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(tips.length > 3);
+  assert.deepEqual(missing([...said, ...tips]), []);
 });
 
 test('Każdy krok samouczka ma tłumaczenie całego akapitu', () => {
@@ -93,14 +95,14 @@ test('Teksty z liczbami, nazwami i tytułami', () => {
     // Na skos
     'Bębny 0:12': 'Drums 0:12',
     'Bębny 0:12 · Gitara': 'Drums 0:12 · Guitar',
-    'Wycisz Gitara': 'Mute Guitar',
+    'Wyłącz Gitara': 'Turn off Guitar',
     'Zagraj fragment od 1:04 · Lustro': 'Play everything from 1:04 · Lustro',
     'Usuń pętlę 2 · Wokal': 'Delete loop 2 · Vocals',
-    'Bas · pętla 1 · klawisz 7. Shift + 7 wycisza ścieżkę.': 'Bass · loop 1 · key 7. Shift + 7 mutes the track.',
+    'Bas · pętla 1 · klawisz 7.': 'Bass · loop 1 · key 7.',
     'Bas · nagrywam (3)': 'Bass · recording (3)',
     'Nagraj pętlę · Bębny': 'Record a loop · Drums',
-    'Wycisz Bębny · naciśnij klawisz': 'Mute Drums · press a key',
-    'Bas · wyciszono.': 'Bass · muted.',
+    'Włącz Bębny · naciśnij klawisz': 'Turn on Drums · press a key',
+    'Bas · wyłączono.': 'Bass · off.',
     'Wczytuję Moja piosenka × Druga…': 'Loading Moja piosenka × Druga…',
     'Rolka 42%': 'Reel 42%',
     '99 → 86 BPM · G#m · +2 półt.': '99 → 86 BPM · G#m · +2 st',
