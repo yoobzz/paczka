@@ -13,18 +13,28 @@ const FITS = 0.55; // zgodność dźwięków, od której dwa miejsca piosenki mo
 const PAIR = [2.6, 8.5]; // tyle sekund mogą trwać dwa takty, więc o tyle dalej leży ciąg dalszy fragmentu
 
 // Forma: limit efektów, gęstość motywów, części przebiegów (@ zmienia miejsce), steady: jeden refren.
+// duets to przebiegi na dwie piosenki: bit z jednej pod głosem drugiej, a potem zamiana.
 const FORMS = {
   numer: { fx: 0.14, hits: 5, steady: true, orders: [
     'intro verse build hook bridge build@A3 hook@A/G verse@A3 rise hook final outro',
-    'intro verse@A2/G build hook verse@A3 build@A3 hook@A/G bridge rise hook final outro'] },
+    'intro verse@A2/G build hook verse@A3 build@A3 hook@A/G bridge rise hook final outro'], duets: [
+    'intro@A2/A2/G verse@A2/A2/G build@A2/A2/G hook bridge@B/A build@B2/B2/A hook@A/G verse@B2/A3/A rise hook final@A/G outro@A/A/G',
+    'intro@A2/A2/G verse@A2/G build hook verse@B2/B2/A build@B2/B2/A hook@A/G bridge@B/A rise hook final@A/G outro@A/A/G'] },
   impreza: { fx: 0.14, hits: 8, orders: ['warm vocal drop swapV swapB groove tension drop@G/A',
-    'warm groove@A tension@A drop swapB swapV@B/A tension drop@G'] },
+    'warm groove@A tension@A drop swapB swapV@B/A tension drop@G'], duets: [
+    'warm@A2/A2/G vocal@A2/A2/G drop swapV swapB groove@B/A tension@B/A drop@G/A',
+    'warm@A2/A2/G groove@A/G tension@A/G/G drop swapB swapV@B/A tension@B/B/A drop@G/A/A'] },
   siekanka: { fx: 0.22, hits: 10, orders: ['beat chop talk@A/B stack breath chop solo talk@B stack@B',
-    'beat talk chop@B stack@B solo@A2 chop talk@B breath stack'] },
-  spokojnie: { fx: 0.17, hits: 4, orders: ['dawn voice ebb@B pulse wave voice@B', 'ebb wave@B pulse voice@B'] },
+    'beat talk chop@B stack@B solo@A2 chop talk@B breath stack'], duets: [
+    'beat@A/A/G chop@A/A/G talk@A/G stack@B/A breath@A2/G chop solo@B talk@B/A stack@B/A/A',
+    'beat@A/A/G talk@A/G chop@B/A stack@B/B/A solo@A2 chop@A/G/G talk@B/A breath@B2/A stack'] },
+  spokojnie: { fx: 0.17, hits: 4, orders: ['dawn voice ebb@B pulse wave voice@B', 'ebb wave@B pulse voice@B'],
+    duets: ['dawn@A/G voice@A/G ebb@B/A pulse@A2/A2/G wave@B/A voice@B/A',
+      'dawn@A2/G voice@B/A pulse@A2/A2/G ebb@B2/A wave@A3 voice@A/G'] },
 };
 // Część: [nazwa, miejsce[/miejsce wokalu[/miejsce bębnów]], efekty, plan, plan następnej wizyty...].
-// Miejsca: A refren, A2 i A3 inne z tej piosenki, B z drugiej (albo dalsze z tej samej), G gość z drugiej.
+// Miejsca: A refren, A2 i A3 inne z tej piosenki, B z drugiej (albo dalsze z tej samej), G gość z drugiej,
+// B2 inne miejsce drugiej.
 // Plan: | dzieli pętle, *3 powtarza pętlę, + przenosi zespół do ciągu dalszego. Role: D bębny, B bas,
 // H harmonia, C kolor, E dodatek, V głos, a mała litera gra motyw; dalej gesty. Efekty: "4 S1 L8S2" to jeden
 // z nich na końcu czwartej pętli: litera to efekt, liczba to beaty, "-4" puszcza 4 beaty wcześniej.
@@ -150,7 +160,10 @@ class Catalog {
     const seats = (kind, place) => rows.filter((row) => row.kind === kind)
       .sort((a, b) => (b.song === place.song) - (a.song === place.song))
       .map((row) => this.choose(row, place, barred)).filter(Boolean);
-    const [[D], [B], tonal] = [seats('Drums', beat), seats('Bass', home), seats('Tonal', home)];
+    const [[D], [B], near] = [seats('Drums', beat), seats('Bass', home), seats('Tonal', home)];
+    // Harmonię gra piosenka tego miejsca, a kolor do niej ta druga, o ile pasuje.
+    const guest = near.find((x) => x.song !== home.song);
+    const tonal = guest ? [...new Set([near[0], guest, ...near])] : near;
     // Gdy nie ma kto śpiewać, prowadzi najbardziej ruchliwy instrument.
     const spare = tonal.length > 1 && !taken.includes('Vocals') ? tonal : [];
     const V = seats('Vocals', voice)[0] ?? best(spare, (x) => x.on.filter(Boolean).length).x;
@@ -244,7 +257,7 @@ export class Auto {
     // Każde włączenie to inny przebieg. Los nie decyduje tylko o tym, kiedy coś się zmienia.
     const cycle = Math.floor(random() * form.orders.length);
     Object.assign(this, { form, random, n: 0, cycle, spent: 0, still: 0 });
-    Object.assign(this, { queue: [], held: [], shapes: [], used: {}, visits: {}, lastFx: {} });
+    Object.assign(this, { queue: [], held: [], shapes: [], songs: [], used: {}, visits: {}, lastFx: {} });
     this.setTracks(tracks);
   }
   // Numery rzędów mogły się przesunąć, więc stary plan przestaje obowiązywać, ale część gra dalej u siebie.
@@ -283,7 +296,21 @@ export class Auto {
     const changed = ({ r }) => wish[r] >= 0 && (now.muted[r] || now.picks[r] !== wish[r]);
     return [...off, ...rows.filter(changed).map(({ r }) => ({ r, c: wish[r] }))];
   }
+  // Doszła albo odpadła cała piosenka: ta część kończy się z pętlą, a po niej, już bez wstępu, idzie nowy plan.
+  #meet(n, now) {
+    const open = now.open ?? now.free;
+    const songs = [...new Set(this.catalog.rows.filter(({ r }) => open[r]).map((x) => x.song))];
+    if (!songs.length || songs.join() === this.songs.join()) return;
+    this.songs = songs;
+    const [part] = this.queue;
+    if (!part) return;
+    const to = Math.min(part.to, Math.ceil(n / LOOP) * LOOP);
+    const [intro, ...rest] = this.#round(to, null);
+    const skip = intro.to - intro.from;
+    this.queue = [{ ...part, to }, ...rest.map((x) => ({ ...x, from: x.from - skip, to: x.to - skip }))];
+  }
   #advance(n, now) {
+    this.#meet(n, now);
     if (this.queue.length && n < this.queue[0].to) return;
     const start = this.queue.at(-1)?.to ?? n - (n % LOOP);
     const rest = this.queue.slice(1);
@@ -291,7 +318,7 @@ export class Auto {
     this.queue = [{ ...first, fx: this.#effects(first) }, ...others];
   }
   #round(start, now) {
-    const { orders } = this.form;
+    const orders = this.form[this.songs.length > 1 ? 'duets' : 'orders'];
     const parts = orders[this.cycle % orders.length].split(' ').map((entry) => {
       const [key, place] = entry.split('@');
       const [name, where, ends, ...plans] = PARTS[key];
@@ -311,10 +338,16 @@ export class Auto {
   }
   // Miejsca przebiegu: refren to najmocniejszy moment, reszta go omija. Po zmianie rzędów zostają te z old.
   #homes(old) {
-    const { catalog, catalog: { places }, form: { steady }, used } = this;
+    const { catalog, form: { steady }, used } = this;
+    const open = catalog.places.filter((p) => this.songs.includes(p.song));
+    const places = open.length ? open : catalog.places;
     const songs = [...new Set(places.map((p) => p.song))];
     const kept = (key) => old[key] && catalog.place(old[key].song, old[key].c);
-    const song = (kept('A') ?? kept('A2'))?.song ?? songs[this.cycle % songs.length];
+    // Gość wnosi bit i głos, więc gospodarzem jest ta piosenka, której gość ma co dać.
+    const gives = (id) => catalog.rows.some((x) => x.song === id && ['Drums', 'Vocals'].includes(x.kind));
+    const hosts = songs.filter((id) => songs.some((x) => x !== id && gives(x)));
+    const turn = hosts.length ? hosts : songs;
+    const song = (kept('A') ?? kept('A2'))?.song ?? turn[this.cycle % turn.length];
     const worn = (p) => 0.3 * (used[p.id] ??= this.random());
     const peak = (p) => p.hook + (places.some((q) => follows(p, q)) ? 0.25 : 0) - worn(p);
     const top = (of, score) => best(places.filter((p) => p.song === of), score).x;
@@ -323,9 +356,11 @@ export class Auto {
     const near = (p) => hook.some((x) => p.id === x.id || Math.abs(p.at - x.at) < PAIR[0]);
     const rest = places.filter((p) => p.song === song)
       .sort((p, q) => near(p) - near(q) || q.hook - worn(q) - p.hook + worn(p));
-    const G = top(songs.find((x) => x !== song), peak);
+    const other = songs.find((x) => x !== song);
+    const G = top(other, peak);
+    const B2 = top(other, (p) => peak(p) - (p.id === G?.id || Math.abs(p.at - G?.at) < PAIR[0] ? 2 : 0));
     const wanted = { A, A2: kept('A2') ?? rest[0], A3: kept('A3') ?? rest[1 % rest.length],
-      B: G ?? kept('B') ?? rest[2 % rest.length], G };
+      B: G ?? kept('B') ?? rest[2 % rest.length], G, B2 };
     const homes = dict(Object.entries(wanted).filter(([, place]) => place), ([key, place]) => {
       used[place.id] = (used[place.id] ?? 0) + (key === 'A' ? 1 : 0.6);
       const onward = catalog.sequel(place, key === 'A' ? [] : hook.map((x) => x.id));

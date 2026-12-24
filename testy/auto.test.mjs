@@ -231,9 +231,11 @@ test('Nowa piosenka czeka, aż włączysz którykolwiek jej rząd, a reszta zach
   s.pilot.setTracks([0, 0, 0, 1, 1].map((song) => ({ song })));
   s.go(20);
   assert.deepEqual(s.asked.at(-1).free, [false, true, true, false, false]);
+  assert.deepEqual(s.asked.at(-1).open, [false, true, true, false, false]);
   s.pilot.took(4, true);
   s.go(21);
   assert.deepEqual(s.asked.at(-1).free, [false, true, true, true, false]);
+  assert.deepEqual(s.asked.at(-1).open, [false, true, true, true, true], 'rząd w Twoich rękach dalej należy do planu');
   s.go(30);
   assert.deepEqual(s.asked.at(-1).free, [false, true, true, true, true]);
   assert.equal(s.tracks.length, 5);

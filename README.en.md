@@ -104,6 +104,9 @@ The app picks English or Polish from your browser. The **EN / PL** button at the
 
      Your pad takes a row over for two bars, and Auto leaves alone any row you mute or lock. Turn it off and the mix
      keeps playing.
+
+     With two songs it mixes both, for example the beat of one under the vocals of the other. A song you add while Auto
+     is playing stays silent until you turn on one of its pads.
    - **Record** (Enter) captures what you play, up to 10 minutes. When you stop, listen back and save **Audio**,
      **Vertical video** or **Wide video**. You can keep playing while the video is being made.
    - Forgot to press Record? **Last 30 s** saves what you just played. It's gone after a refresh or when you leave

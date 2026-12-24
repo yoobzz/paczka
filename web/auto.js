@@ -173,6 +173,7 @@ export class Autopilot {
       picks: [...picks],
       muted: [...muted],
       free: locks.map((locked, r) => !busy && !locked && typeof owners[r] === 'number' && owners[r] < n),
+      open: locks.map((locked, r) => !locked && typeof owners[r] === 'number'), // także te na chwilę zajęte
       hand: busy || studio.hand(),
     };
   }

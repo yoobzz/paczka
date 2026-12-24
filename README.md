@@ -96,6 +96,8 @@ Język (polski albo angielski) PACZKA bierze z przeglądarki. Zmienisz go przyci
      - **Spokój**: dwie, trzy warstwy i powolne zmiany.
 
      Twój pad przejmuje rząd na dwa takty, a rzędów, które wyciszysz albo zamkniesz na kłódkę, Auto nie rusza. Gdy je wyłączysz, miks gra dalej.
+
+     Przy dwóch piosenkach Auto miesza obie, na przykład bit jednej pod wokalem drugiej. Piosenki dodanej w trakcie grania nie rusza, dopóki nie włączysz któregoś jej padu.
    - **Nagraj** (Enter) nagrywa to, co grasz, do 10 minut. Po zatrzymaniu możesz posłuchać nagrania i zapisać **Dźwięk**, **Wideo pionowe** albo **Wideo poziome**. Podczas robienia wideo możesz grać dalej.
    - Zapomniałeś włączyć nagrywanie? **Ostatnie 30 s** ratuje to, co przed chwilą grałeś. Znika po odświeżeniu strony lub wyjściu z ekranu. **Pętla WAV** zapisuje dwa takty, które teraz grają w kółko, bez efektów.
    - Czerwona kropka na końcu rzędu nagrywa **własną pętlę**. Pierwsze uderzenie w pad w tym rzędzie rozpoczyna nagrywanie. Każde następne gra fragment od początku. Po dwóch taktach pętla pojawi się jako dodatkowy, okrągły pad w tym samym rzędzie. Drugie kliknięcie kropki kończy wcześniej i pozwala ostatniemu padowi dograć do końca dwóch taktów. Esc albo **×** u góry anuluje. **×** na pętli usuwa ją z obu miksów, a **Cofnij** ją przywraca.

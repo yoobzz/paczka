@@ -48,8 +48,8 @@ function seeded(seed) {
 }
 
 // Gra moduł tak jak ekran. hands(n, stage) to ręce usera: może zmieniać stage przed każdą szesnastką.
-function play({ tracks = band(), mode = 'numer', loops = 32, stage: preset = {}, hands = () => {} }) {
-  const auto = new Auto({ tracks, mode, random: seeded(1) });
+function play({ tracks = band(), mode = 'numer', loops = 32, seed = 1, stage: preset = {}, hands = () => {} }) {
+  const auto = new Auto({ tracks, mode, random: seeded(seed) });
   const stage = { tracks, picks: tracks.map(() => 0), muted: tracks.map(() => true),
     free: tracks.map(() => true), hand: false, ...preset };
   const fx = new Set();
@@ -57,7 +57,7 @@ function play({ tracks = band(), mode = 'numer', loops = 32, stage: preset = {},
   for (let n = 0; n < loops * LOOP; n++) {
     hands(n, stage, auto);
     const actions = auto.step(n, { picks: [...stage.picks], muted: [...stage.muted], free: [...stage.free],
-      hand: stage.hand });
+      open: stage.open && [...stage.open], hand: stage.hand });
     actions.forEach((action) => apply(action, stage, fx, n));
     log.push({ n, actions, fx: [...fx], view: auto.view,
       on: stage.tracks.map((_, r) => (stage.muted[r] ? null : stage.picks[r])) });
@@ -265,6 +265,54 @@ test('nagrane pętle bez opisu i pusta tablica nie psują grania', () => eachMod
     clips: [null, null, null, null, null, { at: 0, loop: true }] }));
   assert.ok(sounding(play({ mode, tracks: loops, loops: 40 })[0].on) >= 1, mode);
   assert.ok(play({ mode, tracks: [], loops: 4 }).every(({ actions }) => actions.length === 0), mode);
+}));
+
+// Które piosenki słychać w kolejnych pętlach, np. ['0', '01'].
+const songsIn = (log, tracks) => steps(log.length / LOOP).map((k) => {
+  const heard = log.slice(k * LOOP, (k + 1) * LOOP).flatMap(({ on }) => on.flatMap((c, r) => (c === null ? [] : [tracks[r].song])));
+  return [...new Set(heard)].sort().join('');
+});
+
+test('dwie piosenki grają razem najpóźniej od trzeciej pętli i przez co najmniej połowę czasu', () => eachMode((mode) => {
+  for (const seed of steps(6)) {
+    const heard = songsIn(play({ tracks: TWO_SONGS, mode, loops: 48, seed }), TWO_SONGS);
+    const both = heard.map((x) => x === '01');
+    assert.ok(both.indexOf(true) >= 0 && both.indexOf(true) <= 2, `${mode}, ziarno ${seed}: ${heard.join(' ')}`);
+    assert.ok(both.filter(Boolean).length >= 24, `${mode}, ziarno ${seed}: ${heard.join(' ')}`);
+  }
+}));
+
+test('gdy tylko jedna piosenka ma bębny i wokal, druga gra pod nimi harmonię od początku', () => eachMode((mode) => {
+  const small = band(['Guitar', 'Keys'], 0);
+  for (const tracks of [[...small, ...band(BAND, 1)], [...band(BAND, 0), ...band(['Guitar', 'Keys'], 1)]]) {
+    const heard = songsIn(play({ tracks, mode, loops: 12, seed: 3 }), tracks);
+    assert.ok(heard.slice(0, 4).includes('01'), `${mode}: ${heard.join(' ')}`);
+  }
+}));
+
+test('piosenka, której jeszcze nie wolno ruszać, nic nie zmienia, a po oddaniu plan układa się od nowa z obiema', () => eachMode((mode) => {
+  const mine = TWO_SONGS.map(({ song }) => song === 0);
+  const give = 9 * LOOP + 5;
+  const log = play({ tracks: TWO_SONGS, mode, loops: 14, stage: { free: [...mine], open: [...mine] },
+    hands: (n, stage) => n === give && Object.assign(stage, { free: mine.map(() => true), open: mine.map(() => true) }) });
+  const alone = play({ mode, loops: 9 });
+  assert.deepEqual(log.slice(0, 9 * LOOP).map((x) => x.on.slice(0, 5)), alone.map((x) => x.on), mode);
+  const heard = songsIn(log, TWO_SONGS);
+  assert.ok(heard.slice(0, 10).every((x) => x === '0'), `${mode}: ${heard.join(' ')}`);
+  assert.ok(heard.slice(10, 13).includes('01'), `${mode}: ${heard.join(' ')}`);
+  assert.equal(log[10 * LOOP].view.from, 10 * LOOP, mode + ': nowa część zaczyna się na kresce');
+}));
+
+test('rząd zajęty na chwilę nie przewraca planu', () => eachMode((mode) => {
+  const busy = TWO_SONGS.map(({ song }) => song === 0);
+  const hands = (n, stage) => {
+    if (n === 5 * LOOP) stage.free = busy; // cała druga piosenka na dwa takty w rękach usera
+    if (n === 6 * LOOP) stage.free = busy.map(() => true);
+  };
+  const names = (log) => log.map(({ view }) => view.name).join();
+  const open = busy.map(() => true);
+  assert.equal(names(play({ tracks: TWO_SONGS, mode, loops: 12, stage: { open }, hands })),
+    names(play({ tracks: TWO_SONGS, mode, loops: 12, stage: { open } })), mode);
 }));
 
 test('piosenkę można dodać i zabrać w trakcie grania', () => eachMode((mode) => {
