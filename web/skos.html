@@ -715,7 +715,7 @@
       }
       @media (min-width: 851px) {
         .pad {
-          height: clamp(44px, calc((100vh - 409px) / var(--rows) - 10px), 113px);
+          height: clamp(44px, calc((100vh - 466px) / var(--rows) - 10px), 113px);
         }
         #matrix {
           row-gap: 8px;
@@ -735,9 +735,11 @@
         }
       }
       /* Własne nagrania są częścią tego samego rzędu co źródłowe pady. */
-      #matrix {
+      .deck {
         --track-width: 154px;
         --loop-width: 86px;
+      }
+      #matrix {
         --bank-width: 0px;
         grid-template-columns: var(--track-width) repeat(var(--cols), minmax(0, 1fr)) var(--loop-width);
       }
@@ -938,9 +940,11 @@
         font-size: 13px;
       }
       @media (max-width: 950px) {
-        #matrix {
+        .deck {
           --track-width: 125px;
           --loop-width: 64px;
+        }
+        #matrix {
           gap: 7px;
         }
         .record {
@@ -952,9 +956,11 @@
         }
       }
       @media (max-width: 720px) {
-        #matrix {
+        .deck {
           --track-width: 73px;
           --loop-width: 45px;
+        }
+        #matrix {
           gap: 5px;
         }
         .record {
@@ -1037,9 +1043,11 @@
         main {
           width: 97%;
         }
-        #matrix {
+        .deck {
           --track-width: 54px;
           --loop-width: 40px;
+        }
+        #matrix {
           gap: 3px;
         }
         .track .mute svg,
@@ -1355,6 +1363,101 @@
           gap: 4px;
         }
       }
+      /* Efekty: trzymasz = działa. */
+      #effects {
+        display: grid;
+        grid-template-columns: var(--track-width) repeat(4, minmax(0, 1fr));
+        gap: 10px;
+        margin-top: 13px;
+      }
+      #effects .label {
+        gap: 7px;
+        color: var(--lav);
+        font-size: 17px;
+        font-weight: 600;
+      }
+      #effects small {
+        color: var(--dim);
+        font-size: 13px;
+        font-weight: 500;
+        margin-top: 3px;
+      }
+      #effects button {
+        display: flex;
+        align-items: center;
+        min-height: 46px;
+        padding: 0 8px;
+        gap: 10px;
+        background: #383345;
+        color: var(--lav);
+        font-size: 16px;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+        touch-action: none;
+      }
+      #effects button[aria-pressed='true'] {
+        background: var(--lav);
+        color: #211833;
+        transform: translateY(1px);
+      }
+      #effects button[data-shortcut]::after {
+        top: 4px;
+        left: 5px;
+        font-size: 12px;
+        min-width: 17px;
+        height: 16px;
+      }
+      @media (max-width: 950px) {
+        #effects {
+          gap: 7px;
+        }
+        #effects .label {
+          padding-left: 0;
+          font-size: 15px;
+        }
+      }
+      @media (max-width: 720px) {
+        #effects {
+          gap: 5px;
+          margin-top: 10px;
+        }
+        #effects .label {
+          flex-direction: column;
+          align-items: flex-start;
+          justify-content: center;
+          gap: 0;
+          font-size: 12px;
+        }
+        #effects small {
+          font-size: 11px;
+          margin: 0;
+        }
+        #effects button {
+          flex-direction: column;
+          min-height: 56px;
+          padding: 0 2px;
+          gap: 3px;
+          font-size: 13px;
+        }
+        #effects button[data-shortcut]::after {
+          left: 2px;
+          font-size: 10px;
+          min-width: 12px;
+          height: 14px;
+        }
+      }
+      @media (max-width: 450px) {
+        #effects {
+          gap: 4px;
+        }
+        #effects .label {
+          font-size: 11px;
+        }
+        #effects small {
+          font-size: 10px;
+        }
+      }
     </style>
   </head>
   <body>
@@ -1414,7 +1517,12 @@
             <button id="resetKeys">Domyślne</button><button id="doneKeys">Gotowe</button>
           </div>
         </div>
-        <div class="deck"><div id="matrix" role="group" aria-label="Wybór fragmentów"></div></div>
+        <div class="deck">
+          <div id="matrix" role="group" aria-label="Wybór fragmentów"></div>
+          <div id="effects" role="group" aria-label="Efekty">
+            <div class="label">Efekty<small>trzymaj</small></div>
+          </div>
+        </div>
         <div id="recStatus" hidden>
           <span role="status" id="recText"></span><button id="cancel">Anuluj · Esc</button>
         </div>
@@ -1440,7 +1548,8 @@
           <div>
             <div id="transition" role="status"></div>
             <p id="hint" role="status">
-              Graj na padach lub klawiaturze. Shift + klawisz albo Shift + klik wycisza i włącza ścieżkę.
+              Graj na padach lub klawiaturze. Trzymaj strzałki, żeby dodać efekt. Shift + klawisz albo Shift +
+              klik wycisza i włącza ścieżkę.
             </p>
             <p id="note"></p>
             <div class="meta"><a href="/">Biblioteka</a><a id="editor">Edytor GRAJ ↗</a></div>
@@ -1467,6 +1576,11 @@
         działa Shift + klik. Żeby zmienić skrót, włącz „Klawisze”, kliknij pad albo przycisk i naciśnij
         wybrany klawisz. Zajęty klawisz trafi do nowego przycisku. Backspace usuwa przypisanie. Wybierz
         „Gotowe”, żeby znów grać.
+      </p>
+      <p>
+        <b>Efekty.</b> Działają, dopóki trzymasz przycisk pod padami albo strzałkę. ← puszcza muzykę od tyłu,
+        ↓ zatrzymuje ją jak taśmę, ↑ zabiera bas i dodaje echo, a → powtarza kawałek coraz szybciej. Gdy
+        puścisz, muzyka wraca równo w rytmie. ↑ możesz łączyć z każdą inną strzałką.
       </p>
       <p>
         <b>Auto.</b> Zmienia po jednym padzie w rytmie utworu. Łączy dłuższe frazy z szybkimi przejściami

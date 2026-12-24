@@ -12,12 +12,13 @@ export const clockOf = (marks) => (i) => {
   return marks[k].frame + i - marks[k].at;
 };
 
-const EMPTY = { scene: null, started: 0, voices: [], playing: false };
+const EMPTY = { scene: null, started: 0, voices: [], playing: false, fx: null };
 
 // Dziennik zmian w czasie zegara audio. Wpis = pełny stan od chwili `t`:
 //  scene   – układ i kształty fal wczytanych piosenek,
 //  started – początek pętli (z niego liczą się takty),
-//  voices  – co gra w każdym rzędzie: { c, start, loop, since } albo null.
+//  voices  – co gra w każdym rzędzie: { c, start, loop, since } albo null,
+//  fx      – trzymane efekty: { time: efekt zmieniający czas, lift: początek Odlotu } albo null.
 export class Dziennik {
   constructor(list = []) {
     this.list = list;
@@ -31,23 +32,28 @@ export class Dziennik {
     while (this.list.length > 1 && this.list[1].t <= oldest) this.list.shift();
   }
 
-  // Od chwili t rząd `row` gra `voice` (null = cisza).
-  voice(t, row, voice, { scene, started }, oldest = -Infinity) {
+  // Od chwili t rząd `row` gra `voice` (null = cisza) przez efekt `fx` (bez niego efekt się nie zmienia).
+  voice(t, row, voice, { scene, started, fx }, oldest = -Infinity) {
     this.put(
       t,
-      ({ voices }) => {
+      ({ voices, fx: before }) => {
         const next = [...voices];
         while (next.length < row) next.push(null);
         next[row] = voice && { ...voice, since: t };
-        return { scene, started, voices: next, playing: next.some(Boolean) };
+        return { scene, started, fx: fx === undefined ? before : fx, voices: next, playing: next.some(Boolean) };
       },
       oldest,
     );
   }
 
+  effect(t, fx, oldest = -Infinity) {
+    if (!this.list.length) return; // jeszcze nic nie zabrzmiało
+    this.put(t, () => ({ fx }), oldest);
+  }
+
   silence(t) {
     if (!this.list.length) return; // jeszcze nic nie zabrzmiało
-    this.put(t, () => ({ voices: [], playing: false }), -Infinity);
+    this.put(t, () => ({ voices: [], playing: false, fx: null }), -Infinity);
   }
 
   copy() {
@@ -63,10 +69,11 @@ export class Dziennik {
 
 // Który pad rzędu słychać w chwili t: kolumna, miejsce w jego dźwięku (0..1)
 // i ile sekund temu się zaczął. Nagrana pętla skacze po padach, z których powstała.
-export function lit(voice, t, { frames, rate }) {
+// Efekt zmienia czas, więc `source` mówi, z której chwili jest dźwięk słyszany w chwili t.
+export function lit(voice, t, { frames, rate }, source = t) {
   if (!voice) return null;
   const length = frames / rate;
-  const phase = (((t - voice.start) % length) + length) % length;
+  const phase = (((source - voice.start) % length) + length) % length;
   if (!voice.loop) return { c: voice.c, pos: phase / length, since: t - voice.since };
   const { phase: origin, hits } = voice.loop;
   const f = (phase * rate - origin + frames) % frames;
@@ -101,14 +108,18 @@ export function trim(take, log) {
 const TOP = 440;
 const BOTTOM = 1372;
 const SIDE = 60;
+const KEY = 80; // wysokość przycisku efektu
+const ABOVE = 36; // odstęp między padami a efektami
 
-export function layout(rows, cols) {
+export function layout(rows, cols, keys = 0) {
   const gap = 16;
   const label = 42;
   const between = 24;
-  const h = Math.min(196, (BOTTOM - TOP - between * (rows - 1)) / rows - label);
-  const w = (REEL.w - 2 * SIDE - gap * (cols - 1)) / cols;
-  const block = rows * (h + label) + between * (rows - 1);
+  const room = keys ? ABOVE + KEY : 0;
+  const h = Math.min(196, (BOTTOM - TOP - room - between * (rows - 1)) / rows - label);
+  const wide = (n) => (REEL.w - 2 * SIDE - gap * (n - 1)) / n;
+  const w = wide(cols);
+  const block = rows * (h + label) + between * (rows - 1) + room;
   const top = TOP + (BOTTOM - TOP - block) / 2;
   const pads = Array.from({ length: rows }, (_, r) =>
     Array.from({ length: cols }, (_, c) => ({
@@ -118,5 +129,11 @@ export function layout(rows, cols) {
       h,
     })),
   );
-  return { pads, label, beats: { x: SIDE, y: top + block + 34, w: REEL.w - 2 * SIDE, h: 14 } };
+  const effects = Array.from({ length: keys }, (_, i) => ({
+    x: SIDE + i * (wide(keys) + gap),
+    y: top + block - KEY,
+    w: wide(keys),
+    h: KEY,
+  }));
+  return { pads, label, effects, beats: { x: SIDE, y: top + block + 34, w: REEL.w - 2 * SIDE, h: 14 } };
 }

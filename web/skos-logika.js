@@ -144,7 +144,12 @@ const symbols = {
   Slash: '/',
 };
 const available = '67890YUIOPHJKLMN12345QWERTASDFGZXCVB' + Object.values(symbols).join('');
+// Strzałki trzymają efekty, więc nowe pętle ich nie dostają.
+const arrows = { ArrowLeft: '←', ArrowDown: '↓', ArrowUp: '↑', ArrowRight: '→' };
+export const isArrow = (letter) => Object.values(arrows).includes(letter);
 export function shortcut({ key, code, shiftKey }) {
+  if (Object.hasOwn(arrows, key)) return arrows[key];
+  if (isArrow(key)) return key;
   if (shiftKey && /^Digit[0-9]$/.test(code)) return code.at(-1);
   if (shiftKey && Object.hasOwn(symbols, code)) return symbols[code];
   const letter = key.toUpperCase();
@@ -170,6 +175,14 @@ export function withLoopKeys(keys, rows, count) {
       if (c >= count && clip) add('pad-' + r + '-' + c, r, false);
     }),
   );
+  return next;
+}
+
+// Efekty dostają strzałki, o ile nie robią one już czegoś innego.
+export function withEffectKeys(keys, effects) {
+  const next = { ...keys };
+  for (const { id, key } of effects)
+    if (!Object.hasOwn(next, key) && !Object.values(next).includes('fx-' + id)) next[key] = 'fx-' + id;
   return next;
 }
 

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Tape } from '../web/magnetofon.js';
 import { Dziennik, lit, trim, layout, FPS, REEL } from '../web/rolka-logika.js';
+import { heard, hold } from '../web/efekty-logika.js';
 
 const sound = (frames, v = 0.5) => new Float32Array(frames * 2).fill(v);
 
@@ -123,6 +124,50 @@ test('Nagrana pętla zapala pady, z których się składa', () => {
   assert.ok(Math.abs(at(9.5).pos - 0.5 / 8) < 1e-9);
 });
 
+// --- efekty ---------------------------------------------------------------------
+
+test('Dziennik: efekt nie rusza padów, a zmiany w tej samej chwili się łączą', () => {
+  const log = new Dziennik();
+  log.voice(1, 0, v(2, 1), { scene, started: 1 });
+  log.effect(3, { time: { id: 'back' }, lift: null });
+  log.voice(3, 0, v(2, 1), { scene, started: 1 });
+  log.effect(5, { time: { id: 'back' }, lift: 5 });
+  log.effect(6, null);
+  assert.equal(log.at(2).fx, null);
+  assert.equal(log.at(3).fx.time.id, 'back');
+  assert.equal(log.at(3).voices[0].c, 2);
+  assert.equal(log.at(3).voices[0].since, 3);
+  assert.equal(log.at(5.5).fx.lift, 5);
+  assert.equal(log.at(6).fx, null);
+  log.effect(7, { time: null, lift: 7 });
+  log.silence(8);
+  assert.equal(log.at(8).fx, null);
+});
+
+test('Efekt trzymany przy samej ciszy nie tworzy wpisu bez sceny', () => {
+  const log = new Dziennik();
+  const back = { time: { id: 'back' }, lift: null };
+  log.effect(1, back); // wszystkie rzędy wyciszone, nic jeszcze nie zagrało
+  assert.equal(log.at(2), null);
+  log.voice(3, 0, v(0, 3), { scene, started: 1, fx: back }); // włączony rząd gra już przez efekt
+  assert.ok(log.list.every((entry) => entry.scene));
+  assert.equal(log.at(3).fx, back);
+  log.voice(4, 0, v(1, 3), { scene, started: 1, fx: null });
+  assert.equal(log.at(4).fx, null);
+});
+
+test('Kreska na padzie pokazuje dźwięk, który słychać przez efekt', () => {
+  const grid = { started: 0, beat: 1 };
+  const voice = { ...v(2, 0), since: 1.5 };
+  const pos = (fx, t) => lit(voice, t, scene, heard(fx, t)).pos * 8;
+  const back = hold('back', 3, grid);
+  assert.ok(Math.abs(pos(back, 3.5) - 2.5) < 1e-9, 'od tyłu');
+  const stutter = hold('stutter', 3, grid);
+  assert.ok(Math.abs(pos(stutter, 3.75) - 3.25) < 1e-9, 'druga powtórka ósemki');
+  assert.equal(lit(voice, 3.75, scene, heard(stutter, 3.75)).since, 2.25, 'błysk liczy prawdziwy czas');
+  assert.equal(pos(null, 3.5), 3.5);
+});
+
 // --- przycięcie do taktów ------------------------------------------------------
 
 function played({ seconds, full = false, start = 0, stop = null }) {
@@ -176,5 +221,21 @@ test('Układ mieści się w bezpiecznej strefie pionowego wideo', () => {
       for (let r = 1; r < rows; r++) assert.ok(box.pads[r][0].y > box.pads[r - 1][0].y + box.pads[r - 1][0].h);
       assert.ok(box.beats.y + box.beats.h < 1480);
     }
+  }
+});
+
+test('Rząd efektów mieści się między padami a taktami', () => {
+  for (let rows = 1; rows <= 6; rows++) {
+    const box = layout(rows, 5, 4);
+    const last = box.pads.at(-1)[0];
+    assert.equal(box.effects.length, 4);
+    for (const p of box.effects) {
+      assert.ok(p.y > last.y + last.h + 15 && p.y + p.h < box.beats.y - 15, `${rows} rzędów`);
+      assert.ok(p.x >= 40 && p.x + p.w <= REEL.w - 40);
+      assert.ok(p.h >= 70);
+    }
+    assert.ok(last.h >= 70);
+    assert.ok(box.beats.y + box.beats.h < 1480);
+    assert.deepEqual(layout(rows, 5).effects, []);
   }
 });

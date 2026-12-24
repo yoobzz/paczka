@@ -13,7 +13,8 @@ Then you can play with it right away:
 
 - **Slant**: the song cut into two-bar moments, one row per instrument. Pick a different moment for each
   instrument and the drums from the intro play under the vocal from the chorus. Play the pads from your
-  keyboard, record loops, turn on Auto, or blend in a second song (tempo and key are matched).
+  keyboard, hold the arrow keys to run the music backwards, stop it like a tape or make it stutter, record
+  loops, turn on Auto, or blend in a second song (tempo and key are matched).
 - **Arrange**: a whole track built from your samples. "Do it for me" writes a first version, you change what you like.
 - **Make a reel**: one click turns what you just played into a vertical video for Instagram or TikTok.
 
@@ -78,6 +79,10 @@ The app picks English or Polish from your browser. The **EN / PL** button at the
    - Click a time above a column to hear those two bars. Drag across the pads so each instrument plays
      from a different place. An empty pad means the instrument is too quiet or absent there.
    - The letters and digits on the pads are keyboard shortcuts. **Keys** lets you change them.
+   - **Effects** work while you hold a button under the pads or an arrow key: **←** plays the music backwards,
+     **↓** stops it like a tape, **↑** takes the bass away and adds echo, **→** repeats a slice faster and faster.
+     Let go and the music comes back right on the beat. **↑** combines with any other arrow. **Last 30 s** and
+     reels include the effects, **Save WAV** saves the loop without them.
    - **Loop** records two bars of your playing in that row and adds them as a new pad.
    - **Auto** changes one pad at a time, in rhythm. Play a pad yourself to take that row over for two bars.
    - **Shuffle** remixes, the lock icon keeps a row as it is, clicking an instrument's name mutes it.
@@ -150,10 +155,12 @@ Sparse arrangements with dry vocals work best, dense rock and lo-fi worst.
    -1 dBFS peak, 24-bit WAV. `Stems/` holds the full stems and an instrumental.
 6. **Slant** (`paczka/skos.py`, `web/skos*.js`): two-bar windows from the stems, time-stretched and transposed
    by the shortest interval between the detected keys when blending two songs.
-7. **Arrange** (`web/graj*.js`): plain ES modules, no build step. Web Audio with live gates. State in the browser's localStorage.
-8. **Reels** (`web/rolka*.js`, `paczka/rolka.py`): the browser logs what sounded against the audio clock, draws the
+7. **Effects in Slant** (`web/efekty*.js`): backwards, tape stop and stutter change where each pad reads its sound
+   from, so muting and switching pads still work while an effect is held.
+8. **Arrange** (`web/graj*.js`): plain ES modules, no build step. Web Audio with live gates. State in the browser's localStorage.
+9. **Reels** (`web/rolka*.js`, `paczka/rolka.py`): the browser logs what sounded against the audio clock, draws the
    frames in Web Workers and sends them to the local server, where ffmpeg joins them with the recorded audio.
-9. **English** (`web/jezyk*.js`): the code is in Polish, and a dictionary (`jezyk-en.js`, `jezyk-en-graj.js`)
+10. **English** (`web/jezyk*.js`): the code is in Polish, and a dictionary (`jezyk-en.js`, `jezyk-en-graj.js`)
    translates the page before it is painted.
 
 Server: FastAPI on `127.0.0.1:8960` (other port: `PACZKA_PORT`). Safe restart: `narzedzia/restart.sh`

@@ -15,7 +15,8 @@ Potem możesz od razu na tym grać:
 
 - **Na skos**: piosenka pocięta na dwutaktowe fragmenty, jeden rząd na instrument. Dla każdego instrumentu
   wybierasz inne miejsce, więc bębny z intra grają pod wokalem z refrenu. Grasz na padach z klawiatury,
-  nagrywasz pętle, włączasz Auto albo dokładasz drugą piosenkę (tempo i tonacja dopasowują się same).
+  trzymasz strzałki, żeby puścić muzykę od tyłu, zatrzymać ją jak taśmę albo zaciąć, nagrywasz pętle,
+  włączasz Auto albo dokładasz drugą piosenkę (tempo i tonacja dopasowują się same).
 - **Graj**: cały utwór z Twoich sampli. „Zrób za mnie” układa pierwszą wersję, a Ty zmieniasz, co chcesz.
 - **Zrób rolkę**: jeden klik zamienia Twoje granie w pionowe wideo na Instagram albo TikTok.
 
@@ -81,6 +82,7 @@ Język (polski albo angielski) PACZKA bierze z przeglądarki. Zmienisz go przyci
    - Kliknij czas nad kolumną, żeby posłuchać dwóch taktów. Przeciągnij po padach, żeby każdy instrument grał z innego miejsca. Puste pole oznacza, że w tym fragmencie instrument jest za cichy albo go nie ma.
    - Kliknij nazwę instrumentu, żeby go wyciszyć. Kłódka zachowuje wybór padu podczas mieszania. **Pomieszaj** zmienia pozostałe słyszalne ścieżki.
    - Graj klawiszami widocznymi na padach. Pierwsze rzędy to `12345`, `QWERT`, `ASDFG` i `ZXCVB`. Żeby zmienić skrót, kliknij **Klawisze**, wybierz przycisk lub pad, wciśnij literę albo cyfrę i kliknij **Gotowe**. Zajęty klawisz przejdzie na nowy przycisk. Backspace usuwa przypisanie.
+   - **Efekty** działają, dopóki trzymasz przycisk pod padami albo strzałkę na klawiaturze. **←** puszcza muzykę od tyłu, **↓** zatrzymuje ją jak taśmę, **↑** zabiera bas i dodaje echo, a **→** powtarza kawałek coraz szybciej. Po puszczeniu muzyka wraca równo w rytmie. **↑** możesz łączyć z każdą inną strzałką. Efekty słychać w **Ostatnie 30 s** i w rolce, a **Zapisz WAV** pobiera pętlę bez nich. Podczas nagrywania pętli są wyłączone.
    - Kliknij **Loop** przy wybranym instrumencie. Pierwsze uderzenie w pad w tym rzędzie rozpoczyna nagrywanie. Każde następne gra fragment od początku. Po dwóch taktach sekwencja pojawi się jako dodatkowy kafelek w tym samym rzędzie. **Zapisz** kończy nagrywanie wcześniej i pozwala ostatniemu padowi dograć do końca dwóch taktów. Esc anuluje nagranie.
    - **Shift + klawisz** padu, pętli lub przycisku **Loop** wycisza cały rząd. Powtórz skrót, żeby włączyć go z tym samym wyborem. Tak samo działa **Shift + klik**.
    - Możesz nagrać kilka pętli. Każda nowa pętla i każdy przycisk **Loop** dostają automatycznie wolny klawisz. Gdy zabraknie wolnych klawiszy, możesz przenieść wybrany skrót w trybie **Klawisze**. Pętle i skróty są wspólne dla A i B i zapisują się w tej przeglądarce dla wybranej paczki lub pary paczek. **×** usuwa nagranie z obu wersji.
@@ -152,9 +154,11 @@ Dotyczy to też rolek: Instagram i TikTok mogą wyciszyć rolkę zrobioną z cud
    krótkie wyciszenia, szczyt -1 dBFS, WAV 24-bit. `Stems/` z pełnymi ścieżkami i instrumentalem.
 6. **GRAJ** (`web/graj*.js`): czyste moduły ES bez budowania. Model utworu w `graj-utwor.js`, odtwarzanie
    Web Audio z bramkami na żywo w `graj-dzwiek.js`, taśma w `graj-tasma.js`. Zapis w localStorage przeglądarki.
-7. **Rolka** (`web/rolka*.js`, `paczka/rolka.py`): przeglądarka zapisuje, co i kiedy zagrało według zegara audio,
+7. **Efekty w Na skos** (`web/efekty*.js`): od tyłu, taśma i zacinka zmieniają to, skąd każdy pad bierze dźwięk,
+   więc wyciszanie i zmiana padów działają też w trakcie efektu. Rytm liczy `efekty-logika.js` bez przeglądarki.
+8. **Rolka** (`web/rolka*.js`, `paczka/rolka.py`): przeglądarka zapisuje, co i kiedy zagrało według zegara audio,
    rysuje klatki w osobnych wątkach i wysyła je do lokalnego serwera, a ffmpeg skleja je z nagranym dźwiękiem.
-8. **Angielski** (`web/jezyk*.js`): kod jest po polsku, a słownik (`jezyk-en.js`, `jezyk-en-graj.js`)
+9. **Angielski** (`web/jezyk*.js`): kod jest po polsku, a słownik (`jezyk-en.js`, `jezyk-en-graj.js`)
    tłumaczy stronę, zanim się narysuje.
 
 Serwer: FastAPI na `127.0.0.1:8960` (inny port: zmienna `PACZKA_PORT`). Restart bez przerywania pracy:

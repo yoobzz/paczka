@@ -16,7 +16,11 @@ import {
   shortcut,
   freeKey,
   withLoopKeys,
+  withEffectKeys,
+  isArrow,
 } from './skos-logika.js';
+import { EFFECTS, heard, place, speed } from './efekty-logika.js';
+import { Effects, dress } from './efekty.js';
 import { cover } from './okladka.js';
 import { tr } from './jezyk.js';
 import { connectTape, downloadFile, downloadWav } from './magnetofon.js';
@@ -84,6 +88,19 @@ const undo = [[], []],
 const level = () => 0.97 / Math.max(1, rows.length * 0.81);
 const pads = [],
   tracks = [];
+let effect = null, // efekt zmieniający czas, który teraz słychać
+  switched = 0, // kiedy ostatnio przełączył głosy
+  clicked = null; // co ostatnio kliknięto
+// Najbliższa chwila, w której można przełączyć dźwięk.
+const soon = () => Math.max(started, switched, ctx.currentTime + 0.008);
+const effects = new Effects($('#effects'), {
+  soon,
+  grid: () => ({ started, beat: frames / rate / 8 }),
+  change: switchEffect,
+  play: start,
+  note: noteEffects,
+  hint: (text) => (hint.textContent = text),
+});
 
 function unpack(info, bytes) {
   const pcm = new Int16Array(bytes);
@@ -248,6 +265,7 @@ function restoreTools(saved) {
     }
   }
   if (!saved?.autoLoopKeys) bindings = withLoopKeys(bindings, rows, count);
+  if (!saved?.effectKeys) bindings = withEffectKeys(bindings, EFFECTS);
   showKeys();
 }
 
@@ -319,6 +337,7 @@ function showKeys() {
   }
 }
 function setMapping(on) {
+  effects.clear();
   mapping = on;
   target = null;
   document.body.classList.toggle('mapping', on);
@@ -335,8 +354,16 @@ function editKeys(e) {
     else if (recording) finishRecording(true);
     return;
   }
-  if (e.target.matches('input:not([type=range]),select,textarea,[contenteditable=true]')) return;
+  if (e.key === 'Tab') clicked = null;
   const letter = shortcut(e);
+  // Pole kliknięte myszą zostaje aktywne, ale klawisze mają dalej grać. Gdy ktoś dojdzie do niego
+  // Tabem, klawisze zmieniają pole.
+  if (e.target === clicked && clicked.matches('select,input[type=range]')) clicked.blur();
+  else if (
+    e.target.matches('input:not([type=range]),select,textarea,[contenteditable=true]') ||
+    (e.target.matches('input') && isArrow(letter))
+  )
+    return;
   if (mapping) {
     if (!target || (!letter && !['Backspace', 'Delete'].includes(e.key))) return;
     e.preventDefault();
@@ -367,7 +394,8 @@ function editKeys(e) {
     return;
   }
   if (b.disabled) return;
-  if (b.classList.contains('pad')) choose(b);
+  if (b.dataset.fx) effects.press(e.code, b.dataset.fx);
+  else if (b.classList.contains('pad')) choose(b);
   else b.click();
 }
 function bindKeys() {
@@ -375,7 +403,7 @@ function bindKeys() {
   $('#keys').onclick = () => setMapping(!mapping);
   $('#doneKeys').onclick = () => setMapping(false);
   $('#resetKeys').onclick = () => {
-    bindings = withLoopKeys(defaultKeys(rows, count), rows, count);
+    bindings = withEffectKeys(withLoopKeys(defaultKeys(rows, count), rows, count), EFFECTS);
     target = null;
     showKeys();
     save();
@@ -397,7 +425,13 @@ function bindKeys() {
     },
     true,
   );
+  document.addEventListener('pointerdown', (e) => (clicked = e.target), true);
   document.addEventListener('keydown', editKeys);
+  document.addEventListener('keyup', (e) => {
+    // Puszczenia klawisza trzymanego razem z Cmd macOS nie zgłasza.
+    if (e.key === 'Meta') effects.clear();
+    else effects.release(e.code);
+  });
 }
 
 function remember() {
@@ -409,7 +443,7 @@ function remember() {
 function save() {
   const loops = rows.map((row) => row.slice(count));
   try {
-    localStorage.setItem(key, JSON.stringify({ mixes, side, loops, bindings, autoLoopKeys: true }));
+    localStorage.setItem(key, JSON.stringify({ mixes, side, loops, bindings, autoLoopKeys: true, effectKeys: true }));
   } catch {
     $('#note').textContent = 'Brak miejsca na zapis w przeglądarce. Pobierz WAV przed wyjściem.';
   }
@@ -462,6 +496,7 @@ function update(previousDuration) {
   $('#a').disabled = $('#b').disabled = !!recording;
   $('#dna').disabled = !!recording || mapping;
   $('#keys').disabled = !!recording || !!pending;
+  effects.enable(!recording || mapping);
   $('#primary').disabled = $('#other').disabled = !!recording || mapping || songs.size < 2;
   matrix.querySelectorAll('.remove').forEach((b) => (b.disabled = !!recording));
 
@@ -508,6 +543,7 @@ function toggleRecord(r) {
     return;
   }
   if (state().locks[r]) return;
+  effects.clear(); // pętla zapamiętuje same uderzenia
   recording = { r, hits: [], start: null, phase: 0 };
   $('#recStatus').hidden = false;
   $('#recText').textContent = names[r] + ' · zagraj pierwszy pad w tym rzędzie. Masz dwa takty.';
@@ -516,7 +552,7 @@ function toggleRecord(r) {
 function strike(c) {
   if (!running) start();
   const take = recording;
-  const when = Math.max(started, ctx.currentTime + 0.008);
+  const when = soon();
   if (take.start === null) {
     take.start = when;
     // W tle przeglądarka może wstrzymać animację, gdy dźwięk dalej gra.
@@ -577,13 +613,14 @@ function finishRecording(cancel) {
 
 // Wszystkie zmiany startują w tej samej fazie pętli. Krótka rampa chroni przed trzaskiem.
 function sync(previousDuration) {
+  if (state().muted.every(Boolean)) hushEffects();
   const liveRow = recording?.hits.length ? recording.r : null;
   const changes = voiceChanges(voices, state(), !!previousDuration, liveRow).map(({ i, id }) => ({
     i,
     id,
-    buffer: id ? soundAt(i) : null,
+    buffer: id ? ahead(soundAt(i)) : null,
   }));
-  const time = Math.max(started, ctx.currentTime + 0.008);
+  const time = soon();
   const duration = frames / rate;
   const offset = loopOffset(time, started, previousDuration ?? duration, duration);
   if (previousDuration) started = time - offset;
@@ -592,11 +629,41 @@ function sync(previousDuration) {
   voices.length = rows.length;
 }
 
+// Miejsce w pętli, od którego liczy się rytm efektu, gdy w chwili `time` gra jej sekunda `offset`.
+const effectStart = (time, offset) => (effect ? Math.round((effect.from - time + offset) * rate) : 0);
+// Przerób dźwięk przed wyznaczeniem chwili przełączenia, żeby się na nią nie spóźnić.
+const ahead = (buffer) => (dress(effect, buffer, effectStart(started, 0)), buffer);
+
+// Efekt wchodzi albo oddaje muzykę. Wszystkie głosy przeskakują w to samo miejsce pętli.
+function switchEffect(fx, time) {
+  const length = frames / rate;
+  effect = fx;
+  for (const v of voices) if (v) ahead(v.buffer);
+  switched = Math.max(time, soon() + 0.005); // zegar audio skacze co kilka milisekund
+  if (fx) effect = { ...fx, at: switched, from: fx.id === 'tape' ? switched : fx.from };
+  noteEffects(switched);
+  const offset = loopOffset(switched, started, length, length);
+  voices.forEach((v, i) => v && replaceVoice(i, v.id, v.buffer, switched, offset, 0.005, v.c));
+  return effect;
+}
+// Efekty w dzienniku rolki.
+const held = () => (effect || effects.lift ? { time: effect, lift: effects.lift?.at ?? null } : null);
+function noteEffects(time) {
+  log.effect(time, held(), recorder ? recorder.oldest / ctx.sampleRate : undefined);
+}
+// Gdy wszystko jest wyciszone, echo też ma milczeć.
+function hushEffects() {
+  if (!effect && !effects.sounding) return;
+  effects.stop();
+  effect = null;
+  noteEffects(soon());
+}
+
 function replaceVoice(i, id, buffer, time, offset, fade = 0.005, c = state().picks[i]) {
   // Rolka odtwarza z dziennika, który pad było słychać w której chwili.
   const loop = c >= count ? rows[i][c] : null;
   const oldest = recorder ? recorder.oldest / ctx.sampleRate : undefined;
-  log.voice(time, i, buffer && { c, start: time - offset, loop }, { scene, started }, oldest);
+  log.voice(time, i, buffer && { c, start: time - offset, loop }, { scene, started, fx: held() }, oldest);
   const old = voices[i];
   if (old) {
     old.gain.gain.setTargetAtTime(0, time, fade);
@@ -606,13 +673,21 @@ function replaceVoice(i, id, buffer, time, offset, fade = 0.005, c = state().pic
   if (buffer) {
     const src = ctx.createBufferSource(),
       gain = ctx.createGain();
-    src.buffer = buffer;
+    const at = place(effect, time, offset, frames / rate);
+    src.buffer = dress(effect, buffer, effectStart(time, offset));
     src.loop = true;
+    if (at.loopEnd) Object.assign(src, { loopStart: at.loopStart, loopEnd: at.loopEnd });
     gain.gain.value = 0;
     gain.gain.setTargetAtTime(level(), time, fade);
+    if (effect?.id === 'tape') {
+      const end = Math.max(time, effect.from + effect.length);
+      src.playbackRate.setValueAtTime(speed(effect, time), time);
+      src.playbackRate.linearRampToValueAtTime(0, end);
+      gain.gain.setTargetAtTime(0, Math.max(time, end - 0.1), 0.03);
+    }
     src.connect(gain).connect(master);
-    src.start(time, offset);
-    voices[i] = { id, src, gain };
+    src.start(time, at.offset);
+    voices[i] = { id, src, gain, buffer, c };
   }
 }
 let auto = false,
@@ -663,9 +738,11 @@ function advanceAuto(step) {
 
 function frame() {
   if (!running) return;
-  const elapsed = (Math.max(0, ctx.currentTime - started) * rate) / frames;
-  const fraction = elapsed % 1;
-  matrix.style.setProperty('--pos', fraction * 100 + '%');
+  const part = (time) => ((((time - started) * rate) / frames) % 1 + 1) % 1;
+  const now = Math.max(started, ctx.currentTime);
+  const fraction = part(now);
+  // Kreska pokazuje miejsce, które słychać, a kropki u góry prawdziwy beat.
+  matrix.style.setProperty('--pos', part(heard(effect, now)) * 100 + '%');
   for (let i = 0; i < 8; i++) beat.children[i].classList.toggle('lit', i === Math.floor(fraction * 8));
   if (recording?.hits.length) {
     const progress = Math.max(0, ((ctx.currentTime - recording.start) * rate) / frames);
@@ -681,8 +758,10 @@ function start() {
   if (!ctx) {
     ctx = new AudioContext();
     master = ctx.createGain();
-    master.connect(ctx.destination);
-    tape = connectTape(ctx, master);
+    const output = ctx.createGain();
+    effects.connect(ctx, master, output);
+    output.connect(ctx.destination);
+    tape = connectTape(ctx, output);
     tape.then((ready) => (recorder = ready));
   }
   ctx.resume();
@@ -698,6 +777,8 @@ function stop() {
   running = false;
   clearTimeout(autoTimer);
   if (recording) finishRecording(false);
+  effects.stop();
+  effect = null;
   log.silence(ctx.currentTime);
   cancelAnimationFrame(raf);
   for (const v of voices)
@@ -745,8 +826,9 @@ function bind() {
   $('#cancel').onclick = () => finishRecording(true);
   matrix.onpointerdown = (e) => {
     const p = e.target.closest('.pad');
-    if (mapping || e.shiftKey || !p || p.disabled || e.button !== 0 || !e.isPrimary) return;
-    if (p.closest('.bank') && e.pointerType === 'touch') return;
+    // Kolejny palec gra, gdy pierwszy trzyma efekt, ale nie wtedy, gdy inny już gra na padach.
+    if (mapping || e.shiftKey || !p || p.disabled || e.button !== 0 || (gesture && !e.isPrimary)) return;
+    if (p.closest('.bank') && e.pointerType === 'touch' && e.isPrimary) return;
     gesture = { id: e.pointerId, saved: false, last: p };
     matrix.setPointerCapture(e.pointerId);
     choose(p);
@@ -759,7 +841,9 @@ function bind() {
       choose(p);
     }
   };
-  matrix.onlostpointercapture = () => (gesture = null);
+  matrix.onlostpointercapture = (e) => {
+    if (e.pointerId === gesture?.id) gesture = null;
+  };
   matrix.addEventListener('click', (e) => {
     const p = e.target.closest('.pad');
     if (!p) return;
@@ -895,7 +979,10 @@ async function saveReel() {
   button.disabled = false;
 }
 
-$('#help').onclick = () => $('dialog').showModal();
+$('#help').onclick = () => {
+  $('dialog').showModal();
+  $('dialog').scrollTop = 0; // aktywny przycisk jest na dole i przewinąłby pomoc do końca
+};
 
 const songOption = (song, id) => Object.assign(new Option(song.title, id), { translate: false });
 
@@ -941,6 +1028,7 @@ async function loadAudio(first, second, signal) {
 }
 
 function install(first, guest, data) {
+  effects.clear();
   const previousDuration = running ? frames / rate : undefined;
   jid = first;
   other = guest;
@@ -958,6 +1046,7 @@ function install(first, guest, data) {
       color: partInfo(partOf(part)).color,
       peaks: rows[r].map((clip) => clip && peaksOf(clip)),
     })),
+    effects: EFFECTS.map(({ id, key, name }) => ({ id, key, name: tr(name) })),
     songs: [pack, second].filter(Boolean).map((song) => ({
       title: song.title,
       info: song.bpm + ' BPM' + (song.key ? ' · ' + song.key : ''),

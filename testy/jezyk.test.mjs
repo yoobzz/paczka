@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { english, lang, misses, tr } from '../web/jezyk.js';
 import { EN, GENERAL } from '../web/jezyk-en.js';
 import { EN_GRAJ } from '../web/jezyk-en-graj.js';
+import { EFFECTS } from '../web/efekty-logika.js';
 
 const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const ALL = { ...EN, ...EN_GRAJ, ...GENERAL };
@@ -52,6 +53,11 @@ for (const page of ['index', 'skos', 'graj'])
     assert.ok(texts.length > 1);
     assert.deepEqual(missing([...texts, ...labels]), []);
   });
+
+test('Nazwa i opis każdego efektu mają tłumaczenie', () => {
+  assert.deepEqual(missing(EFFECTS.flatMap(({ name, tip }) => [name, tip])), []);
+  assert.notEqual(english('Od tyłu'), english('Wstecz'), 'efekt i poziom DNA muszą się różnić');
+});
 
 test('Każdy krok samouczka ma tłumaczenie całego akapitu', () => {
   const source = read('web/graj-samouczek.js');

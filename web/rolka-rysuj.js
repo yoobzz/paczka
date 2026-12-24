@@ -1,5 +1,6 @@
 // Rysuje klatki rolki w osobnym wątku: granie się nie zacina, a karta w tle nie zwalnia pracy.
 
+import { heard } from './efekty-logika.js';
 import { Dziennik, FPS, REEL, clockOf, layout, lit } from './rolka-logika.js';
 
 const BG = '#15151a';
@@ -49,8 +50,8 @@ function padImage({ w, h }, color, peaks, on) {
   return canvas;
 }
 
-function prepare(scene, art) {
-  const box = layout(scene.rows.length, scene.count);
+function prepare(scene, art, withEffects) {
+  const box = layout(scene.rows.length, scene.count, withEffects ? scene.effects.length : 0);
   return {
     ...box,
     images: scene.rows.map((row, r) =>
@@ -163,10 +164,39 @@ function drawLit(g, box, image, color, pad, level, strength = 1) {
   g.restore();
 }
 
+// Strzałki pod padami: świeci ta, którą trzymasz.
+function drawEffects(g, boxes, effects, fx, t) {
+  boxes.forEach(({ x, y, w, h }, i) => {
+    const { id, key, name } = effects[i];
+    const since = id === 'lift' ? fx?.lift : fx?.time?.id === id ? fx.time.at : null;
+    const on = since != null;
+    const hit = on ? Math.max(0, 1 - (t - since) / FLASH) : 0;
+    g.save();
+    g.translate(x + w / 2, y + h / 2);
+    g.scale(1 + 0.06 * hit * hit, 1 + 0.06 * hit * hit);
+    g.fillStyle = on ? LAV : OFF;
+    g.beginPath();
+    g.roundRect(-w / 2, -h / 2, w, h, 20);
+    g.fill();
+    g.fillStyle = on ? INK : LAV;
+    g.textBaseline = 'middle';
+    g.textAlign = 'left';
+    g.font = font(38);
+    const arrow = g.measureText(key).width;
+    g.font = font(28, 600);
+    const [label] = lines(g, name, w - arrow - 44, 1);
+    const left = -(arrow + 12 + g.measureText(label).width) / 2;
+    g.fillText(label, left + arrow + 12, 2);
+    g.font = font(38);
+    g.fillText(key, left, 0);
+    g.restore();
+  });
+}
+
 function draw(g, log, t, ready) {
-  const state = log.at(t) ?? { ...log.list[0], voices: [], playing: false };
+  const state = log.at(t) ?? { ...log.list[0], voices: [], playing: false, fx: null };
   const { scene } = state;
-  const { pads, images, art, beats } = ready.get(scene);
+  const { pads, images, art, beats, effects } = ready.get(scene);
   g.globalAlpha = 1;
   g.fillStyle = BG;
   g.fillRect(0, 0, REEL.w, REEL.h);
@@ -174,8 +204,11 @@ function draw(g, log, t, ready) {
 
   const before = log.at(t - GLOW);
   scene.rows.forEach((row, r) => {
-    const now = lit(state.voices[r], t, scene);
-    const last = before?.scene === scene ? lit(before.voices[r], t - GLOW, scene) : null;
+    const now = lit(state.voices[r], t, scene, heard(state.fx?.time, t));
+    const last =
+      before?.scene === scene
+        ? lit(before.voices[r], t - GLOW, scene, heard(before.fx?.time, t - GLOW))
+        : null;
     g.textBaseline = 'alphabetic';
     g.textAlign = 'left';
     g.font = font(30);
@@ -192,6 +225,8 @@ function draw(g, log, t, ready) {
       drawLit(g, pads[r][now.c], images[r][now.c].on, row.color, now, level);
     }
   });
+
+  drawEffects(g, effects, scene.effects, state.fx, t);
 
   const length = scene.frames / scene.rate;
   const phase = (((t - state.started) % length) + length) % length;
@@ -211,7 +246,8 @@ function draw(g, log, t, ready) {
 async function work({ list, scenes, art, marks, rate, length, from, first, last }) {
   const log = new Dziennik(list);
   const clock = clockOf(marks);
-  const ready = new Map(scenes.map((scene, i) => [scene, prepare(scene, art[i])]));
+  const withEffects = list.some(({ fx }) => fx);
+  const ready = new Map(scenes.map((scene, i) => [scene, prepare(scene, art[i], withEffects)]));
   const canvas = new OffscreenCanvas(REEL.w, REEL.h);
   const g = canvas.getContext('2d', { alpha: false, willReadFrequently: true });
   const frames = [];

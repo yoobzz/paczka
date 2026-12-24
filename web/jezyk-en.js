@@ -94,6 +94,16 @@ const SLANT = {
   Loop: 'Loop',
   Fragment: 'Moment',
   'Wybór fragmentów': 'Clips',
+  Efekty: 'Effects',
+  trzymaj: 'hold',
+  'Od tyłu': 'Backwards',
+  Taśma: 'Tape stop',
+  Odlot: 'Lift-off',
+  Zacinka: 'Stutter',
+  'Muzyka leci od tyłu, równo w rytmie.': 'The music runs backwards, right on the beat.',
+  'Muzyka zwalnia i staje jak wyłączany magnetofon.': 'The music slows to a halt like a tape machine switched off.',
+  'Bas znika i rośnie echo. Puść, a wszystko wróci.': 'The bass drops out and the echo builds. Let go and it all comes back.',
+  'Powtarza kawałek. Im dłużej trzymasz, tym szybciej.': 'Repeats a slice. The longer you hold, the faster it goes.',
   'Zagraj fragment od $1': 'Play everything from $1',
   'Włącz {1}': 'Unmute {1}',
   'Wycisz {1}': 'Mute {1}',
@@ -109,8 +119,8 @@ const SLANT = {
   'Fragment od @1 z zachowaniem blokad.': 'Playing from @1. Locked tracks stayed as they were.',
   'Fragment od @1. Przeciągnij po skosie, żeby zrobić własną wersję.':
     'Playing from @1. Drag diagonally across the pads to make your own version.',
-  'Graj na padach lub klawiaturze. Shift + klawisz albo Shift + klik wycisza i włącza ścieżkę.':
-    'Play the pads or your keyboard. Shift + key or Shift + click mutes and unmutes a track.',
+  'Graj na padach lub klawiaturze. Trzymaj strzałki, żeby dodać efekt. Shift + klawisz albo Shift + klik wycisza i włącza ścieżkę.':
+    'Play the pads or your keyboard. Hold the arrow keys to add an effect. Shift + key or Shift + click mutes and unmutes a track.',
   'Shift + klawisz albo Shift + klik wycisza i włącza ścieżkę.':
     'Shift + key or Shift + click mutes and unmutes a track.',
 
@@ -197,6 +207,9 @@ const HELP = {
   'Klawisze.': 'Keys.',
   'Shift + klawisz padu lub pętli wycisza cały rząd. Powtórz, żeby go włączyć. Tak samo działa Shift + klik. Żeby zmienić skrót, włącz „Klawisze”, kliknij pad albo przycisk i naciśnij wybrany klawisz. Zajęty klawisz trafi do nowego przycisku. Backspace usuwa przypisanie. Wybierz „Gotowe”, żeby znów grać.':
     'Shift + the key of a pad or loop mutes its whole row. Do it again to unmute. Shift + click works the same way. To change a shortcut, turn on “Keys”, click a pad or button and press the key you want. A key that is already taken moves to the new button. Backspace removes a shortcut. Choose “Done” to play again.',
+  'Efekty.': 'Effects.',
+  'Działają, dopóki trzymasz przycisk pod padami albo strzałkę. ← puszcza muzykę od tyłu, ↓ zatrzymuje ją jak taśmę, ↑ zabiera bas i dodaje echo, a → powtarza kawałek coraz szybciej. Gdy puścisz, muzyka wraca równo w rytmie. ↑ możesz łączyć z każdą inną strzałką.':
+    'They work while you hold a button under the pads or an arrow key. ← plays the music backwards, ↓ stops it like a tape, ↑ takes the bass away and adds echo, and → repeats a slice faster and faster. Let go and the music comes back right on the beat. You can combine ↑ with any other arrow.',
   'Auto.': 'Auto.',
   'Zmienia po jednym padzie w rytmie utworu. Łączy dłuższe frazy z szybkimi przejściami między wokalem i gitarą. Pomija wyciszone i zablokowane rzędy. Zagraj pad, żeby przejąć rząd na dwa takty. Kliknij Auto ponownie, żeby zostawić bieżący miks.':
     'Changes one pad at a time, in time with the song. It mixes longer phrases with quick switches between vocals and guitar, and skips muted and locked rows. Play a pad to take over its row for two bars. Click Auto again to keep the current mix.',

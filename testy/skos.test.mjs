@@ -18,7 +18,10 @@ import {
   shortcut,
   freeKey,
   withLoopKeys,
+  isArrow,
+  withEffectKeys,
 } from '../web/skos-logika.js';
+import { EFFECTS } from '../web/efekty-logika.js';
 import { Tape } from '../web/magnetofon.js';
 import { cover } from '../web/okladka.js';
 
@@ -190,7 +193,30 @@ test('Shift rozpoznaje ten sam skrót dla cyfr, liter i znaków', () => {
     assert.equal(shortcut({ key, code, shiftKey: true }), letter);
     assert.equal(shortcut({ key: letter.toLowerCase(), code, shiftKey: false }), letter);
   }
-  for (const key of ['Escape', 'Shift', 'Tab', 'ArrowDown', '']) assert.equal(shortcut({ key }), null);
+  for (const key of ['Escape', 'Shift', 'Tab', 'PageDown', '']) assert.equal(shortcut({ key }), null);
+});
+test('Strzałki to klawisze efektów: działają, dają się zapisać i nie trafiają do pętli', () => {
+  const four = { ArrowLeft: '←', ArrowDown: '↓', ArrowUp: '↑', ArrowRight: '→' };
+  for (const [key, letter] of Object.entries(four)) {
+    assert.equal(shortcut({ key, code: key }), letter);
+    assert.equal(shortcut({ key: letter }), letter, 'odczyt z zapisu');
+    assert.equal(isArrow(letter), true);
+  }
+  assert.equal(isArrow('Q'), false);
+  assert.equal(isArrow(null), false);
+  const full = Array.from({ length: 6 }, () => [1, 1, 1, 1, 1, 1, 1]);
+  assert.ok(!Object.keys(withLoopKeys(defaultKeys(full, 5), full, 5)).some(isArrow));
+});
+test('Efekty dostają strzałki raz, bez ruszania własnych ustawień', () => {
+  const added = withEffectKeys({ Q: 'pad-1-0' }, EFFECTS);
+  assert.deepEqual(added, {
+    Q: 'pad-1-0', '←': 'fx-back', '↓': 'fx-tape', '↑': 'fx-lift', '→': 'fx-stutter',
+  });
+  assert.deepEqual(withEffectKeys(added, EFFECTS), added);
+  const own = withEffectKeys({ '←': 'undo', H: 'fx-tape' }, EFFECTS);
+  assert.equal(own['←'], 'undo');
+  assert.equal(own['↓'], undefined, 'Taśma ma już swój klawisz');
+  assert.equal(own['→'], 'fx-stutter');
 });
 test('Loop i nowe kafelki dostają wolne klawisze, także przy sześciu rzędach', () => {
   const full = Array.from({ length: 6 }, () => [1, 1, 1, 1, 1, { hits: [[0, 0]] }]);
