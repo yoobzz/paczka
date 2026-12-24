@@ -3,6 +3,7 @@ import {
   makeMix,
   selectColumn,
   shuffle,
+  repair,
   valid,
   mutate,
   addHit,
@@ -257,27 +258,30 @@ function drawLoops() {
   pads.splice(0, pads.length, ...matrix.querySelectorAll('.pad'));
   field.setPads(pads);
 }
+// Pętla znika od razu z obu miksów, bo „Cofnij” ją oddaje.
 function removeLoop(r, c) {
-  if (
-    recording ||
-    mapping ||
-    !confirm(tr('Usunąć pętlę ' + (c - count + 1) + ' z rzędu „' + names[r] + '” z obu wersji?'))
-  )
-    return;
+  if (recording || mapping) return;
+  const id = 'pad-' + r + '-' + c;
+  const letter = Object.keys(bindings).find((k) => bindings[k] === id);
+  remember({ r, c, loop: rows[r][c], letter, users: mixes.map((mix) => mix.picks[r] === c) });
   rows[r][c] = null;
-  const repair = (mix) => {
-    if (mix.picks[r] === c) mix.picks[r] = rows[r].findIndex(Boolean);
-    return mix;
-  };
-  mixes.forEach(repair);
-  undo.forEach((list, i) => {
-    undo[i] = list.map((entry) => JSON.stringify(repair(JSON.parse(entry))));
-  });
-  bindings = assignKey(bindings, 'pad-' + r + '-' + c, null);
+  mixes = mixes.map((mix) => repair(mix, rows));
+  bindings = assignKey(bindings, id, null);
   drawLoops();
   showKeys();
   update();
-  say('Usunięto pętlę. Oryginalne fragmenty są nadal dostępne.');
+  tap($('#undo'));
+  say('Usunięto pętlę. „Cofnij” ją przywróci.');
+}
+function giveBack({ r, c, loop, letter, users }) {
+  const first = rows[r].findIndex(Boolean);
+  rows[r][c] = loop;
+  // Drugi miks dostaje pętlę z powrotem, o ile ktoś nie wybrał tam już czegoś innego.
+  users.forEach((used, i) => used && mixes[i].picks[r] === first && (mixes[i].picks[r] = c));
+  const free = letter && !bindings[letter] ? letter : freeKey(bindings, r);
+  if (free) bindings = assignKey(bindings, 'pad-' + r + '-' + c, free);
+  drawLoops();
+  showKeys();
 }
 
 function showKeys() {
@@ -394,9 +398,10 @@ function bindKeys() {
   });
 }
 
-function remember() {
+// Zapisz miks przed zmianą. `lost` to pętla, którą ta zmiana usuwa.
+function remember(lost) {
   const h = undo[side];
-  h.push(JSON.stringify(state()));
+  h.push(JSON.stringify({ ...state(), lost }));
   if (h.length > 60) h.shift();
 }
 
@@ -772,7 +777,10 @@ function spin(dt, live) {
 }
 
 function start() {
-  if (running) return;
+  if (running) {
+    ctx.resume(); // przeglądarka mogła wstrzymać dźwięk, na przykład na czas rozmowy
+    return;
+  }
   if (!ctx) {
     ctx = new AudioContext();
     master = ctx.createGain();
@@ -948,7 +956,9 @@ function bindControls() {
   $('#undo').onclick = () => {
     if (undo[side].length) {
       if (auto) toggleAuto();
-      mixes[side] = JSON.parse(undo[side].pop());
+      const { lost, ...mix } = JSON.parse(undo[side].pop());
+      if (lost) giveBack(lost);
+      mixes[side] = repair(mix, rows);
       update();
       say('Przywrócono poprzedni miks.');
     }

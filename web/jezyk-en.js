@@ -145,8 +145,7 @@ const SLANT = {
   'klawisz $1. Shift + $2 wycisza ścieżkę.': 'key $1. Shift + $2 mutes the track.',
   'brak wolnych klawiszy. Zmień przypisania w „Klawiszach”.': 'no free keys left. Change the shortcuts in “Keys”.',
   'Usuń pętlę #1': 'Delete loop #1',
-  'Usunąć pętlę #1 z rzędu „{2}” z obu wersji?': 'Delete loop #1 from the “{2}” row in both versions?',
-  'Usunięto pętlę. Oryginalne fragmenty są nadal dostępne.': 'Loop deleted. The original clips are still here.',
+  'Usunięto pętlę. „Cofnij” ją przywróci.': 'Loop deleted. “Undo” brings it back.',
 
   // skróty klawiszowe
   Domyślne: 'Defaults',

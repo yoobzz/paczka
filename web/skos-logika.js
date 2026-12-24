@@ -28,6 +28,12 @@ export function shuffle(mix, rows, random = Math.random) {
   });
 }
 
+// Miks, w którym rząd grający usuniętą pętlę wraca do pierwszego fragmentu.
+export const repair = (mix, rows) => ({
+  ...mix,
+  picks: mix.picks.map((c, r) => (rows[r][c] ? c : rows[r].findIndex(Boolean))),
+});
+
 export function valid(mix, rows) {
   return (
     Number.isInteger(mix?.dna) &&

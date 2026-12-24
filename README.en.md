@@ -87,6 +87,7 @@ The app picks English or Polish from your browser. The **EN / PL** button at the
      Let go and the music comes back right on the beat. **↑** combines with any other arrow. **Last 30 s** and
      reels include the effects, **Save WAV** saves the loop without them.
    - The red dot at the end of a row records two bars of your playing there and adds them as a new round pad.
+     **×** deletes it, **Undo** brings it back.
    - **Auto** (the infinity sign) changes one pad at a time, in rhythm. Play a pad yourself to take that row over
      for two bars.
    - **Shuffle** (crossed arrows) remixes. The lock keeps a row as it is and shows up when you hover over the row.

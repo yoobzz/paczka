@@ -5,6 +5,7 @@ import {
   selectColumn,
   shuffle,
   valid,
+  repair,
   mutate,
   addHit,
   validLoop,
@@ -30,6 +31,15 @@ const rows = [
   [null, 1, 1],
   [1, null, 1],
 ];
+test('Po usunięciu pętli rząd, który ją grał, wraca do pierwszego fragmentu', () => {
+  const withLoop = [[1, 1, null, { phase: 0 }], [null, 1, 1, null], [1, null, 1]];
+  const mix = { ...makeMix(rows), picks: [3, 1, 2], dna: 2 };
+  assert.deepEqual(repair(mix, withLoop), mix);
+  const without = [withLoop[0].with(3, null), ...withLoop.slice(1)];
+  assert.deepEqual(repair(mix, without), { ...mix, picks: [0, 1, 2] });
+  assert.deepEqual(repair({ ...mix, picks: [0, 3, 2] }, without).picks, [0, 1, 2]); // pierwsze pole jest puste
+  assert.deepEqual(mix.picks, [3, 1, 2]);
+});
 test('Na skos: start i przywracanie wykluczają puste pola', () => {
   const mix = makeMix(rows);
   assert.deepEqual(mix.picks, [0, 1, 2]);
