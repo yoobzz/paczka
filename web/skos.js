@@ -156,7 +156,7 @@ function drawMatrix({ parts, columns }) {
       <button class="lock">${icon('open', 'loose')}${icon('lock', 'shut')}</button>
     </div>
     ${row.map((clip, c) => pad(clip, r, c)).join('')}
-    <div class="bank"></div>
+    <div class="bank" style="--c: ${colorOf(parts[r])}"></div>
     <button class="record"><i></i>${ring}</button>`;
   const heads = columns.map((col, c) => head(col.at, c)).join('');
   matrix.innerHTML = '<div></div>' + heads + '<div class="bank-label"></div><div></div>' + rows.map(line).join('');
@@ -720,7 +720,7 @@ function hearing() {
     rows: rows.map((_, r) => voices[r] && hearVoice(voices[r], now, whole, pace)),
     speed: pace,
     turn: effect?.id === 'back' ? -1 : pace,
-    kick: effect?.id === 'stutter' && now > effect.at ? Math.exp(-28 * (heard(effect, now) - effect.from)) : 0,
+    kick: effect?.id === 'stutter' && now > effect.at ? Math.exp(-14 * (heard(effect, now) - effect.from)) : 0,
     lift: !!effects.lift,
   };
 }
@@ -770,6 +770,7 @@ function showBeat(i) {
   if (now === (beat.children[i] ?? null)) return;
   now?.classList.remove('lit');
   beat.children[i]?.classList.add('lit');
+  $('#auto').style.setProperty('--nod', i < 0 ? 0 : i % 2 ? -1 : 1);
 }
 function showTake() {
   const progress = Math.max(0, ((ctx.currentTime - recording.start) * rate) / frames);

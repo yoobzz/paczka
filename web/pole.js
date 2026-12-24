@@ -347,12 +347,12 @@ export class Field {
     const since = this.time - row.shaken;
     const shake = since < 0.6 ? 7 * Math.sin(46 * since) * Math.exp(-7 * since) : 0;
     const slow = 1 - (live?.speed ?? 1); // taśma staje
-    const kick = live?.kick ?? 0; // zacinka szarpie
-    const up = this.lift.value;
+    const kick = calm.matches ? 0 : (live?.kick ?? 0); // zacinka szarpie
+    const up = calm.matches ? 0 : this.lift.value;
     const size = born * (1 - row.press.value + 0.045 * level);
     this.within(Math.abs(row.dx.value) > 1 ? {} : pad, (g) => {
       g.globalAlpha = Math.min(1, row.arm.to || row.dim.to > 0.25 ? 1 : 0.25 + row.dim.value);
-      g.translate(pad.x + w / 2 + row.dx.value + shake + 7 * kick, pad.y + h / 2 - 0.13 * h * up + 0.1 * h * slow);
+      g.translate(pad.x + w / 2 + row.dx.value + shake + 14 * kick, pad.y + h / 2 - 0.13 * h * up + 0.1 * h * slow);
       g.rotate(-0.035 * up);
       g.scale(size * (1 + rush), size * (1 - 0.55 * rush) * (1 - 0.3 * slow));
       const tall = h * Math.max(0.075, open);

@@ -124,18 +124,12 @@
         stroke: none;
         transition: transform 0.35s var(--bounce);
       }
-      .logo:hover svg {
-        transform: translateY(-3px);
-      }
       .source {
         position: relative;
         width: var(--disc);
         height: var(--disc);
         border-radius: 50%;
         transition: transform 0.35s var(--bounce);
-      }
-      .source:hover {
-        transform: scale(1.08);
       }
       .source:active {
         transform: scale(0.92);
@@ -311,7 +305,6 @@
       #more path {
         stroke-width: 3.4;
       }
-      #more:hover,
       #more[aria-expanded='true'] {
         background: var(--soft);
       }
@@ -357,9 +350,6 @@
         font-weight: 600;
         text-align: left;
       }
-      #menu > :hover:not(:disabled) {
-        background: #fff;
-      }
       #menu svg {
         width: 22px;
         height: 22px;
@@ -387,7 +377,7 @@
         min-height: 0;
         display: grid;
         grid-template-columns: var(--track) repeat(var(--cols), minmax(0, 1fr)) var(--rec);
-        grid-template-rows: 24px repeat(var(--rows), minmax(var(--low), 190px));
+        grid-template-rows: 24px repeat(var(--rows), minmax(var(--low), 320px));
         align-content: center;
         gap: var(--gap);
       }
@@ -447,12 +437,10 @@
         background: #b9b5c6;
         transition: background 0.12s;
       }
-      .head:hover:enabled i,
       .head:focus-visible i {
         height: 12px;
         border-radius: 6px;
       }
-      .head:hover:enabled i::after,
       .head.whole i::after {
         background: var(--ink);
       }
@@ -481,25 +469,26 @@
         height: 32px;
         transition: transform 0.3s var(--bounce);
       }
-      .mute:hover svg {
-        transform: scale(1.14);
+      .mute:disabled {
+        opacity: 1; /* nagrywany rząd jest teraz najważniejszy */
       }
       /* Wyciszony: przekreślony na skos. */
       .mute::before {
         content: '';
         position: absolute;
+        z-index: 1;
         width: 42px;
         height: 3px;
         border-radius: 2px;
         background: var(--ink);
-        transform: rotate(-45deg) scaleX(0);
+        transform: rotate(45deg) scaleX(0);
         transition: transform 0.25s var(--bounce);
       }
       .mute[aria-pressed='true'] {
         color: var(--faint);
       }
       .mute[aria-pressed='true']::before {
-        transform: rotate(-45deg);
+        transform: rotate(45deg);
       }
       .lock {
         width: 34px;
@@ -518,7 +507,6 @@
       .lock[aria-pressed='true'] .shut {
         display: block;
       }
-      .lock:hover,
       .lock[aria-pressed='true'] {
         color: var(--ink);
       }
@@ -543,9 +531,6 @@
         transition:
           transform 0.3s var(--bounce),
           border-radius 0.2s;
-      }
-      .record:hover:enabled i {
-        transform: none;
       }
       .record svg {
         position: absolute;
@@ -601,21 +586,20 @@
         width: 26px;
         height: 26px;
         border-radius: 50%;
+        background: color-mix(in srgb, var(--c) 13%, #fff);
         transform: scale(0);
         transition: transform 0.2s var(--bounce);
+      }
+      .pad[aria-pressed='true'] + .remove {
+        background: var(--c);
       }
       .remove svg {
         width: 14px;
         height: 14px;
         stroke-width: 2.8;
       }
-      .take:hover .remove,
       .remove:focus-visible {
         transform: none;
-      }
-      .remove:hover {
-        background: var(--red);
-        color: #fff;
       }
       #effects {
         position: relative;
@@ -632,9 +616,6 @@
         -webkit-touch-callout: none;
         touch-action: none;
         transition: transform 0.3s var(--bounce);
-      }
-      #effects button:hover:enabled:not([aria-pressed='true']) {
-        background: #e9e0ff;
       }
       #effects button[aria-pressed='true'] {
         background: var(--lav);
@@ -668,9 +649,6 @@
         transition:
           opacity 0.15s,
           filter 0.15s;
-      }
-      .map:hover:enabled:not([aria-pressed='true']) {
-        opacity: 0.8;
       }
       .map[aria-pressed='true'] {
         background: var(--soft);
@@ -797,31 +775,20 @@
         height: 54px;
         border-radius: 50%;
       }
-      .right button:hover:enabled {
-        background: var(--soft);
-      }
       #auto[aria-pressed='true'] {
         background: var(--lav);
       }
-      /* Włączone Auto goni samo siebie po ósemce. */
+      /* Włączone Auto kiwa głową w rytm. */
       @media (prefers-reduced-motion: no-preference) {
-        #auto[aria-pressed='true'] path {
-          stroke-dasharray: 76 24;
-          animation: run 1.1s linear infinite;
-        }
-      }
-      @keyframes run {
-        to {
-          stroke-dashoffset: -100;
+        #auto[aria-pressed='true'] svg {
+          rotate: calc(var(--nod, 0) * 10deg);
+          transition: rotate 0.18s var(--bounce);
         }
       }
       #shuffle {
         width: 66px;
         height: 66px;
         background: var(--soft);
-      }
-      #shuffle:hover:enabled {
-        background: #e9e0ff;
       }
       #shuffle svg {
         width: 31px;
@@ -870,9 +837,6 @@
       }
       .mapping [data-binding] {
         cursor: crosshair;
-      }
-      .mapping [data-binding]:hover {
-        background: #f3eeff;
       }
       .mapping [data-binding].target {
         background: var(--ink);
@@ -957,6 +921,30 @@
       dialog p svg {
         color: var(--deep);
       }
+      /* Efekty wyglądają tu tak samo jak pod padami. */
+      .holds {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 7px;
+        padding: 0 28px 15px;
+      }
+      .holds > span {
+        grid-column: 1 / -1;
+        padding-left: 46px;
+      }
+      .holds b {
+        display: grid;
+        justify-items: center;
+        gap: 3px;
+        padding: 9px 0 7px;
+        border-radius: 14px;
+        background: #f3eeff;
+        font-size: 12.5px;
+        font-weight: 600;
+      }
+      .holds svg {
+        color: var(--deep);
+      }
       /* Na małym ekranie pomoc się przewija, a przycisk zostaje na dole. */
       dialog form {
         position: sticky;
@@ -986,6 +974,54 @@
         height: 6px;
         border-radius: 3px;
         background: var(--ink);
+      }
+
+      /* --- mysz: najechanie. Na dotyku zostawałoby po puszczeniu palca. --- */
+      @media (hover: hover) {
+        .logo:hover svg {
+          transform: translateY(-3px);
+        }
+        .source:hover:not(:active) {
+          transform: scale(1.08);
+        }
+        #more:hover,
+        .right button:hover:enabled {
+          background: var(--soft);
+        }
+        #menu > :hover:not(:disabled) {
+          background: #fff;
+        }
+        .head:hover:enabled i {
+          height: 12px;
+          border-radius: 6px;
+        }
+        .head:hover:enabled i::after {
+          background: var(--ink);
+        }
+        .mute:hover svg {
+          transform: scale(1.14);
+        }
+        .lock:hover {
+          color: var(--ink);
+        }
+        .record:hover:enabled i,
+        .take:hover .remove {
+          transform: none;
+        }
+        .take .pad ~ .remove:hover {
+          background: var(--red);
+          color: #fff;
+        }
+        #effects button:hover:enabled:not([aria-pressed='true']),
+        #shuffle:hover:enabled {
+          background: #e9e0ff;
+        }
+        .map:hover:enabled:not([aria-pressed='true']) {
+          opacity: 0.8;
+        }
+        .mapping [data-binding]:hover:not(.target) {
+          background: #f3eeff;
+        }
       }
 
       /* --- tablet i wąskie okno --- */
@@ -1033,6 +1069,11 @@
         }
         .mute::before {
           width: 34px;
+        }
+        /* Pętla jest tu wąska: krzyżyk u góry, a środek zostaje do grania. */
+        .remove {
+          top: 1px;
+          right: calc(50% - 13px);
         }
         .lock {
           width: 42px;
@@ -1144,7 +1185,7 @@
           --air: 16px;
         }
         #matrix {
-          grid-template-rows: 16px repeat(var(--rows), minmax(var(--low), 190px));
+          grid-template-rows: 16px repeat(var(--rows), minmax(var(--low), 320px));
         }
         #effects button {
           height: 42px;
@@ -1227,7 +1268,7 @@
           overflow: auto;
         }
         #matrix {
-          grid-template-rows: 14px repeat(var(--rows), minmax(var(--low), 190px));
+          grid-template-rows: 14px repeat(var(--rows), minmax(var(--low), 320px));
         }
         .mute {
           width: 40px;
@@ -1312,12 +1353,11 @@
       }
       /* Dotyk nie zna najechania, więc usunąć można tę pętlę, która właśnie gra. */
       @media (hover: none) {
+        .keyed {
+          display: none !important; /* bez klawiatury nie ma o czym pisać */
+        }
         .take:has(.pad[aria-pressed='true']) .remove {
-          top: 1px; /* środek pada zostaje do grania */
-          right: 1px;
           transform: none;
-          background: #fff;
-          color: var(--quiet);
         }
       }
       @media (prefers-reduced-motion: reduce) {
@@ -1411,18 +1451,29 @@
     </main>
     <dialog aria-label="Jak grać?">
       <p data-icon="pads">Rząd to instrument, kolumna to miejsce w piosence. Przeciągaj na skos.</p>
-      <p data-icon="play">Spacja gra i zatrzymuje.</p>
+      <p class="keyed" data-icon="play">Spacja gra i zatrzymuje.</p>
       <p data-icon="line">Cały ten moment piosenki.</p>
-      <p data-icon="Drums">Wycisza rząd. Szybciej: Shift + klawisz.</p>
+      <p data-icon="Drums">
+        <span>Wycisza rząd. <span class="keyed">Szybciej: Shift + klawisz.</span></span>
+      </p>
       <p data-icon="lock">Zostaje przy mieszaniu.</p>
-      <p data-icon="dot">Nagrywa pętlę: graj w tym rzędzie przez dwa takty. Klik zapisuje wcześniej, Esc anuluje.</p>
-      <p data-icon="arrows">Trzymaj: ← od tyłu, ↓ taśma, ↑ odlot, → zacinka.</p>
+      <p data-icon="dot">
+        <span>
+          Nagrywa pętlę: graj w tym rzędzie przez dwa takty. Klik zapisuje wcześniej.
+          <span class="keyed">Esc anuluje.</span>
+        </span>
+      </p>
+      <div class="holds">
+        <span>Trzymaj:</span>
+        <b data-icon="back">Od tyłu</b><b data-icon="tape">Taśma</b><b data-icon="lift">Odlot</b
+        ><b data-icon="stutter">Zacinka</b>
+      </div>
       <p data-icon="maps">Dwa osobne miksy.</p>
       <p data-icon="dna">Tnie i przestawia dźwięki.</p>
       <p data-icon="auto">Gra samo. Twój pad przejmuje rząd na dwa takty.</p>
       <p data-icon="disc">Zmienia piosenkę albo dokłada drugą.</p>
       <p data-icon="reel">Ostatnie 30 sekund jako rolka albo dźwięk.</p>
-      <p data-icon="keys">Zmienia skróty: kliknij przycisk, naciśnij klawisz. Backspace usuwa.</p>
+      <p class="keyed" data-icon="keys">Zmienia skróty: kliknij przycisk, naciśnij klawisz. Backspace usuwa.</p>
       <form method="dialog"><button>Wracam do gry</button></form>
     </dialog>
     <script type="module" src="/web/skos.js"></script>

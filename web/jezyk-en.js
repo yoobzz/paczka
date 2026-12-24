@@ -179,11 +179,13 @@ const HELP = {
     'Rows are instruments, columns are spots in the song. Drag across.',
   'Spacja gra i zatrzymuje.': 'Space plays and stops.',
   'Cały ten moment piosenki.': 'That whole moment of the song.',
-  'Wycisza rząd. Szybciej: Shift + klawisz.': 'Mutes the row. Quicker: Shift + key.',
+  'Wycisza rząd.': 'Mutes the row.',
+  'Szybciej: Shift + klawisz.': 'Quicker: Shift + key.',
   'Zostaje przy mieszaniu.': 'Stays put when you shuffle.',
-  'Nagrywa pętlę: graj w tym rzędzie przez dwa takty. Klik zapisuje wcześniej, Esc anuluje.':
-    'Records a loop: play that row for two bars. A click saves early, Esc cancels.',
-  'Trzymaj: ← od tyłu, ↓ taśma, ↑ odlot, → zacinka.': 'Hold: ← backwards, ↓ tape stop, ↑ lift-off, → stutter.',
+  'Nagrywa pętlę: graj w tym rzędzie przez dwa takty. Klik zapisuje wcześniej.':
+    'Records a loop: play that row for two bars. A click saves early.',
+  'Esc anuluje.': 'Esc cancels.',
+  'Trzymaj:': 'Hold:',
   'Dwa osobne miksy.': 'Two separate mixes.',
   'Tnie i przestawia dźwięki.': 'Cuts and rearranges the sounds.',
   'Gra samo. Twój pad przejmuje rząd na dwa takty.': 'Plays by itself. Your pad takes over its row for two bars.',
