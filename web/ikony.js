@@ -42,5 +42,5 @@ const paths = {
 };
 
 export const icon = (name, className = '') =>
-  `<svg viewBox="0 0 24 24" aria-hidden="true" class="${className}"><path d="${paths[name]}"/></svg>`;
+  `<svg viewBox="0 0 24 24" aria-hidden="true" class="${className}"><path pathLength="100" d="${paths[name]}"/></svg>`;
 export const iconNames = Object.keys(paths);

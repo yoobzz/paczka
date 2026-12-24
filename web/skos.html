@@ -556,7 +556,7 @@
         background: var(--red);
         animation: blink 0.7s ease-in-out infinite alternate;
       }
-      .record.active svg {
+      .record.taking svg {
         opacity: 1;
       }
       .record.taking i {
@@ -790,13 +790,16 @@
       #auto[aria-pressed='true'] {
         background: var(--lav);
       }
-      #auto[aria-pressed='true'] path {
-        stroke-dasharray: 9 3.2;
-        animation: run 0.7s linear infinite;
+      /* Włączone Auto goni samo siebie po ósemce. */
+      @media (prefers-reduced-motion: no-preference) {
+        #auto[aria-pressed='true'] path {
+          stroke-dasharray: 76 24;
+          animation: run 1.1s linear infinite;
+        }
       }
       @keyframes run {
         to {
-          stroke-dashoffset: -12.2;
+          stroke-dashoffset: -100;
         }
       }
       #shuffle {
