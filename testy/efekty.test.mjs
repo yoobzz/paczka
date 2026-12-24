@@ -313,6 +313,24 @@ test('Stop w trakcie efektu kasuje też to, co było dopiero zaplanowane', () =>
   assert.equal(flow.fx, null);
 });
 
+test('Auto zapowiada efekt tuż przed jego chwilą, a dźwięk dostaje go od razu i co do próbki', () => {
+  const { flow, log, run } = studio();
+  const at = (beats) => STARTED + beats * BEAT;
+  run(3.4);
+  flow.hold('stutter', at(3.5));
+  assert.deepEqual(log, [['stutter', 3.5]], 'bez czekania na budzik');
+  run(5.4);
+  flow.hold(null, at(5.5));
+  assert.deepEqual(log.at(-1), [null, 5.5]);
+  run(6.9);
+  flow.hold('back', at(7));
+  run(7.9);
+  flow.hold(null, at(8));
+  assert.deepEqual(log.slice(2), [['back', 7], [null, 8]]);
+  run(20);
+  assert.equal(log.length, 4);
+});
+
 // --- gotowe pętle -----------------------------------------------------------------
 
 test('Przerobiona pętla powstaje raz, także po kolejnych dwóch taktach', () => {

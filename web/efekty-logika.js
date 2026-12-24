@@ -143,33 +143,36 @@ export class Flow {
   }
 
   // Wołane po każdym wciśnięciu i puszczeniu. `id` to efekt, który teraz trzymasz, albo null.
-  hold(id) {
+  // Auto podaje chwilę `time` tuż przed nią, więc zmiana od razu idzie do dźwięku.
+  hold(id, time) {
     this.wanted = id;
     if (!id) {
-      if (!this.next) this.leave();
+      if (!this.next) this.leave(time);
       return;
     }
-    const fx = hold(id, this.soon(), this.grid());
+    const fx = hold(id, time ?? this.soon(), this.grid());
     this.next = fx;
-    this.at(fx.at, (time) => {
+    const enter = (at) => {
       this.next = null;
-      this.fx = this.change(fx, time);
+      this.fx = this.change(fx, at);
       if (!this.wanted) this.leave(); // krótkie stuknięcie
-    });
+    };
+    this.at(fx.at, enter, time !== undefined);
   }
 
-  leave() {
+  leave(time) {
     if (!this.fx) return;
-    this.at(finish(this.fx, this.soon()), (time) => {
-      this.fx = this.change(null, time);
-    });
+    const back = (at) => {
+      this.fx = this.change(null, at);
+    };
+    this.at(finish(this.fx, time ?? this.soon()), back, time !== undefined);
   }
 
-  at(when, action) {
+  at(when, action, now = false) {
     this.drop.call(null, this.timer);
     const run = () => action(Math.max(when, this.soon()));
     const left = when - this.soon();
-    if (left <= AHEAD) run();
+    if (now || left <= AHEAD) run();
     else this.timer = this.wait.call(null, run, (left - AHEAD) * 1000);
   }
 

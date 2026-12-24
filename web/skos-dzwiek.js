@@ -116,14 +116,15 @@ export class Sound {
   }
 
   // Doprowadź głosy do miksu. `liveRow` gra akurat na żywo do nagrywanej pętli.
-  sync(liveRow = null) {
+  // Auto podaje `at`, chwilę tuż przed nami. Bez niej zmiana wchodzi natychmiast.
+  sync(liveRow = null, at = 0) {
     const mix = state();
-    if (mix.muted.every(Boolean)) this.hush();
     // Najpierw przygotuj dźwięki, potem wyznacz chwilę, żeby się na nią nie spóźnić.
     const changes = voiceChanges(this.voices, mix, liveRow).map(({ i, id }) => [i, id, id && this.ready(this.sound(i))]);
-    const time = this.soon();
+    const time = Math.max(at, this.soon());
     for (const [i, id, buffer] of changes) this.play(i, id, buffer, { time });
     this.voices.length = mix.picks.length;
+    if (!at && mix.muted.every(Boolean)) this.hush();
   }
 
   // Miejsce w pętli, od którego liczy się rytm efektu, gdy w chwili `time` gra jej sekunda `offset`.
@@ -136,6 +137,7 @@ export class Sound {
   }
 
   // Od chwili `time` rząd `i` gra `buffer` od sekundy `offset`, a bez niego cichnie.
+  // Cisza też jest głosem, bo może być dopiero zaplanowana. Dlatego każdy zna poprzedniego (`before`).
   play(i, id, buffer, { c = state().picks[i], time = this.soon(), offset = this.offset(time) } = {}) {
     const loop = buffer && isLoop(i, c) ? S.rows[i][c] : null;
     const about = { scene: S.scene, started: this.started, dna: state().dna, fx: this.held() };
@@ -143,15 +145,20 @@ export class Sound {
     this.log.voice(time, i, heard, about, this.oldest);
     const old = this.voices[i];
     if (old) this.hang(old, time);
-    this.voices[i] = buffer ? this.voice(id, buffer, c, time, offset) : null;
+    if (old?.from <= this.ctx.currentTime) old.before = null; // poprzedni dawno ucichł
+    this.voices[i] = { ...(buffer && this.voice(buffer, time, offset)), id, buffer, c, from: time, before: old };
   }
 
-  hang({ src, gain }, time) {
+  // Od chwili `time` głos milczy. Jeśli dopiero miał wejść, to milknie ten, którego miał zastąpić.
+  hang({ src, gain, from, before }, time) {
+    if (before && from > time) this.hang(before, time);
+    if (!src) return;
+    gain.gain.cancelScheduledValues(time);
     gain.gain.setTargetAtTime(0, time, FADE);
     src.stop(time + TAIL);
   }
 
-  voice(id, buffer, c, time, offset) {
+  voice(buffer, time, offset) {
     const { ctx, effect } = this;
     const src = ctx.createBufferSource(),
       gain = ctx.createGain();
@@ -169,7 +176,7 @@ export class Sound {
     }
     src.connect(gain).connect(this.master);
     src.start(time, at.offset);
-    return { id, src, gain, buffer, c };
+    return { src, gain };
   }
 
   // Inny zestaw piosenek: `n` rzędów od `from` ustępuje `m` nowym, cichym. Reszta gra bez przerwy.
@@ -186,12 +193,13 @@ export class Sound {
   // Efekt wchodzi albo oddaje muzykę. Wszystkie głosy przeskakują w to samo miejsce pętli.
   switchEffect(fx, time) {
     this.effect = fx;
-    for (const voice of this.voices) if (voice) this.ready(voice.buffer);
-    this.switched = Math.max(time, this.soon() + 0.005); // zegar audio skacze co kilka milisekund
+    for (const voice of this.voices) if (voice?.buffer) this.ready(voice.buffer);
+    // Dźwięki już gotowe, więc chwila wypada za moment. Zapowiedziana wcześniej zostaje bez zmian.
+    this.switched = Math.max(time, this.started, this.ctx.currentTime + 0.013);
     const at = this.switched;
     if (fx) this.effect = { ...fx, at, from: fx.id === 'tape' ? at : fx.from };
     this.note(at);
-    this.voices.forEach((v, i) => v && this.play(i, v.id, v.buffer, { c: v.c, time: at }));
+    this.voices.forEach((v, i) => v?.buffer && this.play(i, v.id, v.buffer, { c: v.c, time: Math.max(at, v.from) }));
     return this.effect;
   }
 
@@ -214,7 +222,7 @@ export class Sound {
     if (!this.effect && !this.effects.sounding) return;
     this.effects.stop();
     this.effect = null;
-    this.note(this.soon());
+    this.note(Math.max(this.soon(), ...this.voices.map((voice) => voice?.from ?? 0)));
   }
 
   // --- nagranie ------------------------------------------------------------------------------

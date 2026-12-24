@@ -176,7 +176,7 @@ test('Dziennik: stop gasi wszystko i odwołuje to, co było dopiero zaplanowane'
   assert.equal(log.at(4).playing, false);
 });
 
-test('Dziennik: zmiana wpisana przed zaplanowaną niczego jej nie zabiera', () => {
+test('Dziennik: pad zagrany przed zaplanowaną zmianą odwołuje ją tylko w swoim rzędzie', () => {
   const log = new Dziennik();
   const about = { scene, started: 0 };
   log.voice(1, 0, v(0, 0), about);
@@ -186,7 +186,7 @@ test('Dziennik: zmiana wpisana przed zaplanowaną niczego jej nie zabiera', () =
   log.effect(4.5, { time: null, lift: 4.5 });
   assert.deepEqual(log.at(4.2).voices.map((x) => x?.c), [2]);
   assert.deepEqual(log.at(5).voices.map((x) => x?.c), [2, 3]);
-  assert.deepEqual(log.at(7).voices.map((x) => x?.c), [4, 3]);
+  assert.deepEqual(log.at(7).voices.map((x) => x?.c), [2, 3]);
   assert.equal(log.at(4.2).fx ?? null, null);
   assert.equal(log.at(6).fx.lift, 4.5);
   assert.deepEqual(log.list.map((x) => x.t), [1, 4, 4.5, 5, 7]);

@@ -29,6 +29,7 @@
         --disc: 54px;
         --low: 44px; /* najniższy rząd */
         --rest: 250px; /* wszystko oprócz rzędów */
+        --strip: 0px; /* pasek stylów, gdy gra Auto */
         --air: 32px; /* margines nad i pod ekranem */
       }
       * {
@@ -59,7 +60,7 @@
       /* Ekran wypełnia okno. Gdy okno jest za niskie, strona się przewija, zamiast ściskać rzędy. */
       #studio {
         --lines: var(--rows, 5);
-        height: max(100dvh - var(--air), var(--rest) + var(--extra, 0px) + var(--lines) * (var(--low) + var(--gap)));
+        height: max(100dvh - var(--air), var(--rest) + var(--strip) + var(--extra, 0px) + var(--lines) * (var(--low) + var(--gap)));
         display: grid;
         grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
         gap: 8px;
@@ -990,7 +991,7 @@
       #rec {
         position: absolute;
         left: calc(50% + 62px);
-        top: calc(50% - 27px);
+        bottom: 19px;
         min-width: 58px;
         height: 54px;
         border-radius: 27px;
@@ -1060,6 +1061,79 @@
         width: 66px;
         height: 66px;
         background: var(--soft);
+      }
+      /* Style Auto widać tylko wtedy, gdy gra. Wybrany wypełnia się w miarę trwania części utworu. */
+      .auto {
+        --strip: 38px;
+      }
+      #modes {
+        order: -1;
+        grid-column: 1 / -1;
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        animation: unfold 0.3s var(--bounce);
+      }
+      #section {
+        flex: 1;
+        display: flex;
+        align-items: baseline;
+        gap: 9px;
+        min-width: 0;
+        margin: 0 8px;
+        overflow: hidden;
+        font-size: 13px;
+        color: var(--grey);
+        white-space: nowrap;
+      }
+      #section b {
+        font-size: 16px;
+        font-weight: 700;
+        color: var(--ink);
+      }
+      #modes button {
+        height: 34px;
+        padding: 0 13px;
+        border-radius: 12px;
+        background: #f3eefe;
+        color: var(--deep);
+        font-size: 13px;
+        font-weight: 600;
+        overflow: hidden;
+      }
+      #modes button[aria-pressed='true'] {
+        background: #35313f;
+        color: #fff;
+      }
+      #modes button[aria-pressed='true']::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: var(--deep);
+        transform: scaleX(var(--part, 0));
+        transform-origin: left;
+        transition: transform 0.15s linear;
+      }
+      #modes button span {
+        position: relative;
+      }
+      @media (min-width: 1380px) and (min-height: 521px) {
+        .auto {
+          --strip: 0px;
+        }
+        #modes {
+          position: absolute;
+          right: 206px;
+          bottom: 46px;
+          translate: 0 50%;
+          display: grid;
+          grid-template-columns: repeat(4, auto);
+          gap: 7px 5px;
+        }
+        #section {
+          grid-column: 1 / -1;
+          margin: 0 2px;
+        }
       }
       #shuffle svg {
         width: 31px;
@@ -1305,6 +1379,9 @@
         .map:hover:enabled:not([aria-pressed='true']) {
           opacity: 0.8;
         }
+        #modes button:hover:not([aria-pressed='true']) {
+          background: #e6dcff;
+        }
         .mapping [data-binding]:hover:not(.target) {
           background: #f3eeff;
         }
@@ -1507,7 +1584,7 @@
         }
         .bar {
           grid-template-columns: auto 1fr auto;
-          grid-template-areas: 'maps play tools' 'dna dna rec';
+          grid-template-areas: 'modes modes modes' 'maps play tools' 'dna dna rec';
           row-gap: 0;
         }
         .left {
@@ -1535,6 +1612,19 @@
           grid-area: rec;
           justify-self: end;
           height: 46px;
+        }
+        /* Przy stylach zostaje nazwa tej części, która właśnie gra. */
+        #modes {
+          gap: 4px;
+        }
+        #section {
+          margin: 0 4px;
+        }
+        #section span {
+          display: none;
+        }
+        #modes button {
+          padding: 0 10px;
         }
         /* Karta ma dwa rzędy: u góry nagranie, pod nim trzy sposoby zapisu. */
         #card {
@@ -1749,6 +1839,25 @@
         .right {
           display: contents;
         }
+        /* Style Auto leżą pod efektami, bo w kolumnie obok nie ma na nie miejsca. */
+        #studio {
+          position: relative;
+        }
+        .bar {
+          position: static;
+        }
+        .auto .deck {
+          margin-bottom: var(--strip);
+        }
+        #modes {
+          position: absolute;
+          left: calc(var(--disc) + 18px);
+          right: 86px;
+          bottom: 0;
+        }
+        #modes button {
+          height: 32px;
+        }
         .transport {
           order: -1;
           width: 76px;
@@ -1938,9 +2047,12 @@
           <button id="rec" data-binding="rec" aria-label="Nagraj" aria-pressed="false" data-name="Nagraj" data-tip="Nagrywa to, co grasz. Potem zapiszesz dźwięk albo wideo."
             ><i></i><b id="clock" translate="no" hidden></b></button>
           <div class="right">
-            <button id="auto" data-binding="auto" aria-label="Auto" aria-pressed="false" data-name="Auto" data-tip="Gra samo. Twój pad przejmuje rząd na dwa takty."></button>
+            <button id="auto" data-binding="auto" aria-label="Auto" aria-pressed="false" data-name="Auto" data-tip="Gra samo w stylu, który wybierzesz. Twój pad przejmuje rząd na dwa takty."></button>
             <button id="undo" data-binding="undo" aria-label="Cofnij" data-name="Cofnij" data-tip="Cofa ostatnią zmianę."></button>
             <button id="shuffle" data-binding="shuffle" aria-label="Losuj" data-name="Losuj" data-tip="Losuje nowy miks. Rzędy z kłódką zostają."></button>
+          </div>
+          <div id="modes" role="group" aria-label="Styl Auto" hidden>
+            <p id="section"><b></b><span></span></p>
           </div>
         </div>
       </div>

@@ -28,6 +28,7 @@ const glide = (param, value, time, slow = 0.004) => {
   param.cancelScheduledValues(time);
   param.setTargetAtTime(value, time, slow);
 };
+export const AUTO = 'auto '; // tak zaczyna się źródło efektów, które wciska Auto
 const ECHO = { held: 0.6, after: 0.4, tail: 6 }; // powroty echa i ile beatów wybrzmiewa po puszczeniu
 const soften = Float32Array.from({ length: 1025 }, (_, i) => 0.5 * Math.tanh((i - 512) / 256));
 
@@ -148,8 +149,8 @@ export class Effects {
     });
     box.addEventListener('keyup', (e) => confirm(e) && this.release('przycisk'));
     box.addEventListener('focusout', () => this.release('przycisk'));
-    window.addEventListener('blur', () => this.clear());
-    document.addEventListener('visibilitychange', () => document.hidden && this.clear());
+    window.addEventListener('blur', () => this.letGo());
+    document.addEventListener('visibilitychange', () => document.hidden && this.letGo());
   }
 
   // Wejście i wyjście całej muzyki. Bez Odlotu dźwięk przechodzi bez zmian.
@@ -158,26 +159,29 @@ export class Effects {
     input.connect(this.direct).connect(output);
   }
 
-  press(source, id) {
+  // `source` to palec, klawisz albo Auto. Auto podaje też `time`: chwilę, w której efekt ma wejść.
+  press(source, id, time) {
     if (!this.holds.press(source, id)) return;
-    this.studio.play();
-    this.studio.hint(EFFECTS.find((fx) => fx.id === id).tip);
-    if (id === 'lift') this.fly();
-    else this.flow.hold(id);
+    if (time === undefined) {
+      this.studio.play();
+      this.studio.hint(EFFECTS.find((fx) => fx.id === id).tip);
+    }
+    if (id === 'lift') this.fly(time);
+    else this.flow.hold(id, time);
     this.show();
   }
 
-  release(source) {
+  release(source, time) {
     if (!this.holds.release(source)) return;
-    this.fly();
-    if (this.holds.time !== this.flow.wanted) this.flow.hold(this.holds.time);
+    this.fly(time);
+    if (this.holds.time !== this.flow.wanted) this.flow.hold(this.holds.time, time);
     this.show();
   }
 
-  fly() {
+  fly(planned) {
     const held = this.holds.has('lift');
     if (held === !!this.lift) return;
-    const time = this.studio.soon();
+    const time = Math.max(planned ?? 0, this.studio.soon());
     if (held) this.lift = new Lift(this.ctx, this.input, this.direct, this.output, this.studio.grid().beat, time);
     else {
       this.lift.release(time);
@@ -187,7 +191,20 @@ export class Effects {
     this.studio.note(time);
   }
 
-  // Puść wszystko, jakby palce zeszły z klawiszy.
+  // Czy Ty trzymasz jakiś efekt.
+  get touched() {
+    return [...this.holds.by.keys()].some((source) => !source.startsWith(AUTO));
+  }
+  // Puść to, co trzymasz, bo po wyjściu z okna puszczenia klawisza już nie zobaczymy.
+  letGo() {
+    for (const source of [...this.holds.by.keys()]) if (!source.startsWith(AUTO)) this.release(source);
+  }
+  // Auto przestaje trzymać swoje efekty, a Twoje zostają.
+  letAuto() {
+    for (const source of [...this.holds.by.keys()]) if (source.startsWith(AUTO)) this.release(source);
+  }
+
+  // Puść wszystko natychmiast.
   clear() {
     this.holds.clear();
     if (!this.ctx) return;

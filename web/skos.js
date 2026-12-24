@@ -4,7 +4,6 @@
 import {
   addHit,
   assignKey,
-  autoMove,
   exchange,
   freeKey,
   makeMix,
@@ -25,6 +24,7 @@ import { downloadWav } from './magnetofon.js';
 import { cover } from './okladka.js';
 import { Field } from './pole.js';
 import { loopBars, mod, scramble } from './pole-logika.js';
+import { autoOn, autoRows, bindAuto, learn, playAuto, stopAuto, took, tookAll } from './skos-auto.js';
 import { Sound } from './skos-dzwiek.js';
 import {
   bindHelp,
@@ -72,7 +72,7 @@ const field = new Field($('#field'), $('.deck'), wake);
 
 // Nowa piosenka zaczyna od zera: od ciszy, własnego tempa i pustej historii.
 function fresh(id, data, grid = id) {
-  if (auto) toggleAuto();
+  if (autoOn()) stopAuto();
   effects.clear();
   while (S.decks.length) putDeck(S.decks.length - 1, null);
   S.grid = { id: grid, song: songs.get(grid), frames: data.frames, rate: data.rate };
@@ -107,6 +107,7 @@ function putDeck(i, id, data) {
   S.rows = S.decks.flatMap(({ rows }) => rows);
   S.scene = S.decks.length ? sceneOf(S.decks, S.grid) : S.scene;
   sound.exchange(from, gone, deck?.rows.length ?? 0);
+  autoRows(from, gone, deck?.rows.length ?? 0);
 
   old?.el.remove();
   if (deck) {
@@ -144,6 +145,7 @@ function arrange() {
   field.setPads(pads);
   showSongs();
   showKeys();
+  learn();
 }
 
 // Słupki fragmentu albo nagranej pętli na ekranie, już po zmianie DNA.
@@ -213,7 +215,8 @@ function remember(lost) {
 // Rząd, w którym nie ma czego losować.
 const settled = (row, r) => state().muted[r] || state().locks[r] || row.filter(Boolean).length < 2;
 
-function update() {
+// Pokaż i zagraj bieżący miks. Auto podaje chwilę `at`, w której zmiana ma zabrzmieć.
+function update(at) {
   const s = state();
   const take = S.recording?.r ?? null;
   const struck = S.recording?.hits.at(-1)?.[1]; // pad uderzony w trakcie nagrywania pętli
@@ -229,7 +232,7 @@ function update() {
   field.follow(shown, take);
   S.mixes.forEach((mix, i) => moveMap($(i ? '#b' : '#a'), mix));
   save();
-  if (sound.running) sound.sync(S.recording?.hits.length ? S.recording.r : null);
+  if (sound.running) sound.sync(S.recording?.hits.length ? S.recording.r : null, at);
 }
 
 function updatePads(shown, take) {
@@ -362,7 +365,7 @@ function keepLoop(r, loop) {
   const deck = deckAt(r);
   const k = r - deck.from;
   const c = S.rows[r].push(loop) - 1;
-  if (auto && sound.running) memory.hold[r] = lastBeat + 9;
+  took(r, true);
   const letter = freeKey(deck.bindings, k);
   if (letter) deck.bindings = assignKey(deck.bindings, `pad-${k}-${c}`, letter);
   state().picks[r] = c;
@@ -378,6 +381,7 @@ function redrawLoops(deck) {
   pads.splice(0, pads.length, ...matrix.querySelectorAll('.pad'));
   field.setPads(pads);
   showKeys();
+  learn();
 }
 
 // Pętla znika od razu z obu miksów, bo „Cofnij” ją oddaje.
@@ -406,54 +410,6 @@ function giveBack({ r, c, loop, letter, users }) {
   const free = letter && !deck.bindings[letter] ? letter : freeKey(deck.bindings, k);
   if (free) deck.bindings = assignKey(deck.bindings, `pad-${k}-${c}`, free);
   redrawLoops(deck);
-}
-
-// --- Auto ----------------------------------------------------------------------------------------
-
-let auto = false,
-  autoStart = 0,
-  lastBeat = -1,
-  autoTimer,
-  memory;
-const instruments = () => S.decks.flatMap(({ names }) => names);
-function resetAuto(next = 0) {
-  memory = { previous: [], hold: [] };
-  autoStart = Math.max(0, Math.floor((sound.ctx.currentTime - sound.started) / sound.beat) + 1) - next;
-  lastBeat = next - 1;
-  tickAuto();
-}
-// Odmierzamy beaty według zegara audio, niezależnie od odświeżania ekranu.
-function tickAuto() {
-  clearTimeout(autoTimer);
-  if (!sound.running || !auto) return;
-  const beat = Math.floor((sound.ctx.currentTime - sound.started) / sound.beat);
-  if (beat >= autoStart) advanceAuto(beat - autoStart);
-  const until = sound.started + (beat + 1) * sound.beat - sound.ctx.currentTime;
-  autoTimer = setTimeout(tickAuto, Math.max(5, until * 1000));
-}
-function toggleAuto() {
-  auto = !auto;
-  $('#auto').setAttribute('aria-pressed', auto);
-  if (auto) {
-    remember();
-    if (state().muted.every(Boolean)) shuffle(state(), S.rows, Math.random, instruments()), update();
-    if (sound.running) resetAuto();
-    else start();
-    say('Auto gra. Zagraj pad, żeby przejąć rząd na dwa takty, albo zablokuj go kłódką.');
-  } else {
-    clearTimeout(autoTimer);
-    say(sound.running ? 'Auto wyłączone. Miks gra dalej.' : 'Auto wyłączone.');
-  }
-}
-function advanceAuto(step) {
-  if (step < 0 || step === lastBeat) return;
-  lastBeat = step;
-  if (S.recording || mapping) return;
-  const move = autoMove(step, instruments(), S.rows, state(), memory);
-  if (!move) return;
-  state().picks[move.r] = move.c;
-  field.hit(move.r, move.c, 0.6);
-  update();
 }
 
 // --- obraz w rytm muzyki ----------------------------------------------------------------------------
@@ -513,14 +469,13 @@ function spin(dt, live) {
 function start() {
   if (!sound.start(S.recording ? 0.01 : 0.05)) return;
   pause();
-  if (auto) resetAuto();
+  playAuto();
   sound.sync();
   play.classList.add('on');
   play.setAttribute('aria-label', 'Stop');
   wake();
 }
 function stop() {
-  clearTimeout(autoTimer);
   if (S.recording) finishRecording(false);
   sound.stop();
   play.classList.remove('on');
@@ -550,7 +505,6 @@ function choose(p, slide = false) {
     if (!isLoop(r, c)) strike(c);
     return;
   }
-  if (auto && sound.running) memory.hold[r] = lastBeat + 9;
   if (sound.running && !slide && s.picks[r] === c && !s.muted[r]) {
     toggleMute(r);
     return;
@@ -562,6 +516,7 @@ function choose(p, slide = false) {
     s.muted[r] = false;
     update();
   }
+  took(r, true);
   say(p.getAttribute('aria-label'));
   start();
 }
@@ -578,6 +533,7 @@ function bindDeck(deck) {
       const r = deck.from + k;
       remember();
       state().muted[r] = !state().muted[r];
+      took(r, !state().muted[r]);
       update();
       const told = state().muted[r] ? ' · wyłączono.' : ' · włączono.';
       say(state().muted.every(Boolean) ? 'Wszystkie rzędy są wyłączone.' : nameAt(r) + told);
@@ -599,6 +555,7 @@ function bindDeck(deck) {
       const to = deck.from + deck.rows.length;
       remember();
       selectColumn(state(), S.rows, c, deck.from, to);
+      tookAll(deck.from, to);
       for (let r = deck.from; r < to; r++) if (!state().locks[r]) field.press(r);
       update();
       start();
@@ -642,6 +599,7 @@ function bind() {
   bindPads();
   bindTools();
   bindTakes({ sound, title: titles, stop: () => sound.running && stop() });
+  bindAuto({ sound, effects, start, update, remember, hit: (r, c, power) => field.hit(r, c, power) });
 }
 
 function bindPads() {
@@ -681,6 +639,7 @@ function setDna(level) {
   remember();
   state().dna = level;
   flash('DNA: ' + tr(dnaLabels[level]));
+  learn();
   update();
 }
 
@@ -693,6 +652,7 @@ function switchTo(next) {
     S.mixes[next] = now;
   }
   S.side = next;
+  tookAll();
   update();
 }
 
@@ -700,7 +660,7 @@ function undoLast() {
   const list = S.undo[S.side];
   if (!list.length) return;
   touched = true;
-  if (auto) toggleAuto();
+  if (autoOn()) stopAuto();
   const { lost, ...mix } = JSON.parse(list.pop());
   if (lost) giveBack(lost);
   S.mixes[S.side] = repair(mix, S.rows);
@@ -709,10 +669,10 @@ function undoLast() {
 }
 
 function bindTools() {
-  $('#auto').onclick = toggleAuto;
   $('#shuffle').onclick = () => {
     remember();
-    shuffle(state(), S.rows, Math.random, instruments());
+    shuffle(state(), S.rows, Math.random, S.decks.flatMap(({ names }) => names));
+    tookAll();
     update();
     start();
     say('Nowy miks.');

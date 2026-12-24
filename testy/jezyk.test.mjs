@@ -5,6 +5,7 @@ import { english, lang, misses, tr } from '../web/jezyk.js';
 import { EN, GENERAL } from '../web/jezyk-en.js';
 import { EN_GRAJ } from '../web/jezyk-en-graj.js';
 import { EFFECTS } from '../web/efekty-logika.js';
+import { MODES } from '../web/auto-logika.js';
 
 const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const ALL = { ...EN, ...EN_GRAJ, ...GENERAL };
@@ -60,10 +61,10 @@ test('Nazwa i opis każdego efektu mają tłumaczenie', () => {
 });
 
 test('Każdy komunikat ekranu Na skos ma tłumaczenie', () => {
-  const source = ['', '-ekran', '-klawisze', '-piosenki', '-dzwiek', '-nagranie'].map((name) => read(`web/skos${name}.js`)).join('\n');
+  const source = ['', '-ekran', '-klawisze', '-piosenki', '-dzwiek', '-nagranie', '-auto'].map((name) => read(`web/skos${name}.js`)).join('\n');
   const said = [...source.matchAll(/(?:say|flash)\(\s*'([^']+)'(?:, true)?\)/g)].map((m) => m[1]);
   assert.ok(said.length > 10, 'znalezione komunikaty: ' + said.length);
-  const tips = [...source.matchAll(/data-tip="([^"]+)"/g)].map((m) => m[1]);
+  const tips = [...source.matchAll(/data-tip="([^"$]+)"/g)].map((m) => m[1]);
   assert.ok(tips.length > 3);
   // Każde zdanie i każda nazwa w kodzie ekranu. Początki sklejanych zdań sprawdza test niżej.
   const texts = [...source.matchAll(/'([A-ZĆŁŚŻŹ][^'\\\n]*)'/g)].map((m) => m[1]).filter((x) => /[ąćęłńóśźż]|[a-z] [a-z„]/.test(x) && !x.endsWith(' '));
@@ -71,6 +72,14 @@ test('Każdy komunikat ekranu Na skos ma tłumaczenie', () => {
   const labels = [...source.matchAll(/>([A-ZĆŁŚŻŹ][^<>$'"`]+)</g)].map((m) => m[1]);
   assert.ok(labels.includes('Pętla'));
   assert.deepEqual(missing([...said, ...tips, ...texts, ...labels]), []);
+});
+
+test('Style Auto i części utworu mają tłumaczenia', () => {
+  const source = read('web/auto-logika.js');
+  const parts = [...source.matchAll(/^ {2}\w+: \['([^']+)', '/gm)].map((m) => m[1]);
+  assert.ok(parts.length > 15, 'znalezione części: ' + parts.length);
+  const modes = MODES.flatMap(({ name, tip }) => [name, tip]);
+  assert.deepEqual(missing([...modes, ...parts, ...parts.map((name) => 'potem ' + name)]), []);
 });
 
 test('Każdy krok samouczka ma tłumaczenie całego akapitu', () => {

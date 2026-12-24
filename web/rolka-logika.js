@@ -21,13 +21,14 @@ export const clockOf = (marks) => (i) => {
 const EMPTY = { scene: null, started: 0, dna: 0, voices: [], playing: false, fx: null };
 
 // Późniejszy stan po zmianie wpisanej przed nim: bierze z niej to, czego sam nie zmieniał.
-function carry(later, before, now) {
+// W rzędzie `row` nowa zmiana odwołuje to, co było w nim zaplanowane.
+function carry(later, before, now, row) {
   const next = { ...later };
   for (const key of ['scene', 'started', 'dna', 'fx']) if (later[key] === before[key]) next[key] = now[key];
   const rows = Math.max(later.voices.length, now.voices.length);
   next.voices = Array.from({ length: rows }, (_, r) => {
     const own = later.voices[r] ?? null;
-    return own === (before.voices[r] ?? null) ? (now.voices[r] ?? null) : own;
+    return r === row || own === (before.voices[r] ?? null) ? (now.voices[r] ?? null) : own;
   });
   return { ...next, playing: next.voices.some(Boolean) };
 }
@@ -43,12 +44,12 @@ export class Dziennik {
     this.list = list;
   }
 
-  // Zmiana od chwili `t`. To, co zaplanowano na później, zostaje.
-  put(t, change, oldest = -Infinity) {
+  // Zmiana od chwili `t`. To, co zaplanowano na później w innych rzędach niż `row`, zostaje.
+  put(t, change, oldest = -Infinity, row = -1) {
     const k = this.list.findLastIndex((state) => state.t <= t);
     const before = this.list[k] ?? EMPTY;
     const now = { ...before, ...change(before), t };
-    const later = this.list.slice(k + 1).map((state) => carry(state, before, now));
+    const later = this.list.slice(k + 1).map((state) => carry(state, before, now, row));
     this.list.splice(before.t === t ? k : k + 1, Infinity, now, ...later);
     while (this.list.length > 1 && this.list[1].t <= oldest) this.list.shift();
   }
@@ -64,6 +65,7 @@ export class Dziennik {
         return { scene, started, dna, fx: fx === undefined ? before : fx, voices: next, playing: next.some(Boolean) };
       },
       oldest,
+      row,
     );
   }
 
