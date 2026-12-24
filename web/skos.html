@@ -495,7 +495,7 @@
       .lock {
         width: 34px;
         height: min(44px, 100%);
-        color: var(--faint);
+        color: #948fa1;
       }
       .lock svg {
         width: 18px;
@@ -526,18 +526,17 @@
       }
       /* Nagrywanie pętli: kropka, potem kółko, które się domyka. */
       .record i {
-        width: 15px;
-        height: 15px;
+        width: 18px;
+        height: 18px;
         border-radius: 50%;
-        background: #ffc3cd;
+        background: var(--red);
+        transform: scale(0.5);
         transition:
           transform 0.3s var(--bounce),
-          background 0.12s,
           border-radius 0.2s;
       }
       .record:hover:enabled i {
-        background: var(--red);
-        transform: scale(1.35);
+        transform: none;
       }
       .record svg {
         position: absolute;
@@ -553,14 +552,15 @@
         stroke-dashoffset: calc(100 - var(--progress, 0));
       }
       .record.active i {
-        background: var(--red);
+        transform: none;
         animation: blink 0.7s ease-in-out infinite alternate;
       }
       .record.taking svg {
         opacity: 1;
       }
       .record.taking i {
-        border-radius: 4px;
+        border-radius: 5px;
+        transform: scale(0.62);
         animation: none;
       }
       .bank {
@@ -1026,10 +1026,6 @@
         .record svg {
           width: 28px;
           height: 28px;
-        }
-        .record i {
-          width: 13px;
-          height: 13px;
         }
         .pad {
           border-radius: 12px;
