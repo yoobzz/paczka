@@ -138,7 +138,7 @@ function drawMatrix({ parts, columns }) {
   gesture = null;
   names = parts.map((p) => labels[p]);
   times = columns.map((col) => fmtTime(col.at));
-  matrix.style.setProperty('--rows', parts.length);
+  $('#studio').style.setProperty('--rows', parts.length);
   matrix.style.setProperty('--cols', count);
   const songOf = (c) => songs.get(columns[c].source ? other : jid);
   const head = (at, c) => {

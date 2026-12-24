@@ -24,6 +24,9 @@
         --rec: 44px;
         --bank: 0px;
         --disc: 54px;
+        --low: 44px; /* najniższy rząd */
+        --rest: 250px; /* wszystko oprócz rzędów */
+        --air: 32px; /* margines nad i pod ekranem */
       }
       * {
         box-sizing: border-box;
@@ -47,14 +50,14 @@
         min-height: 100dvh;
         max-width: 1760px;
         margin: auto;
-        padding: 14px var(--edge) 18px;
+        padding: calc(var(--air) / 2 - 2px) var(--edge) calc(var(--air) / 2 + 2px);
         overflow: clip; /* płótno z falami wystaje poza pady */
       }
+      /* Ekran wypełnia okno. Gdy okno jest za niskie, strona się przewija, zamiast ściskać rzędy. */
       #studio {
-        height: calc(100dvh - 32px);
-        min-height: 430px;
+        height: max(100dvh - var(--air), var(--rest) + var(--rows, 5) * (var(--low) + var(--gap)));
         display: grid;
-        grid-template-rows: auto minmax(0, 1fr) auto;
+        grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
         gap: 8px;
       }
       button,
@@ -384,7 +387,7 @@
         min-height: 0;
         display: grid;
         grid-template-columns: var(--track) repeat(var(--cols), minmax(0, 1fr)) var(--rec);
-        grid-template-rows: 24px repeat(var(--rows), minmax(44px, 190px));
+        grid-template-rows: 24px repeat(var(--rows), minmax(var(--low), 190px));
         align-content: center;
         gap: var(--gap);
       }
@@ -416,6 +419,12 @@
         grid-auto-flow: column;
         grid-template-columns: 1fr;
         border-radius: 8px;
+      }
+      /* Kreska jest cienka, ale trafić można też trochę nad nią. */
+      .head::before {
+        content: '';
+        position: absolute;
+        inset: -8px 0 -3px;
       }
       .head:has(.mini) {
         grid-template-columns: auto 1fr;
@@ -875,7 +884,7 @@
 
       /* --- wczytywanie: puste pady falują na skos --- */
       #loading {
-        height: calc(100dvh - 32px);
+        height: calc(100dvh - var(--air));
         display: grid;
         grid-template: repeat(5, minmax(0, 150px)) / repeat(5, 1fr);
         align-content: center;
@@ -903,7 +912,7 @@
         place-content: center;
         justify-items: center;
         gap: 18px;
-        height: calc(100dvh - 32px);
+        height: calc(100dvh - var(--air));
         font-size: 19px;
         font-weight: 600;
         text-align: center;
@@ -993,23 +1002,26 @@
           margin-left: 6px;
         }
       }
-      @media (max-width: 760px) {
+      /* Telefon pionowo i bardzo wąskie okno. */
+      @media (max-width: 559px), (max-width: 760px) and (min-height: 521px) {
         :root {
           --edge: 10px;
           --gap: 6px;
           --track: 42px;
           --rec: 26px;
           --disc: 46px;
+          --rest: 282px;
         }
         .track {
-          flex-direction: column;
-          justify-content: center;
+          display: grid;
+          grid-template-rows: minmax(0, 3fr) minmax(0, 2fr);
           gap: 0;
         }
         .mute {
           width: 42px;
-          height: 42px;
-          flex: 0 1 auto;
+          height: 100%;
+          max-height: 46px;
+          align-self: end;
         }
         .mute svg {
           width: 27px;
@@ -1020,8 +1032,8 @@
         }
         .lock {
           width: 42px;
-          height: 30px;
-          flex: 0 1 auto;
+          height: 100%;
+          max-height: 32px;
         }
         .record svg {
           width: 28px;
@@ -1099,9 +1111,57 @@
           height: 27px;
         }
       }
+      @media (max-width: 345px) {
+        .map {
+          width: 40px;
+        }
+        .transport {
+          width: 92px;
+        }
+        .right button {
+          width: 37px;
+        }
+        #shuffle {
+          width: 46px;
+          height: 46px;
+        }
+      }
       .maps {
         display: flex;
         gap: 4px;
+      }
+      /* Niskie okno: wszystko trochę ciaśniej. */
+      @media (max-height: 640px) and (min-width: 761px) {
+        :root {
+          --gap: 6px;
+          --disc: 44px;
+          --low: 32px;
+          --rest: 206px;
+          --air: 16px;
+        }
+        #matrix {
+          grid-template-rows: 16px repeat(var(--rows), minmax(var(--low), 190px));
+        }
+        #effects button {
+          height: 42px;
+          border-radius: 14px;
+        }
+        .bar {
+          min-height: 80px;
+        }
+        .transport {
+          height: 80px;
+        }
+        #play {
+          width: 58px;
+          height: 58px;
+        }
+        #beats i {
+          transform: rotate(calc(var(--i) * 45deg)) translateY(-37px);
+        }
+        #beats .lit {
+          transform: rotate(calc(var(--i) * 45deg)) translateY(-37px) scale(1.7);
+        }
       }
       /* Telefon poziomo: góra i dół idą na boki, a pady dostają całą wysokość. */
       @media (max-height: 520px) and (min-width: 560px) {
@@ -1111,13 +1171,11 @@
           --rec: 34px;
           --disc: 44px;
           --edge: 12px;
-        }
-        main {
-          padding-block: 8px;
+          --low: 30px;
+          --rest: 66px;
+          --air: 16px;
         }
         #studio {
-          height: calc(100dvh - 16px);
-          min-height: 300px;
           grid-template: minmax(0, 1fr) / auto minmax(0, 1fr) auto;
           gap: 10px;
         }
@@ -1155,7 +1213,7 @@
           overflow: auto;
         }
         #matrix {
-          grid-template-rows: 14px repeat(var(--rows), minmax(30px, 190px));
+          grid-template-rows: 14px repeat(var(--rows), minmax(var(--low), 190px));
         }
         .mute {
           width: 40px;
@@ -1237,13 +1295,10 @@
           width: 18px;
           height: 18px;
         }
-        #loading {
-          height: calc(100dvh - 16px);
-        }
       }
-      /* Dotyk nie zna najechania, więc usuwanie pętli widać od razu. */
+      /* Dotyk nie zna najechania, więc usunąć można tę pętlę, która właśnie gra. */
       @media (hover: none) {
-        .remove {
+        .take:has(.pad[aria-pressed='true']) .remove {
           transform: none;
           color: var(--quiet);
         }

@@ -104,7 +104,8 @@ export class Field {
     this.w = base.width + 2 * MARGIN;
     this.h = base.height + 2 * MARGIN;
     const [w, h] = [this.w, this.h].map((v) => Math.round(v * this.scale));
-    if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
+    const resized = canvas.width !== w || canvas.height !== h;
+    if (resized) Object.assign(canvas, { width: w, height: h });
     for (const row of this.rows)
       for (const pad of row.pads) {
         const at = pad.el.getBoundingClientRect();
@@ -112,6 +113,8 @@ export class Field {
         Object.assign(pad, { x: at.left - base.left, y: at.top - base.top, w: at.width, h: at.height });
         pad.clip = bank && { x: bank.left - base.left, y: bank.top - base.top, w: bank.width, h: bank.height };
       }
+    // Nowy rozmiar czyści płótno, więc bez tego pady mignęłyby na biało.
+    if (resized) this.draw(this.time, this.live);
     this.wake();
   }
 
@@ -184,6 +187,7 @@ export class Field {
   // live: { rows: [{ env, hits, pos, power } | null], speed, kick, lift } albo null, gdy cisza.
   // Zwraca, czy coś się jeszcze rusza.
   draw(time, live) {
+    this.live = live;
     if (this.scale !== density()) this.measure(); // okno trafiło na inny ekran
     const dt = clamp(time - this.time, 0, 0.05);
     this.time = time;
