@@ -14,9 +14,12 @@ Then you can play with it right away:
 - **Slant**: the song cut into two-bar moments, one row per instrument. Pick a different moment for each
   instrument and the drums from the intro play under the vocal from the chorus. Play the pads from your
   keyboard, hold the arrow keys to run the music backwards, stop it like a tape or make it stutter, record
-  loops, turn on Auto, or blend in a second song (tempo and key are matched).
+  loops, or add a second song in its own colours (tempo and key are matched).
+- **Auto** plays those pads by itself in one of four styles: it builds verses, lifts and choruses, switches pads
+  in the middle of a bar too, and uses the effects. You can jump in whenever you like.
 - **Arrange**: a whole track built from your samples. "Do it for me" writes a first version, you change what you like.
-- **Make a reel**: one click turns what you just played into a vertical video for Instagram or TikTok.
+- **Record** captures what you play. Save it as sound (WAV) or as a video in which the pads light up in time:
+  vertical for Instagram and TikTok, or wide for YouTube.
 
 Everything runs on your Mac. Nothing is uploaded anywhere. The app speaks English and Polish.
 
@@ -75,29 +78,41 @@ The app picks English or Polish from your browser. The **EN / PL** button at the
    (splitting off the vocals is the slow part). Keep the browser window and the Mac open meanwhile.
 3. The pack lands in **Downloads > Sample packi > (title) - Sample Pack**, with a zip of the same folder next to it.
    Click **Samples** next to the cover to listen, open the folder in Finder or download the zip.
-4. **Slant**: click the cover or the **Slant** button. This screen has almost no text. Hover over a button, or touch it,
-   and its name and shortcut show up at the top.
+4. **Slant**: click the cover or the **Slant** button.
+   - **It starts silent.** Click a pad and it plays. Click the same pad again to turn it off.
    - A row is an instrument, a column is another spot in the song. Drag across the pads so each instrument plays
-     from a different place. The bar above a column plays every instrument from that spot. A tiny dash instead of a pad
+     from a different place. The bar above a column turns on every instrument from that spot. A tiny dash instead of a pad
      means the instrument is too quiet or absent there.
-   - Play the keyboard and the letters appear on the pads. Space plays and stops. To change a shortcut, open the
-     **•••** menu, choose **Keys**, click a button and press a key.
+   - **Not sure what a button does?** The question mark in the top right corner (the `/` key) shows the name of every
+     button and the key that works it. Click it again to hide them.
+   - An instrument's icon turns the whole row on or off. The **lock** keeps Shuffle and Auto away from a row.
+     **Shuffle** makes a new mix from the other rows.
+   - Play the keyboard: the first rows are `12345`, `QWERT`, `ASDFG` and `ZXCVB`, and Space plays and stops. To change
+     a shortcut, choose **Keys** (on a phone it's in the **•••** menu), click a button and press a key.
    - **Effects** work while you hold a button under the pads or an arrow key: **←** plays the music backwards,
      **↓** stops it like a tape, **↑** takes the bass away and adds echo, **→** repeats a slice faster and faster.
-     Let go and the music comes back right on the beat. **↑** combines with any other arrow. **Last 30 s** and
-     reels include the effects, **Save WAV** saves the loop without them.
-   - The red dot at the end of a row records two bars of your playing there and adds them as a new round pad.
+     Let go and the music comes back right on the beat. **↑** combines with any other arrow.
+   - **A second song.** Click the plus at the top and pick a pack. What's playing doesn't change: new rows appear
+     in other colours, muted until you turn them on. The **×** next to a title takes that song away. Tempo is matched and
+     melodic parts are moved by the shortest interval between the detected keys, so trust your ears.
+   - **Auto** (the robot) plays by itself. It builds whole sections, switches pads in the middle of a bar too, and
+     reaches for the effects. Next to it you can see which section is playing and what comes next. Styles:
+     - **Track**: a whole song with verses, lifts and a returning chorus,
+     - **Party**: a DJ set with a steady beat, bass cuts and drops,
+     - **Chops**: MPC-style pads with a motif, an answer and a roll,
+     - **Calm**: two or three layers and slow changes.
+
+     Your pad takes a row over for two bars, and Auto leaves alone any row you mute or lock. Turn it off and the mix
+     keeps playing.
+   - **Record** (Enter) captures what you play, up to 10 minutes. When you stop, listen back and save **Audio**,
+     **Vertical video** or **Wide video**. You can keep playing while the video is being made.
+   - Forgot to press Record? **Last 30 s** saves what you just played. It's gone after a refresh or when you leave
+     the screen. **WAV loop** saves the two bars that are looping now, without effects.
+   - The red dot at the end of a row records **your own loop**: two bars of your playing there, added as a new round pad.
      **×** deletes it, **Undo** brings it back.
-   - **Auto** (the infinity sign) changes one pad at a time, in rhythm. Play a pad yourself to take that row over
-     for two bars.
-   - **Shuffle** (crossed arrows) remixes. The lock keeps a row as it is and shows up when you hover over the row.
-     Click an instrument's icon to mute it.
    - The two thumbnails are two separate mixes. The **DNA** slider next to them reorders, reverses and repeats slices
      of the loop.
-   - The record at the top is the song. Click it to change the song, or click the plus to blend in a second one.
-   - The **•••** menu also has **Save WAV** for the loop and **Last 30 s** for what you just played live.
-   - **Make a reel** (in the same menu) turns the last loops you played (up to 30 seconds) into a 1080 × 1920 mp4 where
-     the pads light up exactly when they played. You can keep playing while it's being made.
+   - Mixes, loops and shortcuts are saved in this browser, separately for each song.
 5. **Arrange** builds a whole track. Click **do it for me**, or open the **tutorial** for a step-by-step first beat.
    Click a tile to switch an instrument on or off in that section, even while it plays. The pencil opens its notes.
    **save song (WAV)** exports the track.
@@ -135,7 +150,7 @@ in your home folder to the Trash. Finished packs in **Downloads > Sample packi**
 
 PACZKA cuts whatever you give it. Use samples from other people's music lawfully:
 playing around at home is usually fine, publishing needs permission from the rights holder.
-That goes for reels too: Instagram and TikTok may mute a reel made from someone else's song.
+That goes for videos too: Instagram and TikTok may mute a video made from someone else's song.
 
 ## Sound quality, honestly
 
@@ -167,9 +182,12 @@ Sparse arrangements with dry vocals work best, dense rock and lo-fi worst.
 8. **Waveforms in Slant** (`web/pole*.js`): one canvas under the buttons. It moves by the same clock and the same sounds
    you hear, and draws nothing while it's quiet. Icons, names and the menu live in `web/skos-ekran.js`.
 9. **Arrange** (`web/graj*.js`): plain ES modules, no build step. Web Audio with live gates. State in the browser's localStorage.
-10. **Reels** (`web/rolka*.js`, `paczka/rolka.py`): the browser logs what sounded against the audio clock, draws the
-   frames in Web Workers and sends them to the local server, where ffmpeg joins them with the recorded audio.
-11. **English** (`web/jezyk*.js`): the code is in Polish, and a dictionary (`jezyk-en.js`, `jezyk-en-graj.js`)
+10. **Auto** (`web/auto-logika.js`, `web/auto.js`): the first file writes the arrangement (sections, motifs, effects) and
+   knows nothing about the browser, the second keeps time and hands rows over to you. Changes land on exact sixteenths.
+11. **Recording and video** (`web/skos-nagranie.js`, `web/rolka*.js`, `paczka/rolka.py`): the browser logs what sounded
+   against the audio clock, draws the frames in Web Workers and sends them to the local server, where ffmpeg joins them
+   with the recorded audio.
+12. **English** (`web/jezyk*.js`): the code is in Polish, and a dictionary (`jezyk-en.js`, `jezyk-en-graj.js`)
    translates the page before it is painted.
 
 Server: FastAPI on `127.0.0.1:8960` (other port: `PACZKA_PORT`). Safe restart: `narzedzia/restart.sh`
