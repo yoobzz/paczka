@@ -76,11 +76,14 @@ export function stopAuto() {
   active = false;
   pilot.stop();
   show();
+  app.update(); // rzędy, które Auto zostawiło w przerwie motywu, grają dalej
 }
 
 // Muzyka ruszyła albo zmienił się styl.
 export function playAuto() {
-  if (active) pilot.start(tracks(), mode, { keep: true });
+  if (!active) return;
+  if (pilot.stop()) app.update();
+  pilot.start(tracks(), mode, { keep: true });
 }
 
 function choose(id) {
@@ -97,6 +100,12 @@ function choose(id) {
 export const took = (r, on) => pilot.took(r, on);
 export const tookAll = (from, to) => active && pilot.tookAll(from, to);
 export const autoRows = (from, gone, extra) => pilot.exchange(from, gone, extra);
+// Miks `side` stał się kopią bieżącego.
+export const autoCopy = (side) => pilot.copy(side);
+// Czy rząd gra, także wtedy, gdy Auto robi w nim akurat krótką przerwę. Po Stopie liczy się to, co na ekranie.
+export const soundsOn = (r) => !state().muted[r] || (app.sound.running && pilot.resting(r));
+// Zakończ te przerwy, zanim zmienisz cały miks, bo inaczej rząd zostałby wyłączony.
+export const fillGaps = () => pilot.fill();
 // Doszła albo zniknęła pętla, piosenka lub poziom DNA.
 export const learn = () => active && pilot.setTracks(tracks());
 
@@ -128,6 +137,7 @@ export function bindAuto(actions) {
     running: () => sound.running,
     grid: () => ({ started: sound.started, step: sound.length / STEPS }),
     mix: state,
+    side: () => S.side,
     busy: () => !!S.recording || mapping,
     hand: () => effects.touched,
     release: () => effects.letAuto(),
@@ -145,8 +155,12 @@ export function bindAuto(actions) {
       say('Auto się zatrzymało. Włącz je jeszcze raz.', true);
     },
   });
-  const saved = localStorage.getItem(KEY);
-  if (MODES.some(({ id }) => id === saved)) mode = saved;
+  try {
+    const saved = localStorage.getItem(KEY);
+    if (MODES.some(({ id }) => id === saved)) mode = saved;
+  } catch {
+    // Przeglądarka nie pozwala niczego pamiętać: zostaje pierwszy styl.
+  }
   $('#modes').insertAdjacentHTML(
     'beforeend',
     MODES.map(({ id, name, tip }) => `<button data-mode="${id}" data-tip="${tip}"><span>${name}</span></button>`).join(''),

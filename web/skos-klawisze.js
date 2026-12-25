@@ -200,7 +200,7 @@ export function bindKeys(actions) {
   document.addEventListener('keydown', onKey);
   document.addEventListener('keyup', (e) => {
     // Puszczenia klawisza trzymanego razem z Cmd macOS nie zgłasza.
-    if (e.key === 'Meta') app.effects.clear();
+    if (e.key === 'Meta') app.effects.letGo();
     else app.effects.release(e.code);
   });
 }

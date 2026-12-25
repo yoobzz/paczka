@@ -45,7 +45,7 @@ function precious() {
 async function begin() {
   close();
   const { sound } = app;
-  if (!(await sound.record())) {
+  if (!(await sound.record(LONGEST, cut))) {
     say('Ta przeglądarka nie umie nagrywać.', true);
     return;
   }
@@ -53,6 +53,8 @@ async function begin() {
   show();
   say(sound.running ? 'Nagrywam.' : 'Nagranie ruszy z pierwszym dźwiękiem.', !sound.running);
 }
+
+const cut = () => toggle().then(() => say('Nagranie ma już 10 minut, więc je kończę.', true));
 
 async function finish() {
   recording = false;
@@ -73,11 +75,8 @@ function show() {
 // Wołane z każdą klatką obrazu.
 export function tick() {
   if (!recording) return;
-  const seconds = app.sound.recorded;
-  const text = fmtTime(seconds);
+  const text = fmtTime(app.sound.recorded);
   if ($('#clock').textContent !== text) $('#clock').textContent = text;
-  if (seconds < LONGEST || busy) return;
-  toggle().then(() => say('Nagranie ma już 10 minut, więc je kończę.', true));
 }
 
 // --- karta ------------------------------------------------------------------------------------

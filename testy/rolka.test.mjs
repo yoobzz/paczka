@@ -112,6 +112,16 @@ test('Nagranie kończy się dokładnie tam, gdzie ktoś je zatrzymał', () => {
   assert.equal(new Recording(10).take().length, 0);
 });
 
+test('Nagranie samo daje znać, że jest już za długie, i robi to raz', () => {
+  let calls = 0;
+  const rec = new Recording(10, 6, () => calls++);
+  rec.push(sound(50), 0);
+  assert.equal(calls, 0);
+  rec.push(sound(50), 50);
+  rec.push(sound(50), 100); // ostatnie porcje są jeszcze w drodze
+  assert.equal(calls, 1);
+});
+
 test('Plik WAV ma dobrą długość, głośność i miękkie końce', async () => {
   const rec = new Recording(1000);
   rec.push(sound(2000, 0.25), 0);
@@ -290,6 +300,25 @@ test('Dziennik: efekt nie rusza padów, a zmiany w tej samej chwili się łącz�
   log.effect(7, { time: null, lift: 7 });
   log.silence(8);
   assert.equal(log.at(8).fx, null);
+});
+
+test('Puszczony Odlot nie wraca z padem, który był już zaplanowany', () => {
+  const log = new Dziennik();
+  const held = () => ({ time: null, lift: 2 }); // za każdym razem nowy obiekt
+  log.voice(1, 0, v(2, 1), { scene, started: 1 });
+  log.effect(2, held());
+  log.voice(3.08, 0, v(1, 1), { scene, started: 1, fx: held() }); // Auto planuje na zapas
+  log.effect(3.04, null);
+  assert.equal(log.at(3.05).fx, null);
+  assert.equal(log.at(4).fx, null);
+  assert.equal(log.at(4).voices[0].c, 1);
+});
+
+test('Wideo nie bierze z dziennika tego, co zagrało już po jego końcu', () => {
+  const list = [{ t: 1 }, { t: 5 }, { t: 9 }];
+  assert.deepEqual(since(list, 3, 9), [{ t: 1 }, { t: 5 }]);
+  assert.deepEqual(since(list, 3), list);
+  assert.deepEqual(since([{ t: 9 }], 3, 5), [{ t: 9 }], 'coś zawsze zostaje');
 });
 
 test('Efekt trzymany przy samej ciszy nie tworzy wpisu bez sceny', () => {

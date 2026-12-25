@@ -2,6 +2,7 @@
 // Stan trzyma skos-stan.js, granie skos-dzwiek.js, klawisze skos-klawisze.js, plansze skos-piosenki.js.
 
 import {
+  arrive,
   exchange,
   makeMix,
   portion,
@@ -21,7 +22,9 @@ import { downloadWav } from './magnetofon.js';
 import { cover } from './okladka.js';
 import { Field } from './pole.js';
 import { loopBars, mod, scramble } from './pole-logika.js';
-import { autoOn, autoRows, bindAuto, learn, playAuto, stopAuto, took, tookAll } from './skos-auto.js';
+import {
+  autoCopy, autoOn, autoRows, bindAuto, fillGaps, learn, playAuto, soundsOn, stopAuto, took, tookAll,
+} from './skos-auto.js';
 import { Sound } from './skos-dzwiek.js';
 import {
   bindHelp,
@@ -48,6 +51,13 @@ const matrix = $('#matrix'),
 const sources = ['#primary', '#other'].map((id) => $(id).closest('.source'));
 const dnaLabels = ['Oryginał', 'Powtórki', 'Zamiana', 'Wstecz', 'Rozsypka'];
 
+// Przeglądarka, która przywraca karty, potrafi pokazać stronę sprzed aktualizacji z nowym kodem.
+// Odświeżenie pobiera pasującą.
+if (!$('#field')) {
+  location.reload();
+  await new Promise(() => {});
+}
+
 drawIcons();
 showNames();
 bindMenu();
@@ -57,14 +67,15 @@ const songs = new Map();
 const pads = [],
   tracks = [],
   records = [];
-let pending = null, // wczytywana piosenka
+const wanted = [null, null]; // wybrane piosenki, które jeszcze się nie wczytały
+let pending = null, // trwające wczytywanie
   gesture = null, // palec, który gra na padach
   touched = false, // czy ktoś już coś zmienił
   drawn = null; // poziom DNA, dla którego narysowano fale
 const sound = new Sound();
 sound.attach($('#effects'), { play: start, hint: say });
 const { effects } = sound;
-const field = new Field($('#field'), $('.deck'), wake);
+const field = new Field($('#field'), $('.deck'), wake, matrix);
 
 // --- piosenki na ekranie -----------------------------------------------------------------
 
@@ -155,7 +166,7 @@ function barsAt(r, c) {
 
 // --- zapis -------------------------------------------------------------------------------
 
-// Każda piosenka zapisuje się osobno, więc wraca taka sama bez względu na to, z czym ją łączysz.
+// Każda piosenka zapisuje się osobno. Dołożona do innej gra w jej tempie, więc ma dla niej osobny zapis.
 function save() {
   for (const deck of S.decks) {
     const mixes = S.mixes.map((mix) => portion(mix, deck.from, deck.rows.length));
@@ -192,10 +203,13 @@ function restore(deck) {
   return { mixes, side: good && saved.side === 1 ? 1 : 0, dna: mixes.map(({ dna }) => dna) };
 }
 
+// Które rzędy były wyłączone, gdy miks grał ostatnio. Same wyłączone: nie grał nigdy.
+const lastPlayed = (side) => S.decks.flatMap(({ played, rows }) => played[side] ?? rows.map(() => true));
+
 // Ekran otwiera się w ciszy. „Cofnij” włącza to, co grało ostatnio.
 function rememberLast() {
   S.undo = S.mixes.map((mix, k) => {
-    const muted = S.decks.flatMap(({ played, rows }) => played[k] ?? rows.map(() => true));
+    const muted = lastPlayed(k);
     return muted.every(Boolean) ? [] : [JSON.stringify({ ...mix, muted })];
   });
 }
@@ -204,7 +218,8 @@ function rememberLast() {
 function remember(lost) {
   touched = true;
   const list = S.undo[S.side];
-  list.push(JSON.stringify({ ...state(), lost }));
+  const muted = state().muted.map((_, r) => !soundsOn(r)); // przerwa w motywie Auto to nie wyłączony rząd
+  list.push(JSON.stringify({ ...state(), muted, lost }));
   if (list.length > 60) list.shift();
 }
 
@@ -418,9 +433,10 @@ function bindDeck(deck) {
     const [m, l] = track.children;
     m.onclick = () => {
       const r = deck.from + k;
+      const on = !soundsOn(r);
       remember();
-      state().muted[r] = !state().muted[r];
-      took(r, !state().muted[r]);
+      state().muted[r] = !on;
+      took(r, on);
       update();
       const told = state().muted[r] ? ' · wyłączono.' : ' · włączono.';
       say(state().muted.every(Boolean) ? 'Wszystkie rzędy są wyłączone.' : nameAt(r) + told);
@@ -428,8 +444,10 @@ function bindDeck(deck) {
     };
     l.onclick = () => {
       const r = deck.from + k;
+      const on = soundsOn(r);
       remember();
       state().locks[r] = !state().locks[r];
+      if (on) state().muted[r] = false; // kłódka założona w przerwie motywu nie ucisza rzędu
       update();
       say(nameAt(r) + (state().locks[r] ? ' · fragment zablokowany.' : ' · możesz znów zmieniać fragment.'));
     };
@@ -531,15 +549,16 @@ function setDna(level) {
   update();
 }
 
-// Cichy miks zaczyna się od kopii drugiego, żeby przełączenie nie urwało muzyki.
 function switchTo(next) {
   if (next === S.side) return;
-  if (S.mixes[next].muted.every(Boolean) && !state().muted.every(Boolean)) {
-    const now = structuredClone(state());
-    S.undo[next].push(JSON.stringify(S.mixes[next]));
-    S.mixes[next] = now;
-  }
+  fillGaps();
+  const [before, now, played] = [S.mixes[next], state(), lastPlayed(next)];
+  const mix = arrive(before, now, played);
+  if (mix !== before) S.undo[next].push(JSON.stringify(before));
+  if (mix !== before && played.every(Boolean)) autoCopy(next);
+  S.mixes[next] = mix;
   S.side = next;
+  if (mix.dna !== now.dna) learn();
   tookAll();
   update();
 }
@@ -559,6 +578,7 @@ function undoLast() {
 function bindTools() {
   $('#shuffle').onclick = () => {
     remember();
+    fillGaps();
     shuffle(state(), S.rows, Math.random, S.decks.flatMap(({ names }) => names));
     tookAll();
     update();
@@ -650,14 +670,28 @@ function forget() {
   for (const source of sources) source.removeAttribute('aria-busy');
 }
 
+// Wybór drugiej piosenki, zanim wczyta się pierwsza, nie gubi pierwszego: czeka on w `wanted`.
 async function changeSong(i, id) {
-  forget();
-  if (!id) return removeSong(i);
-  if (S.decks[i]?.id === id) {
-    say('');
-    update();
+  // Pierwsza jeszcze się wczytuje i ma przynieść tempo, więc druga czeka na swoją kolej.
+  if (i === 1 && !two() && wanted[0]) {
+    wanted[1] = id || null;
     return;
   }
+  forget();
+  wanted[i] = null;
+  if (id && S.decks.every((deck) => deck.id !== id)) return bringSong(i, id);
+  if (!id && two()) return removeSong(i);
+  say('');
+  update();
+  return bringRest();
+}
+function bringRest() {
+  const i = wanted.findIndex(Boolean);
+  if (i >= 0) return changeSong(i, wanted[i]);
+}
+
+async function bringSong(i, id) {
+  wanted[i] = id;
   const alone = i === 0 && !two(); // jedyna piosenka przynosi własne tempo
   const request = (pending = new AbortController());
   sources[i].setAttribute('aria-busy', 'true');
@@ -669,6 +703,7 @@ async function changeSong(i, id) {
   } catch (error) {
     if (request.signal.aborted) return;
     forget();
+    wanted.fill(null);
     showSongs();
     update();
     say('Nie udało się wczytać piosenki. ' + error.message, true);
@@ -676,20 +711,24 @@ async function changeSong(i, id) {
   }
   if (request.signal.aborted) return;
   forget();
+  wanted[i] = null;
   if (alone) fresh(id, data);
   else putDeck(i, id, data);
   settle();
   say(alone ? 'Kliknij dowolny pad.' : 'Nowe rzędy są wyłączone. Kliknij pad, żeby je włączyć.', true);
   steadyWarning(id);
+  return bringRest();
 }
 
 function removeSong(i) {
   if (S.recording || mapping || !two() || !S.decks[i]) return;
   forget();
+  wanted[i] = null; // krzyżyk odwołuje też wybór, który wczytuje się w to miejsce
   const { title } = S.decks[i].song;
   putDeck(i, null);
   settle();
   say('Zdjęto piosenkę · ' + title);
+  return bringRest(); // piosenka wybrana na drugie miejsce wczytuje się dalej
 }
 
 async function boot() {

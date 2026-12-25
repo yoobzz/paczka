@@ -24,6 +24,7 @@ import {
   withToolKeys,
   silence,
   remembered,
+  arrive,
 } from '../web/skos-logika.js';
 import { EFFECTS } from '../web/efekty-logika.js';
 import { Tape } from '../web/magnetofon.js';
@@ -74,6 +75,17 @@ test('Start w ciszy: wszystko wyłączone, a ostatni układ czeka pod „Cofnij�
   const one = { ...mix, muted: [true, false, true] };
   assert.deepEqual(remembered([one, mix], first), [[true, false, true], [false, false, false]]);
   assert.deepEqual(remembered([quiet, quiet], [[true], 'x']), [null, null], 'zepsuty zapis');
+});
+test('Przejście do cichego miksu przywraca to, co w nim grało, zamiast nadpisywać go kopią', () => {
+  const a = { ...makeMix(rows), picks: [0, 1, 0], dna: 0 };
+  const b = { ...silence(makeMix(rows)), picks: [1, 2, 2], dna: 2 };
+  const never = [true, true, true];
+  assert.deepEqual(arrive(b, a, [true, false, true]), { ...b, muted: [true, false, true] });
+  assert.deepEqual(arrive(b, a, never), a, 'nigdy nie grał: kopia bieżącego');
+  assert.notEqual(arrive(b, a, never), a, 'kopia, nie ten sam miks');
+  assert.equal(arrive(b, silence(a), [true, false, true]), b, 'w ciszy nic się nie włącza');
+  const loud = { ...b, muted: [false, true, true] };
+  assert.equal(arrive(loud, a, never), loud);
 });
 test('Mieszanie w ciszy włącza po jednym rzędzie na instrument i omija kłódki', () => {
   const two = [...rows, ...rows]; // dwie piosenki, te same instrumenty

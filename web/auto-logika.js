@@ -6,6 +6,7 @@ export const MODES = [
   { id: 'siekanka', name: 'Siekanka', tip: 'Pady jak na MPC: motyw, powtórka, odpowiedź, rolka' },
   { id: 'spokojnie', name: 'Spokój', tip: 'Dwie, trzy warstwy, powolne zmiany, długie odloty' },
 ];
+export const SOLO = ['Drums', 'Bass', 'Vocals']; // z dwóch piosenek gra naraz tylko jeden taki rząd
 const LOOP = 32;
 const QUIET = 0.3; // poniżej tej głośności cięcie jest niesłyszalne
 const BLEED = 0.3; // pady cichsze w oryginale to głównie przesłuch z innych instrumentów
@@ -114,7 +115,7 @@ const follows = (p, q) => p.song === q.song && q.at - p.at >= PAIR[0] && q.at - 
 class Catalog {
   constructor(tracks) {
     this.rows = tracks.map(({ part, song, clips }, r) => {
-      const place = { r, song, kind: ['Drums', 'Bass', 'Vocals'].includes(part) ? part : 'Tonal' };
+      const place = { r, song, kind: SOLO.includes(part) ? part : 'Tonal' };
       const raw = clips.map((x, c) => x && describe(x, { ...place, c, id: `${song}/${c}` }));
       // Przesłuch gra tylko tam, gdzie instrument nie ma ani jednego porządnego padu.
       return { ...place, pads: raw.map((x) => x && { ...x, clear: x.clear || !raw.some((y) => y?.clear) }) };
@@ -270,6 +271,10 @@ export class Auto {
     const [{ name, from, to } = { name: 'Cisza', from: this.n, to: this.n + 1 }, next] = this.queue;
     return { name, from, to, next: next?.name ?? '' };
   }
+  // Rzędy, które mają coś do zagrania w tej pętli, choćby teraz milkły w motywie. Bez planu: null.
+  get planned() {
+    return this.grid && this.catalog.rows.map(({ r }) => !!this.grid[r]?.some((c) => c >= 0));
+  }
   step(n, now) {
     // Gdy user zabierze albo odda rząd i zrobi się cisza, nie czekamy z nowym planem do kreski.
     Object.assign(this, { n, lost: this.lost || now.free.some((free, r) => free !== !!this.mine[r]) });
@@ -342,7 +347,8 @@ export class Auto {
     const open = catalog.places.filter((p) => this.songs.includes(p.song));
     const places = open.length ? open : catalog.places;
     const songs = [...new Set(places.map((p) => p.song))];
-    const kept = (key) => old[key] && catalog.place(old[key].song, old[key].c);
+    // Piosenka cała na kłódkach może dalej grać, ale planu z jej miejsc nie ułożymy.
+    const kept = (key) => (songs.includes(old[key]?.song) ? catalog.place(old[key].song, old[key].c) : undefined);
     // Gość wnosi bit i głos, więc gospodarzem jest ta piosenka, której gość ma co dać.
     const gives = (id) => catalog.rows.some((x) => x.song === id && ['Drums', 'Vocals'].includes(x.kind));
     const hosts = songs.filter((id) => songs.some((x) => x !== id && gives(x)));

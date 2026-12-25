@@ -235,11 +235,12 @@ export class Sound {
     return [this.recorder, this.recorder?.recording].filter(Boolean);
   }
   // Od teraz zapisuj wszystko, aż do `finish()`. Zwraca false, gdy przeglądarka tego nie umie.
-  async record() {
+  // `full` odzywa się po `longest` sekundach nagrania.
+  async record(longest, full) {
     if (!this.ctx) this.open();
     this.ctx.resume();
     const tape = await this.tape;
-    if (tape) tape.recording = new Recording(this.ctx.sampleRate);
+    if (tape) tape.recording = new Recording(this.ctx.sampleRate, longest, full);
     return !!tape;
   }
   // Ile sekund już się nagrało.

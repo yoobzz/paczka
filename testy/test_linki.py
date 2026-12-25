@@ -139,6 +139,10 @@ def test_update_takes_both_parts_of_ytdlp(tmp_path, monkeypatch):
 
 # --- adres paczki po ponownym uruchomieniu --------------------------------------------
 
+def _asked(**query):
+    return SimpleNamespace(query_params=query)
+
+
 def test_open_page_survives_a_restart(monkeypatch, tmp_path):
     """Zadanie dostaje losowy numer, a po restarcie paczka wraca pod numerem z folderu. Stary adres ma działać dalej."""
     monkeypatch.setattr(serwer, "ADDRESSES", tmp_path / "robocze" / "adresy.json")
@@ -147,9 +151,16 @@ def test_open_page_survives_a_restart(monkeypatch, tmp_path):
     now = serwer.folder_id(folder)
     monkeypatch.setattr(serwer, "JOBS", {now: SimpleNamespace(id=now, result={"folder": folder})})
     assert serwer._done("abcd1234").result["folder"] == folder
-    assert serwer.skos_page("abcd1234").headers["location"] == f"/skos/{now}"
-    assert serwer.play_page("abcd1234").headers["location"] == f"/graj/{now}"
-    assert serwer.skos_page(now).status_code == 200
+    assert serwer.skos_page("abcd1234", _asked()).headers["location"] == f"/skos/{now}"
+    assert serwer.play_page("abcd1234", _asked()).headers["location"] == f"/graj/{now}"
+    page = serwer.skos_page(now, _asked())
+    assert page.status_code == 200
+    assert page.headers["cache-control"] == "no-store", "strona sprzed aktualizacji nie pasuje do nowego kodu"
+    # Druga piosenka i tempo z adresu zostają, także pod starymi numerami.
+    pair = serwer.skos_page("abcd1234", _asked(other="cccc3333", tempo="abcd1234"))
+    assert pair.headers["location"] == f"/skos/{now}?other=cccc3333&tempo={now}"
+    assert serwer.skos_page(now, _asked(other="abcd1234")).headers["location"] == f"/skos/{now}?other={now}"
+    assert serwer.skos_page(now, _asked(other=now)).status_code == 200
     with pytest.raises(HTTPException):
         serwer._done("ffffffff")
 
@@ -158,5 +169,5 @@ def test_unknown_pack_page_goes_back_to_the_list(monkeypatch, tmp_path):
     monkeypatch.setattr(serwer, "ADDRESSES", tmp_path / "adresy.json")
     monkeypatch.setattr(serwer, "JOBS", {})
     for page in (serwer.skos_page, serwer.play_page):
-        answer = page("ffffffff")
+        answer = page("ffffffff", _asked())
         assert answer.status_code == 307 and answer.headers["location"] == "/"

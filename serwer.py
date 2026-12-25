@@ -15,7 +15,7 @@ import uuid
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from queue import Queue
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, Query, UploadFile
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
@@ -128,9 +128,15 @@ class LinkIn(BaseModel):
     url: str
 
 
+def _html(name: str) -> HTMLResponse:
+    # Bez pamięci podręcznej: strona sprzed aktualizacji nie pasowałaby do nowego kodu.
+    return HTMLResponse((ROOT / "web" / f"{name}.html").read_text(encoding="utf-8"),
+                        headers={"Cache-Control": "no-store"})
+
+
 @app.get("/", response_class=HTMLResponse)
-def index() -> str:
-    return (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+def index() -> HTMLResponse:
+    return _html("index")
 
 
 @app.post("/api/link")
@@ -197,14 +203,17 @@ def _done(jid: str) -> Job:
     return job
 
 
-def _page(screen: str, jid: str) -> Response:
+def _page(screen: str, jid: str, query: dict[str, str]) -> Response:
     """Ekran paczki. Stary numer prowadzi pod nowy, a nieznany na listę zamiast do surowego błędu."""
     job = _find(jid)
     if not job or not job.result:
         return RedirectResponse("/")
-    if job.id != jid:
-        return RedirectResponse(f"/{screen}/{job.id}")
-    return HTMLResponse((ROOT / "web" / f"{screen}.html").read_text(encoding="utf-8"))
+    # Druga piosenka i ta, która nadaje tempo, też mogą mieć w adresie stare numery.
+    songs = {name: found.id for name in ("other", "tempo") if (found := _find(query.get(name, "")))}
+    now = query | songs
+    if job.id != jid or now != query:
+        return RedirectResponse(f"/{screen}/{job.id}" + ("?" + urlencode(now) if now else ""))
+    return _html(screen)
 
 
 @app.get("/api/probka/{jid}/{rel:path}")
@@ -236,13 +245,13 @@ def sound_features(jid: str) -> dict:
 
 
 @app.get("/graj/{jid}")
-def play_page(jid: str) -> Response:
-    return _page("graj", jid)
+def play_page(jid: str, request: Request) -> Response:
+    return _page("graj", jid, dict(request.query_params))
 
 
 @app.get("/skos/{jid}")
-def skos_page(jid: str) -> Response:
-    return _page("skos", jid)
+def skos_page(jid: str, request: Request) -> Response:
+    return _page("skos", jid, dict(request.query_params))
 
 
 @app.get("/api/skos/{jid}")

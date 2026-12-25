@@ -65,6 +65,13 @@ export const remembered = (mixes, before) =>
     return Array.isArray(old) && old.length === muted.length ? old : null;
   });
 
+// Przejście do drugiego miksu. Cichy wraca do tego, co ostatnio w nim grało (`played`: wyłączone rzędy).
+// Gdy nigdy nie grał, zaczyna się od kopii bieżącego, żeby przełączenie nie urwało muzyki.
+export function arrive(mix, now, played) {
+  if (!mix.muted.every(Boolean) || now.muted.every(Boolean)) return mix;
+  return played.every(Boolean) ? structuredClone(now) : { ...mix, muted: [...played] };
+}
+
 // `parts` to instrumenty rzędów. W ciszy zaczyna grać po jednym rzędzie na instrument,
 // więc z dwóch piosenek nie zagrają naraz dwa basy ani dwa wokale.
 export function shuffle(mix, rows, random = Math.random, parts = rows.map((_, r) => r)) {

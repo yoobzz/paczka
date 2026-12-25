@@ -370,3 +370,44 @@ test('kolejne włączenia układają różne utwory', () => eachMode((mode) => {
   };
   assert.ok(new Set(steps(12).map((i) => start(seeded(i + 1)))).size >= 3, mode);
 }));
+
+test('grająca piosenka cała na kłódkach nie przewraca Auto, które układa plan z drugiej', () => eachMode((mode) => {
+  const mine = TWO_SONGS.map(({ song }) => song === 0);
+  for (const seed of steps(8)) {
+    // Kłódki są na drugiej piosence, a ostatni grający rząd należy do niej.
+    const log = play({ tracks: TWO_SONGS, mode, loops: 8, seed, stage: { free: [...mine], open: [...mine],
+      picks: TWO_SONGS.map(() => seed % 5), muted: TWO_SONGS.map((_, r) => ![0, 9].includes(r)) } });
+    assert.ok(log.every(({ on }) => on[9] === seed % 5), `${mode}: rząd na kłódce gra dalej`);
+    assert.ok(log.slice(LOOP).some(({ actions }) => actions.length), `${mode}: Auto gra pierwszą piosenką`);
+  }
+}));
+
+test('po wymianie piosenki na kłódkach plan nie szuka jej dawnych miejsc', () => eachMode((mode) => {
+  const second = TWO_SONGS.map(({ song }) => song === 1);
+  for (const seed of steps(12)) {
+    play({ tracks: TWO_SONGS, mode, loops: 4, seed, hands: (n, stage, auto) => {
+      if (n === LOOP + 5) Object.assign(stage, { free: [...second], open: [...second] });
+      if (n !== LOOP + 9) return;
+      // W nowej piosence nie ma już miejsca, w którym stara miała refren.
+      const shorter = band().map((track) => ({ ...track, clips: track.clips.with(seed % 5, null) }));
+      const tracks = [...shorter, ...band(BAND, 1)];
+      Object.assign(stage, { tracks });
+      auto.setTracks(tracks);
+    } });
+  }
+}));
+
+test('plan mówi, które rzędy grają w tej pętli, także te w przerwie motywu', () => {
+  const auto = new Auto({ tracks: band(), mode: 'siekanka', random: seeded(1) });
+  const stage = { tracks: band(), picks: BAND.map(() => 0), muted: BAND.map(() => true), free: BAND.map(() => true) };
+  assert.equal(auto.planned, null, 'przed pierwszą szesnastką nie ma planu');
+  const gaps = steps(32 * LOOP).filter((n) => {
+    auto.step(n, { ...stage, picks: [...stage.picks], muted: [...stage.muted], hand: false })
+      .forEach((action) => action.fx ?? apply(action, stage, new Set(), n));
+    stage.muted.forEach((off, r) => assert.ok(off || auto.planned[r], `krok ${n}: gra rząd ${r} spoza planu`));
+    return stage.muted.some((off, r) => off && auto.planned[r]);
+  });
+  assert.ok(gaps.length > 0, 'są przerwy');
+  auto.setTracks(band());
+  assert.equal(auto.planned, null, 'po zmianie rzędów plan powstaje od nowa');
+});

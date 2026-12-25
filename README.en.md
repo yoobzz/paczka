@@ -93,8 +93,9 @@ The app picks English or Polish from your browser. The **EN / PL** button at the
      **↓** stops it like a tape, **↑** takes the bass away and adds echo, **→** repeats a slice faster and faster.
      Let go and the music comes back right on the beat. **↑** combines with any other arrow.
    - **A second song.** Click the plus at the top and pick a pack. What's playing doesn't change: new rows appear
-     in other colours, muted until you turn them on. The **×** next to a title takes that song away. Tempo is matched and
-     melodic parts are moved by the shortest interval between the detected keys, so trust your ears.
+     in other colours, muted until you turn them on. Play its pads with the same keys plus **Shift**. The **×** next
+     to a title takes that song away. Tempo is matched and melodic parts are moved by the shortest interval between
+     the detected keys, so trust your ears.
    - **Auto** (the robot) plays by itself. It builds whole sections, switches pads in the middle of a bar too, and
      reaches for the effects. Next to it you can see which section is playing and what comes next. Styles:
      - **Track**: a whole song with verses, lifts and a returning chorus,
@@ -113,9 +114,11 @@ The app picks English or Polish from your browser. The **EN / PL** button at the
      the screen. **WAV loop** saves the two bars that are looping now, without effects.
    - The red dot at the end of a row records **your own loop**: two bars of your playing there, added as a new round pad.
      **×** deletes it, **Undo** brings it back.
+   - **Shift + click** on a pad mutes its whole row. With one song, **Shift + key** does the same.
    - The two thumbnails are two separate mixes. The **DNA** slider next to them reorders, reverses and repeats slices
      of the loop.
-   - Mixes, loops and shortcuts are saved in this browser, separately for each song.
+   - Mixes, loops and shortcuts are saved in this browser, separately for each song. A song added to another one
+     has its own save, because it plays at the other song’s tempo.
 5. **Arrange** builds a whole track. Click **do it for me**, or open the **tutorial** for a step-by-step first beat.
    Click a tile to switch an instrument on or off in that section, even while it plays. The pencil opens its notes.
    **save song (WAV)** exports the track.

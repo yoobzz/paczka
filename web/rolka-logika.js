@@ -20,11 +20,15 @@ export const clockOf = (marks) => (i) => {
 
 const EMPTY = { scene: null, started: 0, dna: 0, voices: [], playing: false, fx: null };
 
+// Dźwięk za każdym razem opisuje trzymane efekty nowym obiektem.
+const sameFx = (a, b) => a?.time === b?.time && a?.lift === b?.lift;
+
 // Późniejszy stan po zmianie wpisanej przed nim: bierze z niej to, czego sam nie zmieniał.
 // W rzędzie `row` nowa zmiana odwołuje to, co było w nim zaplanowane.
 function carry(later, before, now, row) {
   const next = { ...later };
-  for (const key of ['scene', 'started', 'dna', 'fx']) if (later[key] === before[key]) next[key] = now[key];
+  for (const key of ['scene', 'started', 'dna']) if (later[key] === before[key]) next[key] = now[key];
+  if (sameFx(later.fx, before.fx)) next.fx = now.fx;
   const rows = Math.max(later.voices.length, now.voices.length);
   next.voices = Array.from({ length: rows }, (_, r) => {
     const own = later.voices[r] ?? null;
@@ -151,8 +155,9 @@ export function lit(voice, t, { frames, rate }, source = t) {
   return { c, pos: (f - at) / frames, since: (f - at) / rate };
 }
 
-// Dziennik od chwili `t`. Pierwszy zostaje stan, który wtedy trwał.
-export const since = (list, t) => list.slice(Math.max(0, list.findLastIndex((state) => state.t <= t)));
+// Dziennik od chwili `t` do `end`. Pierwszy zostaje stan, który wtedy trwał.
+export const since = (list, t, end = Infinity) =>
+  list.slice(Math.max(0, list.findLastIndex((state) => state.t <= t))).filter((state, i) => !i || state.t < end);
 
 // Rzędy, które w tym układzie piosenek chociaż raz zagrały.
 export function sounded(list, scene) {

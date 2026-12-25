@@ -54,7 +54,7 @@ export async function makeVideo(take, log, format, progress = () => {}) {
   const { rate, length, marks } = take;
   const total = Math.max(1, Math.round(((to - from) / rate) * FPS));
   const pieces = Math.ceil(total / PIECE);
-  const list = since(log.list, take.frameAt(from) / rate);
+  const list = since(log.list, take.frameAt(from) / rate, take.frameAt(to - 1) / rate);
   const scenes = [...new Set(list.map((state) => state.scene).filter(Boolean))];
   const art = await Promise.all(scenes.map(({ songs }) => Promise.all(songs.map((song) => loadArt(song.art)))));
   const job = crypto.randomUUID().replaceAll('-', '');

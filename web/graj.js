@@ -3,7 +3,7 @@
 // panel instrumentu (graj-panel.js).
 
 import { tr } from './jezyk.js';
-import { connectTape } from './magnetofon.js';
+import { connectTape, downloadFile, wavOf } from './magnetofon.js';
 import { PARTS, partInfo, packKey, library, SYNTH_DRUMS, isPitched } from './graj-logika.js';
 import {
   SECTION, TYPES, newSong, emptySong, starts, locate, fixRiser, SWINGS, defaultPlan, planBars, togglePlanRow, stepPlanBars, addPlanRow,
@@ -494,7 +494,8 @@ app.addEventListener('click', async (e) => {
   if (a === 'wav') exportWav(t);
   if (a === 'live') {
     const recorder = await tape;
-    if (!recorder?.save(r.title)) {
+    if (recorder?.used) downloadFile(wavOf(recorder.take()), r.title + ' - ' + tr('na żywo') + '.wav');
+    else {
       t.textContent = tape && !recorder ? 'Brak obsługi nagrywania' : 'Najpierw zagraj';
       setTimeout(() => { t.textContent = '↶ Ostatnie 30 s'; }, 1800);
     }

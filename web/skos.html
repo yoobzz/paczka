@@ -820,6 +820,12 @@
           position: relative;
         }
       }
+      /* Na telefonie karta ma dwa rzędy. */
+      @media (max-width: 760px) and (min-height: 800px) {
+        #studio:has(#card:not([hidden])) {
+          --card: 140px;
+        }
+      }
       #card p {
         display: grid;
         margin: 0 10px 0 0;

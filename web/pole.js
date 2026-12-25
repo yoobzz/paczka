@@ -20,11 +20,13 @@ export function listen(buffer) {
 export const barsOf = (buffer) => loudness([buffer.getChannelData(0), buffer.getChannelData(1)], STEPS);
 
 export class Field extends Paint {
-  // `box` trzyma pady i to względem niego liczymy położenie, `wake` prosi o kolejną klatkę.
-  constructor(canvas, box, wake) {
+  // Położenie liczymy względem `box`, `wake` prosi o kolejną klatkę, a `rows` to rzędy w środku `box`:
+  // karta z nagraniem ścieśnia same rzędy, a całe pole zostaje tej samej wysokości.
+  constructor(canvas, box, wake, rows) {
     super(canvas.getContext('2d'), wake);
     Object.assign(this, { canvas, box });
-    new ResizeObserver(() => this.measure()).observe(box);
+    const sizes = new ResizeObserver(() => this.measure());
+    for (const el of [box, rows]) sizes.observe(el);
   }
 
   get calm() {

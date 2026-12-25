@@ -98,16 +98,20 @@ export class Tape extends Strip {
   }
 }
 
-// Nagranie bez końca: rośnie, dopóki ktoś go nie zatrzyma.
+// Nagranie dowolnej długości. Po `longest` sekundach samo woła `full`: w ukrytej karcie przeglądarka
+// nie rysuje klatek, ale dźwięk przychodzi dalej.
 export class Recording extends Strip {
-  constructor(rate) {
+  constructor(rate, longest = Infinity, full = () => {}) {
     super(rate);
-    this.blocks = [];
+    Object.assign(this, { blocks: [], longest, full });
   }
 
   write(block) {
     this.blocks.push(Int16Array.from(block, toShort));
     this.written += block.length / 2;
+    if (this.written < this.longest * this.rate) return;
+    this.longest = Infinity;
+    this.full();
   }
 
   get oldest() {
