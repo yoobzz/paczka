@@ -212,10 +212,12 @@ const symbols = {
   Period: '.',
   Slash: '/',
   Quote: "'",
+  Backslash: '\\',
+  Backquote: '`',
 };
 const known = '67890YUIOPHJKLMN12345QWERTASDFGZXCVB' + Object.values(symbols).join('');
-// Pętle dostają same litery, cyfry, minus i równa się. Reszta znaków należy do narzędzi.
-const available = '67890YUIOPHJKLMN12345QWERTASDFGZXCVB-=';
+// Pętle i chopy dostają litery, cyfry i te znaki, których nie używają narzędzia.
+const available = '67890YUIOPHJKLMN12345QWERTASDFGZXCVB-=\\`';
 const tools = { a: '[', b: ']', auto: ';', shuffle: "'" };
 // Strzałki trzymają efekty, więc nowe pętle ich nie dostają.
 const arrows = { ArrowLeft: '←', ArrowDown: '↓', ArrowUp: '↑', ArrowRight: '→' };
@@ -248,6 +250,18 @@ export function withLoopKeys(keys, rows, count) {
       if (c >= count && clip) add('pad-' + r + '-' + c, r, false);
     }),
   );
+  return next;
+}
+
+// Pierwsze chopy leżą obok siebie, pod prawą ręką. Biorą tylko wolne klawisze.
+const CHOPS = 'UIOHJKN';
+export const chopKey = (keys) => [...(CHOPS + available)].find((k) => !Object.hasOwn(keys, k));
+export function withChopKeys(keys, n) {
+  const next = { ...keys };
+  for (let i = 0; i < n; i++) {
+    const k = !Object.values(next).includes('chop-' + i) && chopKey(next);
+    if (k) next[k] = 'chop-' + i;
+  }
   return next;
 }
 

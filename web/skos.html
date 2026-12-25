@@ -29,6 +29,8 @@
         --disc: 54px;
         --low: 44px; /* najniższy rząd */
         --rest: 250px; /* wszystko oprócz rzędów */
+        --line: 54px; /* chop */
+        --chops: var(--line); /* pasek z chopami: jeden rząd albo dwa */
         --strip: 0px; /* pasek stylów, gdy gra Auto */
         --air: 32px; /* margines nad i pod ekranem */
       }
@@ -60,7 +62,7 @@
       /* Ekran wypełnia okno. Gdy okno jest za niskie, strona się przewija, zamiast ściskać rzędy. */
       #studio {
         --lines: var(--rows, 5);
-        height: max(100dvh - var(--air), var(--rest) + var(--strip) + var(--card, 0px) + var(--extra, 0px) + var(--lines) * (var(--low) + var(--gap)));
+        height: max(100dvh - var(--air), var(--rest) + var(--chops) + var(--gap) + var(--strip) + var(--card, 0px) + var(--extra, 0px) + var(--lines) * (var(--low) + var(--gap)));
         display: grid;
         grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
         gap: 8px;
@@ -460,12 +462,13 @@
       /* Plansza jednej piosenki. Dwie stoją obok siebie, a na wąskim ekranie jedna pod drugą. */
       .set {
         --ground: #fff;
+        position: relative;
         flex: 1 1 0;
         min-width: 0;
         min-height: 0;
         display: grid;
         grid-template-columns: var(--track) repeat(var(--cols), minmax(0, 1fr)) var(--rec);
-        grid-template-rows: var(--heads) repeat(var(--rows), minmax(var(--low), 320px));
+        grid-template-rows: var(--heads) repeat(var(--rows), minmax(var(--low), 320px)) var(--chops);
         align-content: center;
         gap: var(--gap);
       }
@@ -500,7 +503,7 @@
         display: flex;
       }
       .two .set {
-        grid-template-rows: var(--titles) var(--heads) repeat(var(--rows), minmax(var(--low), 320px));
+        grid-template-rows: var(--titles) var(--heads) repeat(var(--rows), minmax(var(--low), 320px)) var(--chops);
       }
       .two .title .source {
         flex: 1;
@@ -725,6 +728,227 @@
       }
       .remove:focus-visible {
         transform: none;
+      }
+      /* --- chopy: pojedyncze dźwięki pod padami. Grają zawsze, więc nigdy nie bledną. --- */
+      .chops {
+        grid-column: 1 / -1;
+        display: grid;
+        grid-template: minmax(0, 1fr) / var(--track) minmax(0, 1fr) var(--rec);
+        gap: var(--gap);
+        min-height: 0;
+      }
+      .choose {
+        width: 54px;
+        border-radius: 17px;
+        color: var(--deep);
+      }
+      .choose svg {
+        width: 28px;
+        height: 28px;
+      }
+      .extend {
+        color: var(--deep);
+      }
+      .extend svg {
+        width: 24px;
+        height: 24px;
+        transition: rotate 0.3s var(--bounce);
+      }
+      .choosing .choose {
+        background: var(--ink);
+        color: #fff;
+      }
+      .choosing .extend svg {
+        rotate: 45deg; /* plus staje się krzyżykiem, który zamyka listę */
+      }
+      .slots {
+        display: grid;
+        grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+        grid-auto-rows: minmax(0, 1fr);
+        gap: var(--gap);
+        min-width: 0;
+        min-height: 0;
+      }
+      .slot,
+      .tile {
+        position: relative;
+        min-width: 0;
+        min-height: 0;
+      }
+      .chop,
+      .hear {
+        width: 100%;
+        height: 100%;
+        grid-template-rows: minmax(0, 1fr);
+        gap: 4px;
+        padding: 8px 12px;
+        border-radius: 17px;
+        background: color-mix(in srgb, var(--c) 13%, #fff);
+      }
+      .chop {
+        padding: 8px 4px;
+        touch-action: none;
+      }
+      .chop svg,
+      .hear svg {
+        grid-area: 1 / 1;
+        width: 100%;
+        height: 100%;
+        min-height: 0;
+        stroke: none;
+        fill: color-mix(in srgb, var(--c) 58%, #fff);
+      }
+      .chop svg {
+        padding: 0 8px; /* podpis może sięgać dalej niż kształt */
+      }
+      .chop span,
+      .hear span {
+        display: none;
+        max-width: 100%;
+        overflow: hidden;
+        font-size: 11px;
+        font-weight: 600;
+        line-height: 1.2;
+        letter-spacing: 0;
+        white-space: nowrap;
+      }
+      :is(.help, .mapping) .chop span,
+      .choosing :is(.chop, .hear) span {
+        display: block;
+      }
+      /* Gdy brzmi, ma pełny kolor, a kształt ciemnieje w miarę grania. */
+      .gone {
+        display: none;
+      }
+      .on {
+        background: var(--c);
+      }
+      .on svg {
+        fill: var(--ink);
+        opacity: 0.3;
+      }
+      .on .gone {
+        display: block;
+        opacity: 1;
+        clip-path: inset(0 var(--right) 0 var(--left));
+      }
+      .strong .on svg {
+        fill: #fff;
+      }
+      .strong .on {
+        color: #fff;
+      }
+      .chop.empty {
+        background: var(--soft);
+        color: #948fa1;
+      }
+      .chop.empty svg {
+        width: 18px;
+        height: 18px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2.4;
+      }
+      .chop:disabled {
+        opacity: 1;
+      }
+      /* Przy otwartej liście chop zdejmuje się krzyżykiem. */
+      .drop {
+        position: absolute;
+        top: -8px;
+        right: -5px;
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        background: var(--ink);
+        color: #fff;
+        visibility: hidden;
+        transform: scale(0);
+        transition: transform 0.25s var(--bounce);
+      }
+      .drop svg {
+        width: 13px;
+        height: 13px;
+        stroke-width: 3;
+      }
+      .choosing .drop {
+        visibility: visible;
+        transform: none;
+      }
+      /* Lista leży na padach: każdy instrument ma swoje chopy obok swojej ikony. */
+      .shelf {
+        position: absolute;
+        z-index: 2;
+        inset: 0;
+        grid-area: 2 / 2 / -2 / -1;
+        display: grid;
+        grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+        gap: var(--gap);
+        background: #fff;
+      }
+      .two .shelf {
+        grid-row: 3 / -2;
+      }
+      .line {
+        container: line / size;
+        min-width: 0;
+        min-height: 0;
+        animation: unfold 0.26s var(--bounce);
+        transform-origin: left;
+      }
+      .tiles {
+        display: grid;
+        grid-auto-flow: column;
+        grid-template-rows: repeat(var(--tiers, 1), minmax(0, 1fr));
+        grid-auto-columns: minmax(92px, 150px);
+        gap: 6px;
+        height: 100%;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        scrollbar-width: none;
+        border-radius: 14px;
+      }
+      @container line (min-height: 88px) {
+        .tiles {
+          --tiers: 2;
+        }
+      }
+      @container line (min-height: 170px) {
+        .tiles {
+          --tiers: 3;
+        }
+      }
+      .hear {
+        justify-items: start;
+        padding: 6px 41px 6px 10px;
+        border-radius: 14px;
+      }
+      .add {
+        position: absolute;
+        right: 6px;
+        top: calc(50% - 14px);
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        background: #fff;
+      }
+      .add::before {
+        content: '';
+        position: absolute;
+        inset: -8px -6px;
+      }
+      .add svg {
+        width: 15px;
+        height: 15px;
+        stroke-width: 2.8;
+      }
+      .add[aria-pressed='true'] {
+        background: var(--ink);
+        color: #fff;
+      }
+      .add[aria-pressed='true'] .loose,
+      .add:not([aria-pressed='true']) .shut {
+        display: none;
       }
       #effects {
         position: relative;
@@ -1328,9 +1552,14 @@
         width: 25px;
         height: 25px;
       }
-      .help .mute {
+      .help .mute,
+      .help .choose {
         align-content: center;
         gap: 2px;
+      }
+      .help .choose svg {
+        width: 25px;
+        height: 25px;
       }
       /* W niskim rzędzie nazwa zostaje, a ikona się zmniejsza. */
       @container row (max-height: 46px) {
@@ -1408,8 +1637,23 @@
         .head:hover:enabled i::after {
           background: var(--ink);
         }
-        .mute:hover svg {
+        .mute:hover svg,
+        .choose:hover svg {
           transform: scale(1.14);
+        }
+        .choose:hover:enabled:not([aria-expanded='true']),
+        .extend:hover:enabled {
+          background: var(--soft);
+        }
+        .chop[data-path]:hover:not(.on),
+        .hear:hover:not(.on) {
+          background: color-mix(in srgb, var(--c) 26%, #fff);
+        }
+        .chop.empty:hover:enabled {
+          background: #e9e0ff;
+        }
+        .drop:hover {
+          background: var(--red);
         }
         .lock:hover {
           color: var(--ink);
@@ -1451,7 +1695,8 @@
           --track: 82px;
           --rec: 36px;
         }
-        .mute {
+        .mute,
+        .choose {
           width: 48px;
         }
         .steps {
@@ -1489,13 +1734,13 @@
         .two {
           --low: 34px;
           --gap: 6px;
-          --extra: calc(2 * var(--titles) + var(--heads) + 4 * var(--gap) + var(--between));
+          --extra: calc(2 * var(--titles) + var(--heads) + var(--chops) + 5 * var(--gap) + var(--between));
         }
         .two #matrix {
           flex-direction: column;
         }
         .two .set {
-          flex: var(--rows) 1 calc(var(--titles) + var(--heads) + 2 * var(--gap));
+          flex: var(--rows) 1 calc(var(--titles) + var(--heads) + var(--chops) + 3 * var(--gap));
         }
         /* Rzędy są niskie, więc krzyżyk schodzi ze środka pętli do rogu. */
         .two .remove {
@@ -1555,6 +1800,25 @@
           --rec: 26px;
           --disc: 46px;
           --rest: 290px;
+          --line: 42px;
+          --chops: calc(2 * var(--line) + var(--gap));
+        }
+        .slots {
+          grid-template-columns: repeat(var(--half), minmax(0, 1fr));
+        }
+        .choose {
+          width: 42px;
+        }
+        .chop {
+          padding: 6px 2px;
+          border-radius: 13px;
+        }
+        .drop {
+          width: 22px;
+          height: 22px;
+        }
+        .tiles {
+          grid-auto-columns: minmax(88px, 120px);
         }
         .track {
           display: grid;
@@ -1830,6 +2094,29 @@
           height: 46px;
         }
       }
+      /* Gdzie chopów jest za dużo na jeden rząd, dostają dwa. */
+      @media (max-width: 1000px) {
+        :root:has(.many-chops) {
+          --chops: calc(2 * var(--line) + var(--gap));
+        }
+        .many-chops .slots {
+          grid-template-columns: repeat(var(--half), minmax(0, 1fr));
+        }
+      }
+      :root:has(.two .many-chops) {
+        --chops: calc(2 * var(--line) + var(--gap));
+      }
+      .two .many-chops .slots {
+        grid-template-columns: repeat(var(--half), minmax(0, 1fr));
+      }
+      @media (min-width: 900px) and (max-width: 1100px), (min-width: 560px) and (max-width: 1100px) and (max-height: 520px) {
+        :root:has(.two .chops) {
+          --chops: calc(2 * var(--line) + var(--gap));
+        }
+        .two .slots {
+          grid-template-columns: repeat(var(--half), minmax(0, 1fr));
+        }
+      }
       .maps {
         display: flex;
         gap: 4px;
@@ -1844,10 +2131,25 @@
           --air: 16px;
           --heads: 16px;
           --titles: 36px;
+          --line: 42px;
+        }
+        .chop,
+        #effects button {
+          border-radius: 14px;
+        }
+        .chop {
+          gap: 3px;
+          padding: 5px 2px;
+        }
+        .help .choose {
+          gap: 0;
+        }
+        .help .choose svg {
+          width: 20px;
+          height: 20px;
         }
         #effects button {
           height: 42px;
-          border-radius: 14px;
         }
         .bar {
           min-height: 80px;
@@ -1880,6 +2182,14 @@
           --heads: 14px;
           --titles: 26px;
           --between: 14px;
+          --line: 36px;
+        }
+        .choose {
+          width: 40px;
+        }
+        .help .choose svg {
+          width: 17px;
+          height: 17px;
         }
         #studio {
           grid-template: minmax(0, 1fr) / auto minmax(0, 1fr) auto;
