@@ -183,6 +183,18 @@ const SLANT = {
   'Usuń pętlę #1': 'Delete loop #1',
   'Usunięto pętlę. „Cofnij” ją przywróci.': 'Loop deleted. “Undo” brings it back.',
 
+  // chopy: „Siekanka” to po angielsku już „Chops”, więc te nazywają się inaczej
+  Chopy: 'One-shots',
+  'Wybierz chopy': 'Choose one-shots',
+  'Wybór chopów': 'All one-shots',
+  'Dodaj chop': 'Add a one-shot',
+  'Na pasek': 'Add to the strip',
+  'Zdejmij z paska': 'Take off the strip',
+  'zdjęto z paska.': 'taken off the strip.',
+  'jest na pasku.': 'is on the strip.',
+  'Pasek jest pełny. Zdejmij któryś chop.': 'The strip is full. Take one off first.',
+  'Klik gra. Plus daje chop na pasek.': 'Click to hear it. Plus puts it on the strip.',
+
   // skróty klawiszowe
   Domyślne: 'Defaults',
   Gotowe: 'Done',
@@ -241,6 +253,8 @@ const HELP = {
   'Auto i losowanie nie ruszą tego rzędu.': 'Auto and Shuffle will leave this row alone.',
   'Nagrywa Twoją pętlę: graj w tym rzędzie przez dwa takty.': 'Records your own loop: play this row for two bars.',
   'Twoje pętle': 'Your loops',
+  'Pojedyncze dźwięki. Grają od razu, nawet gdy muzyka stoi. Tu wybierasz, które masz na pasku.':
+    'Single sounds. They play right away, even when the music is stopped. Choose which ones sit on the strip here.',
   'Trzymaj. {1}': 'Hold it. {1}',
   'Ratuje ostatnie 30 sekund grania, gdy nie było nagrywania.': 'Rescues your last 30 seconds when you weren’t recording.',
   'Nagrywa to, co grasz. Potem zapiszesz dźwięk albo wideo.': 'Records what you play. Then save it as audio or video.',

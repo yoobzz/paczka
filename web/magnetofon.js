@@ -15,6 +15,7 @@ export function downloadFile(blob, name) {
 export const downloadWav = (buffer, name) => downloadFile(encodeWav(buffer), name + '.wav');
 
 const BACK = 30; // tyle sekund pamięta taśma
+const BREATH = 6; // krótsza cisza między chopami to część rytmu, a dłuższa przepada
 const toShort = (x) => Math.max(-32768, Math.min(32767, Math.round(x * 32767)));
 
 // Przerwy po zatrzymaniu nie trafiają do nagrania, więc jego czas nie jest czasem zegara audio.
@@ -31,9 +32,11 @@ class Strip {
   pause(from) {
     this.pauses = [...this.pauses.filter(({ to }) => to > this.end), { from, to: Infinity }];
   }
+  // Od ramki `to` znowu coś gra: muzyka albo chop, gdy muzyka stoi.
   resume(to) {
     const last = this.pauses.at(-1);
-    if (last) last.to = to;
+    if (last?.to === Infinity) last.to = to;
+    else if (to - this.end > BREATH * this.rate) this.pauses = [{ from: this.end, to }];
   }
 
   // Ciche porcje pomijamy, bo jedne przeglądarki je przysyłają, a inne nie. Ciszę w środku

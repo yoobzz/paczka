@@ -61,7 +61,7 @@ test('Nazwa i opis każdego efektu mają tłumaczenie', () => {
 });
 
 test('Każdy komunikat ekranu Na skos ma tłumaczenie', () => {
-  const source = ['', '-ekran', '-klawisze', '-piosenki', '-dzwiek', '-nagranie', '-auto', '-petle'].map((name) => read(`web/skos${name}.js`)).join('\n');
+  const source = ['', '-ekran', '-klawisze', '-piosenki', '-dzwiek', '-nagranie', '-auto', '-petle', '-chopy'].map((name) => read(`web/skos${name}.js`)).join('\n');
   const said = [...source.matchAll(/(?:say|flash)\(\s*'([^']+)'(?:, true)?\)/g)].map((m) => m[1]);
   assert.ok(said.length > 10, 'znalezione komunikaty: ' + said.length);
   const tips = [...source.matchAll(/data-tip="([^"$]+)"/g)].map((m) => m[1]);
@@ -125,6 +125,9 @@ test('Teksty z liczbami, nazwami i tytułami', () => {
       'Couldn’t load the song. I need at least two full bars.',
     'Zdejmij piosenkę · Druga': 'Remove song · Druga',
     'Wokal 0:54 · Druga': 'Vocals 0:54 · Druga',
+    'Bębny · Stopa · z 0:12': 'Drums · Kick · at 0:12',
+    'Bas · C#1 · z 1:04 · jest na pasku.': 'Bass · C#1 · at 1:04 · is on the strip.',
+    'Zdejmij z paska · Wokal · Chop · z 0:26': 'Take off the strip · Vocals · Chop · at 0:26',
     // biblioteka
     '86 BPM · G#m · 131 próbek': '86 BPM · G#m · 131 samples',
     'jeszcze ok. 2:05': 'about 2:05 left',

@@ -123,12 +123,12 @@ export function showNames() {
     if (e.pointerType !== 'mouse' || e.buttons) return;
     const el = named(e);
     if (el === last) return;
-    if (el) show(el, el.matches('.pad') ? 500 : spot.classList.contains('on') ? 0 : 160);
+    if (el) show(el, el.matches('.pad, .chop, .hear') ? 500 : spot.classList.contains('on') ? 0 : 160);
     else hide();
   });
   document.addEventListener('pointerdown', (e) => {
     const el = named(e);
-    if (e.pointerType === 'mouse' || !el || el.matches('.pad, #more')) return hide();
+    if (e.pointerType === 'mouse' || !el || el.matches('.pad, .chop, .hear, #more')) return hide();
     show(el, 0);
     leaving = setTimeout(hide, helping() ? 3500 : 1500);
   });

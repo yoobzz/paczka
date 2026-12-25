@@ -1,6 +1,7 @@
 // DŹWIĘK ekranu Na skos: głos każdego rzędu, efekty, pętla dwóch taktów i taśma.
 // Ekran mówi, co ma grać, a tu pilnujemy, żeby wszystko wchodziło w tej samej fazie i bez trzasków.
 
+import { Shots } from './chopy-dzwiek.js';
 import { mod, place, speed } from './efekty-logika.js';
 import { Effects, dress } from './efekty.js';
 import { Recording, connectTape } from './magnetofon.js';
@@ -34,6 +35,7 @@ export class Sound {
   constructor() {
     Object.assign(this, { running: false, started: 0, switched: 0, voices: [], effect: null, tape: null });
     this.log = new Dziennik(); // kiedy co grało: z tego powstaje wideo
+    this.shots = new Shots(this); // chopy grają obok pętli i nie zależą od tego, czy muzyka idzie
   }
 
   // Przyciski efektów w `box`. `play` włącza muzykę, `hint` opisuje efekt czytnikowi ekranu.
@@ -95,6 +97,7 @@ export class Sound {
     this.log.silence(now);
     for (const voice of this.voices) if (voice) this.hang(voice, now);
     this.voices.length = 0;
+    this.shots.cut(() => true);
     for (const strip of this.strips) strip.pause(this.frame(now + TAIL));
   }
 
@@ -263,11 +266,14 @@ export class Sound {
 
   // --- co słychać ----------------------------------------------------------------------------
 
+  // Dźwięk dochodzi do uszu chwilę po zegarze, a w słuchawkach bezprzewodowych nawet 0,2 s.
+  get reaching() {
+    return this.ctx.currentTime - Math.min(0.3, this.ctx.outputLatency || 0);
+  }
+
   // Co słychać w każdym rzędzie w tej chwili. Z tego rusza się obraz.
   hearing() {
-    // Dźwięk dochodzi do uszu chwilę po zegarze, a w słuchawkach bezprzewodowych nawet 0,2 s.
-    const late = Math.min(0.3, this.ctx.outputLatency || 0);
-    const now = Math.max(this.started, this.ctx.currentTime - late);
+    const now = Math.max(this.started, this.reaching);
     const heard = this.log.at(now);
     // Tuż po zmianie piosenki rzędy mają już nowe numery.
     const known = heard?.scene === S.scene ? heard : this.log.list.at(-1);

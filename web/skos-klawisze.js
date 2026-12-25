@@ -1,6 +1,7 @@
 // KLAWISZE ekranu Na skos: który co robi i jak go zmienić. Każda piosenka ma własne przypisania.
 // Pierwszą grasz samymi literami, a drugą tymi samymi z Shiftem.
 
+import { MOST, START } from './chopy-logika.js';
 import { EFFECTS } from './efekty-logika.js';
 import { tr } from './jezyk.js';
 import { hideLetters, showLetters, toggleHelp } from './skos-ekran.js';
@@ -9,6 +10,7 @@ import {
   defaultKeys,
   isArrow,
   shortcut,
+  withChopKeys,
   withEffectKeys,
   withLoopKeys,
   withToolKeys,
@@ -17,12 +19,12 @@ import { S, state, two } from './skos-stan.js';
 
 const $ = (s) => document.querySelector(s);
 const FIXED = { play: 'spacja', rec: 'Enter', undo: '⌫', help: '/' }; // tych nie trzeba przypisywać
-const isRow = (action) => /^(pad|mute|lock|loop|col)-/.test(action ?? '');
+const isRow = (action) => /^(pad|mute|lock|loop|col|chop)-/.test(action ?? '');
 const songOf = (el) => (el.closest('.set') ? S.decks.findIndex((deck) => deck.el === el.closest('.set')) : 0);
 const buttonOf = (action, song) =>
   [...document.querySelectorAll(`[data-binding="${action}"]`)].find((el) => songOf(el) === song);
 
-let app; // { choose, toggleMute, react, setDna, save, update, cancel }
+let app; // { choose, strikeChop, toggleMute, react, setDna, save, update, cancel }
 let target = null, // przycisk, który czeka na nowy klawisz
   clicked = null; // co ostatnio kliknięto
 export let mapping = false;
@@ -30,7 +32,7 @@ export let mapping = false;
 // --- przypisania ------------------------------------------------------------------------
 
 export const freshKeys = ({ rows, count }) =>
-  withToolKeys(withEffectKeys(withLoopKeys(defaultKeys(rows, count), rows, count), EFFECTS));
+  withChopKeys(withToolKeys(withEffectKeys(withLoopKeys(defaultKeys(rows, count), rows, count), EFFECTS)), START);
 
 // Zapisane przypisania piosenki, bez tych, których przycisków już nie ma. Nowsze funkcje
 // dostają swoje klawisze raz, żeby nie wracały do kogoś, kto je usunął.
@@ -38,9 +40,10 @@ export function savedKeys({ rows, count }, saved) {
   if (!saved?.bindings || typeof saved.bindings !== 'object' || Array.isArray(saved.bindings))
     return freshKeys({ rows, count });
   const exists = (action) => {
-    const [, kind, r, c] = /^(pad|mute|lock|loop|col)-(\d+)(?:-(\d+))?$/.exec(action) ?? [];
+    const [, kind, r, c] = /^(pad|mute|lock|loop|col|chop)-(\d+)(?:-(\d+))?$/.exec(action) ?? [];
     if (!kind) return !!$(`[data-binding="${action}"]`);
     if (kind === 'col') return +r < count;
+    if (kind === 'chop') return +r < MOST;
     return +r < rows.length && (kind !== 'pad' || !!rows[r][c]);
   };
   let keys = {};
@@ -48,7 +51,8 @@ export function savedKeys({ rows, count }, saved) {
     if (shortcut({ key: letter }) === letter && exists(action)) keys = assignKey(keys, action, letter);
   if (!saved.autoLoopKeys) keys = withLoopKeys(keys, rows, count);
   if (!saved.effectKeys) keys = withEffectKeys(keys, EFFECTS);
-  return saved.toolKeys ? keys : withToolKeys(keys);
+  if (!saved.toolKeys) keys = withToolKeys(keys);
+  return saved.chopKeys ? keys : withChopKeys(keys, START);
 }
 
 // Wypisz klawisze na przyciskach.
@@ -157,6 +161,7 @@ function play(e, letter) {
   if (e.shiftKey && !two() && b.dataset.r !== undefined) return app.toggleMute(+b.dataset.r);
   if (b.disabled) return;
   if (b.classList.contains('pad')) return app.choose(b);
+  if (b.classList.contains('chop')) return app.strikeChop(b);
   app.react(b);
   if (b.dataset.fx) app.effects.press(e.code, b.dataset.fx);
   else b.click();

@@ -263,7 +263,7 @@ test('Loop i nowe kafelki dostają wolne klawisze, także przy sześciu rzędach
   const full = Array.from({ length: 6 }, () => [1, 1, 1, 1, 1, { hits: [[0, 0]] }]);
   const keys = withLoopKeys(defaultKeys(full, 5), full, 5);
   for (let r = 0; r < 6; r++) assert.ok(Object.values(keys).includes('loop-' + r));
-  assert.equal(new Set(Object.values(keys)).size, 38, 'pady, nagrywanie i tyle pętli, ile zostało klawiszy');
+  assert.equal(new Set(Object.values(keys)).size, 40, 'pady, nagrywanie i tyle pętli, ile zostało klawiszy');
   const five = full.slice(0, 5);
   const enough = withLoopKeys(defaultKeys(five, 5), five, 5);
   for (let r = 0; r < 5; r++) assert.ok(Object.values(enough).includes('pad-' + r + '-5'));

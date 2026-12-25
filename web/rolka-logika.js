@@ -39,9 +39,11 @@ function carry(later, before, now, row) {
 //  dna     – poziom DNA,
 //  voices  – co gra w każdym rzędzie: { c, start, loop, look, since } albo null,
 //  fx      – trzymane efekty: { time: efekt zmieniający czas, lift: początek Odlotu } albo null.
+// Chopy leżą osobno w `shots`, bo grają raz i nie zmieniają tego, co gra w rzędach:
+// { key, t, end, cut, back, scene, song, … }.
 export class Dziennik {
-  constructor(list = []) {
-    this.list = list;
+  constructor(list = [], shots = []) {
+    Object.assign(this, { list, shots });
   }
 
   // Zmiana od chwili `t`. To, co zaplanowano na później w innych rzędach niż `row`, zostaje.
@@ -74,6 +76,11 @@ export class Dziennik {
     this.put(t, () => ({ fx }), oldest);
   }
 
+  shot(hit, oldest = -Infinity) {
+    this.shots = [...this.shots.filter(({ end }) => end > oldest), hit];
+    if (!this.list.length) this.list.push({ ...EMPTY, scene: hit.scene, started: hit.t, t: hit.t });
+  }
+
   // Stop odwołuje też dźwięki, które były dopiero zaplanowane.
   silence(t) {
     while (this.list.length > 1 && this.list.at(-1).t > t) this.list.pop();
@@ -95,7 +102,7 @@ export class Dziennik {
   }
 
   copy() {
-    return new Dziennik([...this.list]);
+    return new Dziennik([...this.list], [...this.shots]);
   }
 
   at(t) {

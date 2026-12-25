@@ -21,6 +21,7 @@ import { downloadWav } from './magnetofon.js';
 import { cover } from './okladka.js';
 import { Field } from './pole.js';
 import { loopBars, mod, scramble } from './pole-logika.js';
+import { addChops, bindChops, closeShelves, nameChops, removeChops, showChops, strike as strikeChop } from './skos-chopy.js';
 import { autoOn, autoRows, bindAuto, learn, playAuto, stopAuto, took, tookAll } from './skos-auto.js';
 import { Sound } from './skos-dzwiek.js';
 import {
@@ -107,6 +108,7 @@ function putDeck(i, id, data) {
   sound.exchange(from, gone, deck?.rows.length ?? 0);
   autoRows(from, gone, deck?.rows.length ?? 0);
 
+  if (old) removeChops(old);
   old?.el.remove();
   if (deck) {
     deck.el = drawSet(deck);
@@ -141,6 +143,7 @@ function arrange() {
   collect(records, '.record');
   for (const id of ['a', 'b']) drawMap($('#' + id), S.decks);
   field.setPads(pads);
+  nameChops();
   showSongs();
   showKeys();
   learn();
@@ -161,7 +164,7 @@ function save() {
     const mixes = S.mixes.map((mix) => portion(mix, deck.from, deck.rows.length));
     deck.played = remembered(mixes, deck.played);
     const loops = deck.rows.map((row) => row.slice(deck.count));
-    const flags = { autoLoopKeys: true, effectKeys: true, toolKeys: true };
+    const flags = { autoLoopKeys: true, effectKeys: true, toolKeys: true, chopKeys: true };
     const { key, bindings, played } = deck;
     try {
       localStorage.setItem(key, JSON.stringify({ mixes, side: S.side, loops, bindings, played, ...flags }));
@@ -227,6 +230,7 @@ function update(at) {
   updateTools(s);
   if (drawn !== s.dna) field.reshape();
   drawn = s.dna;
+  if (take !== null) closeShelves(); // pętlę nagrywa się na padach
   field.follow(shown, take);
   S.mixes.forEach((mix, i) => moveMap($(i ? '#b' : '#a'), mix));
   save();
@@ -323,8 +327,9 @@ function frame(stamp) {
   tick();
   const spinning = spin(dt, live);
   const moving = field.draw(stamp / 1000, live);
+  const chopping = showChops();
   field.rows.forEach(({ level }, r) => pulse(tracks[r]?.firstElementChild.firstElementChild, 0.26 * level));
-  if (sound.running || spinning || moving) wake();
+  if (sound.running || spinning || moving || chopping) wake();
 }
 // Ikona instrumentu rośnie z głośnością swojego rzędu.
 function pulse(el, amount) {
@@ -451,6 +456,7 @@ function bindDeck(deck) {
     };
   });
   deck.el.querySelector('.eject').onclick = () => removeSong(S.decks.indexOf(deck));
+  addChops(deck);
 }
 
 // --- przyciski i gesty ----------------------------------------------------------------------------------
@@ -469,11 +475,11 @@ function react(b) {
 
 function bind() {
   const cancel = () => finishRecording(true);
-  bindKeys({ choose, toggleMute, react, setDna, save, update, cancel, effects });
+  bindKeys({ choose, strikeChop, toggleMute, react, setDna, save, update, cancel, effects });
   $('#cancel').onclick = cancel;
   document.addEventListener('pointerdown', (e) => {
     const b = e.target.closest('button');
-    if (b && e.button === 0 && !b.matches('.pad')) react(b);
+    if (b && e.button === 0 && !b.matches('.pad, .chop, .hear')) react(b);
   });
   const deck = $('.deck');
   deck.addEventListener('pointermove', (e) => field.point(e.clientX, e.clientY));
@@ -484,6 +490,7 @@ function bind() {
   });
   matrix.addEventListener('scroll', () => field.measure(), true);
   bindPads();
+  bindChops({ sound, field, matrix });
   bindTools();
   bindLoops({ sound, field, matrix, pads, records, start, remember, update });
   bindTakes({ sound, title: titles, stop: () => sound.running && stop() });
